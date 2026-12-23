@@ -1,0 +1,3 @@
+headers = nuvio_engine/nuvio_engine.h
+package = tv.oboy.app.features.p2p.native
+staticLibraries = libCOboyEngine.a

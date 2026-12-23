@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths>
+    <cache-path
+        name="oboy_updates"
+        path="updates/" />
+    <cache-path
+        name="oboy_subtitles"
+        path="subtitles/" />
+    <files-path
+        name="oboy_downloads"
+        path="downloads/" />
+    <external-media-path
+        name="oboy_media_downloads"
+        path="." />
+</paths>

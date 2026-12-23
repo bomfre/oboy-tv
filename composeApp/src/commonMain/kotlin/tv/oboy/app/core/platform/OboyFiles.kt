@@ -1,0 +1,27 @@
+package tv.oboy.app.core.platform
+
+/** Small file helpers the shared code needs: unpacking, cache files and the folders people pick. */
+internal expect object OboyFiles {
+    /** Unpacks gzip data; returns the bytes as they are when they aren't gzip. */
+    fun gunzip(bytes: ByteArray): ByteArray
+
+    /** Writes [bytes] to the app's cache and returns a file:// address for it. */
+    fun writeCacheFile(name: String, bytes: ByteArray): String
+
+    /** Writes [bytes] to the app's own long-lived storage under [folder] and returns a file:// address. */
+    fun writeAppFile(folder: String, name: String, bytes: ByteArray): String
+
+    /** True when the app may write to any folder the person picks. */
+    fun hasAllFilesAccess(): Boolean
+
+    /** Opens the system page where the person allows writing to any folder. */
+    fun requestAllFilesAccess()
+}
+
+/** Opens the system folder picker; gives the folder's path, or null when cancelled or unusable. */
+@androidx.compose.runtime.Composable
+internal expect fun rememberFolderPicker(onPicked: (String?) -> Unit): () -> Unit
+
+/** Opens the system picture picker; gives the picture's bytes, or null when cancelled. */
+@androidx.compose.runtime.Composable
+internal expect fun rememberImagePicker(onPicked: (ByteArray?) -> Unit): () -> Unit

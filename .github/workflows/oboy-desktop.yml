@@ -1,0 +1,56 @@
+name: Oboy TV Desktop
+
+on:
+  push:
+    branches: [next]
+  workflow_dispatch:
+
+concurrency:
+  group: oboy-desktop-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  desktop:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            task: packageMsi
+            ext: msi
+            name: OboyTV-Windows-x64.msi
+          - os: macos-latest
+            task: packageDmg
+            ext: dmg
+            name: OboyTV-macOS-AppleSilicon.dmg
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Local settings
+        run: echo "sdk.dir=$(echo "$ANDROID_HOME" | sed 's#\\#/#g')" > local.properties
+      - name: Build installer
+        run: |
+          ./gradlew :composeApp:${{ matrix.task }} -Poboy.android.distribution=full --no-configuration-cache \
+            -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g"
+      - name: Collect installer
+        run: |
+          mkdir -p out
+          f=$(find composeApp/build/compose/binaries -name "*.${{ matrix.ext }}" | head -1)
+          echo "found: $f"
+          cp "$f" "out/${{ matrix.name }}"
+          ls -la out
+      - name: Upload installer (not zipped)
+        uses: actions/upload-artifact@v7
+        with:
+          path: out/${{ matrix.name }}
+          archive: false
+          retention-days: 14

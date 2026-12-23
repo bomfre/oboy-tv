@@ -1,0 +1,65 @@
+name: Oboy TV Android
+
+on:
+  push:
+    branches: [next]
+  workflow_dispatch:
+
+concurrency:
+  group: oboy-android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Accept Android SDK licences
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/local/share/boost /opt/hostedtoolcache/CodeQL || true
+          sudo fallocate -l 8G /swapfile2 && sudo chmod 600 /swapfile2 && sudo mkswap /swapfile2 && sudo swapon /swapfile2 || true
+          df -h / ; free -h
+      - name: Local settings
+        run: echo "sdk.dir=$ANDROID_HOME" > local.properties
+      - name: IPTV unit tests
+        run: ./gradlew :composeApp:testAndroidHostTest --tests 'tv.oboy.app.features.iptv.*' -Poboy.android.distribution=full --no-configuration-cache
+      - name: Build APKs
+        run: |
+          ./gradlew --stop || true
+          ./gradlew :androidApp:assembleFullDebug -Poboy.android.distribution=full --no-configuration-cache --no-parallel \
+            -Dorg.gradle.jvmargs="-Xmx5g -XX:MaxMetaspaceSize=1g" -Pkotlin.daemon.jvmargs="-Xmx4g"
+          df -h / ; free -h
+      - name: Collect APKs
+        run: |
+          mkdir -p out
+          for f in androidApp/build/outputs/apk/full/debug/*.apk; do
+            n=$(basename "$f" | sed 's/androidApp-full-/OboyTV-/; s/-debug//')
+            cp "$f" "out/$n"
+          done
+          ls -la out
+      - name: Upload arm64-v8a APK (not zipped)
+        uses: actions/upload-artifact@v7
+        with:
+          path: out/OboyTV-arm64-v8a.apk
+          archive: false
+          retention-days: 14
+      - name: Upload armeabi-v7a APK (not zipped)
+        uses: actions/upload-artifact@v7
+        with:
+          path: out/OboyTV-armeabi-v7a.apk
+          archive: false
+          retention-days: 14
+      - name: Upload x86_64 APK (not zipped)
+        uses: actions/upload-artifact@v7
+        with:
+          path: out/OboyTV-x86_64.apk
+          archive: false
+          retention-days: 14

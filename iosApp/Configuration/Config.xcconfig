@@ -1,0 +1,6 @@
+#include? "Version.xcconfig"
+
+TEAM_ID=
+
+PRODUCT_NAME=Oboy
+PRODUCT_BUNDLE_IDENTIFIER=tv.oboy.app.Oboy$(TEAM_ID)

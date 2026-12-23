@@ -1,0 +1,45 @@
+package tv.oboy.app.features.tracking
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import tv.oboy.app.core.ui.DialogButton
+import tv.oboy.app.core.ui.DialogButtonStyle
+import tv.oboy.app.core.ui.DialogButtons
+import tv.oboy.app.core.ui.DialogSurface
+import tv.oboy.app.features.simkl.SimklRewatchConsentRepository
+import oboy.composeapp.generated.resources.Res
+import oboy.composeapp.generated.resources.rewatch_prompt_confirm
+import oboy.composeapp.generated.resources.rewatch_prompt_dismiss
+import oboy.composeapp.generated.resources.rewatch_prompt_subtitle
+import oboy.composeapp.generated.resources.rewatch_prompt_title
+import org.jetbrains.compose.resources.stringResource
+
+@Composable
+fun RewatchPromptHost() {
+    val question by SimklRewatchConsentRepository.question.collectAsStateWithLifecycle()
+    val active = question ?: return
+
+    LaunchedEffect(active) {
+        SimklRewatchConsentRepository.markQuestionShown()
+    }
+
+    DialogSurface(
+        onDismissRequest = SimklRewatchConsentRepository::dismiss,
+        title = stringResource(Res.string.rewatch_prompt_title),
+        message = stringResource(Res.string.rewatch_prompt_subtitle),
+    ) {
+        DialogButtons {
+            DialogButton(
+                text = stringResource(Res.string.rewatch_prompt_dismiss),
+                onClick = SimklRewatchConsentRepository::decline,
+            )
+            DialogButton(
+                text = stringResource(Res.string.rewatch_prompt_confirm),
+                onClick = SimklRewatchConsentRepository::grant,
+                style = DialogButtonStyle.Primary,
+            )
+        }
+    }
+}

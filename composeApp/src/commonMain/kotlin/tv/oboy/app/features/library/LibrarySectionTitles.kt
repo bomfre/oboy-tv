@@ -1,0 +1,42 @@
+package tv.oboy.app.features.library
+
+import androidx.compose.runtime.Composable
+import tv.oboy.app.features.tracking.TrackingListStatus
+import oboy.composeapp.generated.resources.Res
+import oboy.composeapp.generated.resources.library_status_completed
+import oboy.composeapp.generated.resources.library_status_dropped
+import oboy.composeapp.generated.resources.library_status_on_hold
+import oboy.composeapp.generated.resources.library_status_plan_to_watch
+import oboy.composeapp.generated.resources.library_status_watching
+import oboy.composeapp.generated.resources.library_type_all
+import oboy.composeapp.generated.resources.media_anime
+import oboy.composeapp.generated.resources.media_channels
+import oboy.composeapp.generated.resources.media_movies
+import oboy.composeapp.generated.resources.media_series
+import oboy.composeapp.generated.resources.media_tv
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.stringResource
+
+private val librarySectionTitleResources: Map<String, StringResource> = mapOf(
+    "movie" to Res.string.media_movies,
+    "series" to Res.string.media_series,
+    "anime" to Res.string.media_anime,
+    "channel" to Res.string.media_channels,
+    "tv" to Res.string.media_tv,
+    "simkl:status:watching" to Res.string.library_status_watching,
+    "simkl:status:plantowatch" to Res.string.library_status_plan_to_watch,
+    "simkl:status:hold" to Res.string.library_status_on_hold,
+    "simkl:status:completed" to Res.string.library_status_completed,
+    "simkl:status:dropped" to Res.string.library_status_dropped,
+    LOCAL_LIBRARY_ALL_KEY to Res.string.library_type_all,
+) + TrackingListStatus.entries.associate { status -> localLibraryStatusKey(status) to status.titleResource }
+
+@Composable
+internal fun localizedLibrarySectionTitle(type: String, fallback: String): String =
+    librarySectionTitleResources[type]?.let { stringResource(it) } ?: fallback
+
+@Composable
+internal fun rememberLibrarySectionTitleResolver(): (type: String, fallback: String) -> String {
+    val titles = librarySectionTitleResources.mapValues { (_, resource) -> stringResource(resource) }
+    return { type, fallback -> titles[type] ?: fallback }
+}

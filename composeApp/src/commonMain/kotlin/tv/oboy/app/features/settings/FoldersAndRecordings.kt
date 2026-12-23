@@ -1,0 +1,139 @@
+package tv.oboy.app.features.settings
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import tv.oboy.app.core.platform.OboyFiles
+import tv.oboy.app.core.platform.rememberFolderPicker
+import tv.oboy.app.core.ui.OboyToastController
+import tv.oboy.app.features.downloads.DownloadFolders
+import tv.oboy.app.features.recordings.RecordingFile
+import tv.oboy.app.features.recordings.RecordingStore
+import tv.oboy.app.features.recordings.Recordings
+
+/** Download and recording folders, chosen anywhere on the phone or SD card. */
+@Composable
+internal fun FoldersSection() {
+    var downloadId by remember { mutableStateOf(DownloadFolders.selectedId()) }
+    var recordingPath by remember { mutableStateOf(RecordingStore.folderPath()) }
+    var recordingCustom by remember { mutableStateOf(RecordingStore.customFolder()) }
+
+    fun ensureAccess(): Boolean {
+        if (OboyFiles.hasAllFilesAccess()) return true
+        OboyToastController.show("Allow Oboy TV to manage files, then pick the folder again.", 4000L)
+        OboyFiles.requestAllFilesAccess()
+        return false
+    }
+
+    val downloadPicker = rememberFolderPicker { path ->
+        if (path == null) { OboyToastController.show("That folder can't be used. Pick one on the phone or SD card."); return@rememberFolderPicker }
+        if (!ensureAccess()) return@rememberFolderPicker
+        DownloadFolders.select("custom:$path")
+        downloadId = DownloadFolders.selectedId()
+        OboyToastController.show("New downloads go to $path")
+    }
+    val recordingPicker = rememberFolderPicker { path ->
+        if (path == null) { OboyToastController.show("That folder can't be used. Pick one on the phone or SD card."); return@rememberFolderPicker }
+        if (!ensureAccess()) return@rememberFolderPicker
+        RecordingStore.setCustomFolder(path)
+        recordingCustom = path
+        recordingPath = RecordingStore.folderPath()
+        OboyToastController.show("Recordings go to $recordingPath")
+    }
+
+    val downloadLabel = DownloadFolders.options().firstOrNull { it.id == downloadId }
+        ?.let { if (it.id.startsWith("custom:")) it.detail else it.label } ?: "Inside the app"
+    FolderCard(
+        title = "Download folder",
+        value = downloadLabel,
+        onPick = downloadPicker,
+        onReset = if (downloadId != "private") { { DownloadFolders.select("private"); downloadId = "private" } } else null,
+    )
+    FolderCard(
+        title = "Recording folder",
+        value = recordingPath,
+        onPick = recordingPicker,
+        onReset = if (recordingCustom != null) {
+            { RecordingStore.setCustomFolder(null); recordingCustom = null; recordingPath = RecordingStore.folderPath() }
+        } else null,
+    )
+}
+
+@Composable
+private fun FolderCard(title: String, value: String, onPick: () -> Unit, onReset: (() -> Unit)?) {
+    Column(
+        Modifier.fillMaxWidth().padding(vertical = 5.dp).clip(RoundedCornerShape(20.dp))
+            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f)).padding(18.dp),
+    ) {
+        Text(title, style = MaterialTheme.typography.titleMedium)
+        Text(value, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
+            FilledTonalButton(onClick = onPick) { Text("Choose folder") }
+            if (onReset != null) TextButton(onClick = onReset) { Text("Use default") }
+        }
+    }
+}
+
+/** Recordings made from live TV, newest first. */
+@Composable
+internal fun RecordingsSection() {
+    var files by remember { mutableStateOf<List<RecordingFile>>(emptyList()) }
+    var tick by remember { mutableStateOf(0) }
+    LaunchedEffect(tick) { files = runCatching { RecordingStore.list() }.getOrDefault(emptyList()) }
+    if (files.isEmpty()) {
+        Text(
+            "No recordings yet. While a live channel plays, tap the record button at the top of the player.",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
+        )
+        return
+    }
+    for (f in files) {
+        Row(
+            Modifier.fillMaxWidth().padding(vertical = 3.dp).clip(RoundedCornerShape(16.dp))
+                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f)).padding(start = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f).padding(vertical = 10.dp)) {
+                Text(f.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(sizeText(f.sizeBytes), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            IconButton(onClick = { Recordings.play(f) }) { Icon(Icons.Default.PlayArrow, "Play") }
+            IconButton(onClick = {
+                if (Recordings.active.value?.path?.let { f.path.endsWith(it) } == true) {
+                    OboyToastController.show("This recording is still running.")
+                } else if (RecordingStore.delete(f.path)) tick++
+            }) { Icon(Icons.Default.Delete, "Delete") }
+        }
+    }
+}
+
+private fun sizeText(bytes: Long): String = when {
+    bytes >= 1L shl 30 -> "${(bytes * 10 / (1L shl 30)) / 10.0} GB"
+    bytes >= 1L shl 20 -> "${bytes / (1L shl 20)} MB"
+    else -> "${bytes / 1024} KB"
+}
