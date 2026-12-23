@@ -30,7 +30,8 @@ jobs:
         run: |
           echo "signed=$HAS_KEY" >> "$GITHUB_OUTPUT"
           if [ "$HAS_KEY" != "true" ]; then echo "::notice::Add the OBOY_KEYSTORE_BASE64, OBOY_KEYSTORE_PASSWORD, OBOY_KEY_ALIAS and OBOY_KEY_PASSWORD secrets to publish a release."; fi
-          name=$(grep '^MARKETING_VERSION=' iosApp/Configuration/Version.xcconfig | cut -d= -f2 | tr -d '[:space:]')
+          name=$(grep -E '^MARKETING_VERSION *=' iosApp/Configuration/Version.xcconfig | cut -d= -f2 | tr -d '[:space:]')
+          if [ -z "$name" ]; then echo "::error::MARKETING_VERSION missing from Version.xcconfig"; exit 1; fi
           echo "name=$name" >> "$GITHUB_OUTPUT"
           if gh release view "v$name" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then echo "exists=true" >> "$GITHUB_OUTPUT"; else echo "exists=false" >> "$GITHUB_OUTPUT"; fi
 
