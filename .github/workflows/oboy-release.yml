@@ -99,7 +99,7 @@ jobs:
             task: packageMsi
             ext: msi
             name: OboyTV-Windows-x64.msi
-          - os: macos-latest
+          - os: macos-15
             task: packageDmg
             ext: dmg
             name: OboyTV-macOS-AppleSilicon.dmg
@@ -156,6 +156,9 @@ jobs:
 
   publish:
     needs: [version, android, desktop]
+    # Android and Windows go out even if a Mac build machine never turns up; a re-run of the
+    # Mac job then adds its file to the existing release.
+    if: always() && needs.android.result == 'success'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v5
@@ -177,4 +180,8 @@ jobs:
           - From this version on, Windows and Mac update themselves from inside the app, like Android.
           - The Windows and Mac installers aren't code-signed yet, so the system asks you to confirm the first time.
           NOTES
-          gh release create "v$VERSION" dist/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Oboy TV $VERSION" --notes-file notes.md
+          if gh release view "v$VERSION" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            gh release upload "v$VERSION" dist/* --repo "$GITHUB_REPOSITORY" --clobber
+          else
+            gh release create "v$VERSION" dist/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Oboy TV $VERSION" --notes-file notes.md
+          fi
