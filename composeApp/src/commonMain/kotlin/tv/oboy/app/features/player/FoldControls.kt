@@ -1,5 +1,7 @@
 package tv.oboy.app.features.player
 
+import tv.oboy.app.core.ui.oboyHorizontalScroll
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -314,7 +316,7 @@ internal fun FoldControls(
         }
 
         Row(
-            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            modifier = Modifier.fillMaxWidth().oboyHorizontalScroll(),
             horizontalArrangement = Arrangement.spacedBy(TileGap),
         ) {
             actions.forEach { action ->

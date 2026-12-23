@@ -59,7 +59,10 @@ interface PlayerEngineController {
 }
 
 internal fun sanitizePlaybackHeaders(headers: Map<String, String>?): Map<String, String> {
-    val rawHeaders = headers ?: return emptyMap()
+    val custom = tv.oboy.app.core.network.NetworkSettings.userAgent.value
+    val rawHeaders = (headers ?: emptyMap()).let { h ->
+        if (custom.isNotBlank() && h.keys.none { it.equals("User-Agent", ignoreCase = true) }) h + ("User-Agent" to custom) else h
+    }
     if (rawHeaders.isEmpty()) return emptyMap()
 
     val sanitized = LinkedHashMap<String, String>(rawHeaders.size)

@@ -1,5 +1,7 @@
 package tv.oboy.app.features.player
 
+import tv.oboy.app.core.ui.oboyHorizontalScroll
+
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -199,7 +201,7 @@ fun SubtitleModal(
                 }
 
                 Row(
-                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    modifier = Modifier.oboyHorizontalScroll(),
                     horizontalArrangement = Arrangement.spacedBy(14.dp),
                     verticalAlignment = Alignment.Top,
                 ) {

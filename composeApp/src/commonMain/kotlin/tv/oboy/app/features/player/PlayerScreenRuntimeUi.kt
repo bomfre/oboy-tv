@@ -29,6 +29,7 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.Dp
@@ -150,6 +151,13 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
     LaunchedEffect(keyFocusRequester) {
         keyFocusRequester.requestFocus()
     }
+    androidx.compose.runtime.DisposableEffect(runtime) {
+        val handler: (androidx.compose.ui.input.key.KeyEvent) -> Boolean = { event ->
+            !PlayerKeyBridge.textInputOpen && runtime.handlePlayerKey(event)
+        }
+        PlayerKeyBridge.handler = handler
+        onDispose { if (PlayerKeyBridge.handler === handler) PlayerKeyBridge.handler = null }
+    }
 
     BindAutoSyncRuntimeEffects() // AutoSync hook
 
@@ -159,18 +167,7 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
             .padding(end = partyPanelInset)
             .clipToBounds()
             .onSizeChanged { layoutSize = it }
-            .onKeyEvent { event ->
-                if (event.type != KeyEventType.KeyDown || playerControlsLocked) return@onKeyEvent false
-                when {
-                    event.key == Key.Spacebar -> togglePlayback()
-                    event.key == Key.DirectionLeft && playbackGesturesEnabled -> seekBy(-10_000L)
-                    event.key == Key.DirectionRight && playbackGesturesEnabled -> seekBy(10_000L)
-                    event.key == Key.DirectionUp -> changeVolumeBy(PlayerKeyVolumeStep)
-                    event.key == Key.DirectionDown -> changeVolumeBy(-PlayerKeyVolumeStep)
-                    else -> return@onKeyEvent false
-                }
-                true
-            }
+            .onKeyEvent { event -> handlePlayerKey(event) }
             .focusRequester(keyFocusRequester)
             .focusable()
             .playerSurfaceTapGestures(
@@ -903,4 +900,72 @@ private fun PlayerScreenRuntime.RenderPlayerModals(displayedPositionMs: Long) {
             onDismiss = { showSwitchEngineConfirm = false },
         )
     }
+}
+
+/** Keyboard and remote shortcuts, as in the old app. */
+internal fun PlayerScreenRuntime.handlePlayerKey(event: androidx.compose.ui.input.key.KeyEvent): Boolean {
+    if (event.type != KeyEventType.KeyDown || playerControlsLocked) return false
+    val shift = event.isShiftPressed
+    val isLive = activeVideoId?.startsWith("live:") == true
+    when (event.key) {
+        Key.ChannelUp, Key.PageUp -> if (isLive && tv.oboy.app.features.iptv.LiveTvPlayback.zap(1)) return true else return false
+        Key.ChannelDown, Key.PageDown -> if (isLive && tv.oboy.app.features.iptv.LiveTvPlayback.zap(-1)) return true else return false
+    }
+    if (tv.oboy.app.core.tv.DeviceMode.isTv) {
+        // Remote: with the controls hidden, OK pauses or plays, left/right seek and up/down
+        // bring up the controls. With them showing, the arrows move between the buttons.
+        if (!controlsVisible) {
+            when (event.key) {
+                Key.DirectionCenter, Key.Enter, Key.NumPadEnter -> togglePlayback()
+                Key.DirectionLeft -> if (!isLive && initialLoadCompleted && errorMessage == null) seekBy(-10_000L)
+                Key.DirectionRight -> if (!isLive && initialLoadCompleted && errorMessage == null) seekBy(10_000L)
+                Key.DirectionUp, Key.DirectionDown, Key.Menu -> Unit
+                else -> return handleMediaKey(event.key)
+            }
+            controlsVisible = true
+            return true
+        }
+        return when (event.key) {
+            Key.DirectionLeft, Key.DirectionRight, Key.DirectionUp, Key.DirectionDown,
+            Key.DirectionCenter, Key.Enter, Key.NumPadEnter -> false
+            else -> handleMediaKey(event.key)
+        }
+    }
+    when (event.key) {
+        Key.Spacebar, Key.K, Key.MediaPlayPause -> togglePlayback()
+        Key.MediaPlay -> if (!playbackSnapshot.isPlaying) togglePlayback()
+        Key.MediaPause -> if (playbackSnapshot.isPlaying) togglePlayback()
+        Key.DirectionLeft, Key.J, Key.MediaRewind -> if (initialLoadCompleted && errorMessage == null) seekBy(if (shift) -60_000L else -10_000L) else return false
+        Key.DirectionRight, Key.L, Key.MediaFastForward -> if (initialLoadCompleted && errorMessage == null) seekBy(if (shift) 60_000L else 10_000L) else return false
+        Key.DirectionUp, Key.Equals, Key.NumPadAdd, Key.Plus -> changeVolumeBy(PlayerKeyVolumeStep)
+        Key.DirectionDown, Key.Minus, Key.NumPadSubtract -> changeVolumeBy(-PlayerKeyVolumeStep)
+        Key.F -> PlayerKeyBridge.toggleFullscreen?.invoke() ?: return false
+        Key.P -> PlayerKeyBridge.togglePictureInPicture?.invoke() ?: return false
+        Key.A -> showAudioModal = !showAudioModal
+        Key.S, Key.C -> showSubtitleModal = !showSubtitleModal
+        Key.Z -> cycleResizeMode()
+        Key.N, Key.MediaNext -> playNextEpisode()
+        Key.LeftBracket, Key.RightBracket -> cyclePlaybackSpeed()
+        Key.I -> openStreamInfo()
+        else -> return false
+    }
+    controlsVisible = true
+    return true
+}
+
+private fun PlayerScreenRuntime.handleMediaKey(key: Key): Boolean {
+    when (key) {
+        Key.MediaPlayPause -> togglePlayback()
+        Key.MediaPlay -> if (!playbackSnapshot.isPlaying) togglePlayback()
+        Key.MediaPause -> if (playbackSnapshot.isPlaying) togglePlayback()
+        Key.MediaRewind -> if (initialLoadCompleted && errorMessage == null) seekBy(-10_000L)
+        Key.MediaFastForward -> if (initialLoadCompleted && errorMessage == null) seekBy(10_000L)
+        Key.MediaNext -> playNextEpisode()
+        Key.Captions -> showSubtitleModal = !showSubtitleModal
+        Key.MediaAudioTrack -> showAudioModal = !showAudioModal
+        Key.Info, Key.Guide -> openStreamInfo()
+        else -> return false
+    }
+    controlsVisible = true
+    return true
 }

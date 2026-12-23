@@ -1,5 +1,8 @@
 package tv.oboy.app.features.sports
 
+import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.material.icons.rounded.ExpandLess
+import androidx.compose.material3.IconButton
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -40,6 +43,11 @@ fun SportsHomeSection(modifier: Modifier = Modifier) {
     val followed by SportsRepository.followed.collectAsState()
     val day by SportsRepository.day.collectAsState()
     var opened by remember { mutableStateOf<SportEvent?>(null) }
+    var expanded by remember { mutableStateOf(tv.oboy.app.features.servers.ServerStorage.read("sports.home.expanded") == "1") }
+    fun toggleExpanded() {
+        expanded = !expanded
+        tv.oboy.app.features.servers.ServerStorage.write("sports.home.expanded", if (expanded) "1" else "0")
+    }
     LaunchedEffect(Unit) {
         SportsRepository.loadDay(0)
         SportsRepository.refreshFollowed()
@@ -64,6 +72,27 @@ fun SportsHomeSection(modifier: Modifier = Modifier) {
             Spacer(Modifier.width(8.dp))
             Text("Sports", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
             AssistChip(onClick = { SportsOverlay.open() }, label = { Text(if (liveCount > 0) "All sports · $liveCount live" else "All sports") })
+            IconButton(onClick = ::toggleExpanded) {
+                Icon(
+                    if (expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                    if (expanded) "Show less" else "Show all games",
+                )
+            }
+        }
+        if (!expanded) {
+            // Folded: just the game that matters most now, your live game or your next one.
+            val one = myLive.firstOrNull() ?: myNext.firstOrNull() ?: featured.firstOrNull()
+            if (one != null) {
+                Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    EventCard(one, settings.hideScores) { opened = one }
+                    Spacer(Modifier.width(12.dp))
+                    TextButton(onClick = ::toggleExpanded) { Text("More games") }
+                }
+            } else if (settings.teams.isEmpty()) {
+                FollowTeamsCard(0, Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) { SportsOverlay.open(SportsOverlay.Page.TEAMS) }
+            }
+            opened?.let { e -> EventSheet(e, settings.hideScores, onDismiss = { opened = null }) }
+            return@Column
         }
         if (featured.isNotEmpty()) {
             LiveMatchPager(featured, settings.hideScores, Modifier.padding(top = 10.dp)) { opened = it }
@@ -84,14 +113,14 @@ fun SportsHomeSection(modifier: Modifier = Modifier) {
                 )
             }
             if (next.isNotEmpty()) {
-                LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                tv.oboy.app.core.ui.OboyLazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     items(next, key = { "n" + it.key }) { e -> EventCard(e, settings.hideScores) { opened = e } }
                 }
             }
             if (myResults.isNotEmpty()) {
                 Text("Your teams · results", style = MaterialTheme.typography.titleSmall,
                     modifier = Modifier.padding(start = 16.dp, top = 12.dp, bottom = 6.dp))
-                LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                tv.oboy.app.core.ui.OboyLazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     items(myResults, key = { "r" + it.key }) { e -> EventCard(e, settings.hideScores) { opened = e } }
                 }
             }
@@ -99,7 +128,7 @@ fun SportsHomeSection(modifier: Modifier = Modifier) {
         if (today.isNotEmpty()) {
             Text(if (today.all { it.state == MatchState.POST }) "Today's results" else if (liveCount > featured.size) "More live and today" else "Today's games", style = MaterialTheme.typography.titleSmall,
                 modifier = Modifier.padding(start = 16.dp, top = 12.dp, bottom = 6.dp))
-            LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            tv.oboy.app.core.ui.OboyLazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 items(today, key = { "t" + it.key }) { e -> EventCard(e, settings.hideScores) { opened = e } }
             }
         }

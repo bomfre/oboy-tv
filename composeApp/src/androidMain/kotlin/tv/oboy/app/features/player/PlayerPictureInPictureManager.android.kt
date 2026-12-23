@@ -117,6 +117,13 @@ internal object PlayerPictureInPictureManager {
         }
     }
 
+    /** Enters picture-in-picture now, from the player's button. */
+    fun enterNow(activity: Activity): Boolean {
+        if (!activity.canUsePictureInPicture()) return false
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && activity.isInPictureInPictureMode) return false
+        return runCatching { activity.enterPictureInPictureMode(buildParams(activity)) }.getOrDefault(false)
+    }
+
     private fun enterIfEligible(activity: Activity): Boolean {
         if (!activity.canUsePictureInPicture()) return false
         if (!sessionState.isActive || !sessionState.isPlaying) return false

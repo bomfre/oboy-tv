@@ -155,6 +155,7 @@ internal fun PlayerScreenModalHosts(
     tv.oboy.app.features.sports.SportsPlayerTicker()
 
     var showSubtitleSearch by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    androidx.compose.runtime.SideEffect { PlayerKeyBridge.textInputOpen = showSubtitleSearch }
     var downloadedSubtitles by androidx.compose.runtime.remember(activeVideoId) {
         androidx.compose.runtime.mutableStateOf(emptyList<AddonSubtitle>())
     }

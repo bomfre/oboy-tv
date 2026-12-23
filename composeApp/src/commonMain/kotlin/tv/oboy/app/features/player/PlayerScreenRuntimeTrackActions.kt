@@ -191,6 +191,7 @@ internal fun PlayerScreenRuntime.refreshTracks() {
     val preferredAudioTargets = preferredAudioLanguageTargets
 
     applyPreferredAudioTrack(preferredAudioTargets)
+    if (!playbackSnapshot.isLoading) enforcePreferredAudioTrack(preferredAudioTargets)
 
     if (subtitlePreferenceReady && (preferredAudioSelectionApplied || audioTracks.isEmpty())) {
         tryAutoSelectPreferredSubtitleFromAvailableTracks(preferredAudioTargets)

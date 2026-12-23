@@ -1,4 +1,6 @@
 package tv.oboy.app.core.build
 
+import tv.oboy.app.core.network.NetworkSettings
+
 internal val appUserAgent: String
-    get() = "NuvioMobile/${AppVersionConfig.VERSION_NAME.ifBlank { "dev" }}"
+    get() = NetworkSettings.userAgent.value.ifBlank { "OboyTV/${AppVersionConfig.VERSION_NAME.ifBlank { "dev" }}" }

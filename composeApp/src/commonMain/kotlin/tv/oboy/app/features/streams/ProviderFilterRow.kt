@@ -1,5 +1,7 @@
 package tv.oboy.app.features.streams
 
+import tv.oboy.app.core.ui.oboyHorizontalScroll
+
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D
@@ -81,7 +83,7 @@ internal fun ProviderFilterRow(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .horizontalScroll(rememberScrollState())
+            .oboyHorizontalScroll()
             .padding(contentPadding),
         horizontalArrangement = Arrangement.spacedBy(spacing),
     ) {

@@ -653,7 +653,7 @@ composeCompiler {
 compose.desktop {
     application {
         mainClass = "tv.oboy.app.desktop.MainKt"
-        jvmArgs += listOf("-Xmx2g")
+        jvmArgs += listOf("-Xmx2g", "--add-opens=java.desktop/java.awt.event=ALL-UNNAMED")
         nativeDistributions {
             targetFormats(
                 org.jetbrains.compose.desktop.application.dsl.TargetFormat.Dmg,
@@ -662,7 +662,9 @@ compose.desktop {
                 org.jetbrains.compose.desktop.application.dsl.TargetFormat.Deb,
             )
             packageName = "Oboy TV"
-            packageVersion = "1.0.0"
+            // CI drops the VLC engine in here (desktopResources/<os>/vlc) so no separate VLC install is needed.
+            appResourcesRootDir.set(project.layout.projectDirectory.dir("desktopResources"))
+            packageVersion = releaseAppVersionName.substringBefore("-")
             description = "Oboy TV: IPTV, films, series and sports"
             vendor = "Frezer Bekele"
             copyright = "GPL-3.0"

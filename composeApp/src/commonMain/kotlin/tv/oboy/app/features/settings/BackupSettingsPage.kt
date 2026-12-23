@@ -79,6 +79,11 @@ private fun BackupPage() {
             Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp))
         }
+        ActionCard(
+            title = "Run setup again",
+            body = "Opens the first-start setup: profile, Home look, languages, folders and a new source.",
+            action = "Open",
+        ) { tv.oboy.app.features.setup.SetupWizard.open() }
         Heading("FOLDERS")
         FoldersSection()
         Heading("RECORDINGS")

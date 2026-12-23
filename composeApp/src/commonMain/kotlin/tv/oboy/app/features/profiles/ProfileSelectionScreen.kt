@@ -1,5 +1,7 @@
 package tv.oboy.app.features.profiles
 
+import tv.oboy.app.core.ui.oboyHorizontalScroll
+
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
@@ -176,7 +178,7 @@ fun ProfileSelectionScreen(
                 ) {
                     Row(
                         modifier = Modifier
-                            .horizontalScroll(rememberScrollState())
+                            .oboyHorizontalScroll()
                             .padding(horizontal = 4.dp),
                         horizontalArrangement = Arrangement.spacedBy(20.dp),
                     ) {

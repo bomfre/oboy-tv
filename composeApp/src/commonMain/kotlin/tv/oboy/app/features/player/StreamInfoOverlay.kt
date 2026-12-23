@@ -74,7 +74,7 @@ internal fun StreamInfoOverlay(
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.SemiBold,
                             color = Color.White,
-                            maxLines = 1,
+                            maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                         )
                         if (streamName.isNotBlank() && streamName != addonName) {
@@ -212,7 +212,7 @@ private fun StreamInfoItem(
             text = value,
             style = MaterialTheme.typography.titleMedium,
             color = Color.White,
-            maxLines = 1,
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
     }
@@ -227,7 +227,7 @@ private fun StreamInfoSecondaryText(
         text = text.replace("\n", " · "),
         style = MaterialTheme.typography.bodyMedium,
         color = Color.White.copy(alpha = 0.7f),
-        maxLines = 1,
+        maxLines = 4,
         overflow = TextOverflow.Ellipsis,
         modifier = modifier,
     )

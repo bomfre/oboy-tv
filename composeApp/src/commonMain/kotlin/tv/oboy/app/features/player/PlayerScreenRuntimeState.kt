@@ -303,6 +303,8 @@ internal class PlayerScreenRuntime(
     var useCustomSubtitles by mutableStateOf(false)
     var preferredAudioSelectionApplied by mutableStateOf(false)
     var appliedAudioPreferences: AppliedAudioPreferences? = null
+    /** The source whose audio track was already moved to the preferred language once. */
+    var enforcedAudioSourceKey: String? = null
     var preferredSubtitleSelectionApplied by mutableStateOf(false)
     var isUserExplicitAudioSelection by mutableStateOf(false)
     var isUserExplicitSubtitleSelection by mutableStateOf(false)

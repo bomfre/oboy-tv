@@ -212,7 +212,7 @@ private fun EpisodesListPanelContent(
 
     Column(modifier = modifier) {
         if (availableSeasons.isNotEmpty()) {
-            LazyRow(
+            tv.oboy.app.core.ui.OboyLazyRow(
                 state = seasonListState,
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),

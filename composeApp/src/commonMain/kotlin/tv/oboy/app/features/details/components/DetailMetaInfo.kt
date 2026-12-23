@@ -1,5 +1,7 @@
 package tv.oboy.app.features.details.components
 
+import tv.oboy.app.core.ui.oboyHorizontalScroll
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.expandVertically
@@ -203,7 +205,7 @@ internal fun DetailRatingsRow(
         modifier = modifier
             .oboyHorizontalScrollBleed(horizontalScrollPadding)
             .fillMaxWidth()
-            .horizontalScroll(rememberScrollState())
+            .oboyHorizontalScroll()
             .padding(horizontal = horizontalScrollPadding),
     )
 }

@@ -1,5 +1,7 @@
 package tv.oboy.app.features.streams
 
+import tv.oboy.app.core.ui.oboyHorizontalScroll
+
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -392,7 +394,7 @@ private fun ActiveScrapersStatusBlock(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .horizontalScroll(rememberScrollState()),
+                .oboyHorizontalScroll(),
             horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             activeScrapers.forEach { addonName ->

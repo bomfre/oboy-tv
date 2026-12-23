@@ -3,6 +3,10 @@ package tv.oboy.app.desktop
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import tv.oboy.app.features.player.PlayerKeyBridge
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -13,6 +17,7 @@ import androidx.compose.ui.window.WindowPlacement
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
 import tv.oboy.app.App
+import tv.oboy.app.desktop.input.windowsTouchScroll
 import tv.oboy.app.core.sync.AppForegroundMonitor
 import tv.oboy.app.core.sync.AppVisibility
 
@@ -73,32 +78,87 @@ private fun initializeStorage() {
 fun main() {
     System.setProperty("skiko.renderApi", System.getProperty("skiko.renderApi") ?: "")
     initializeStorage()
+    tv.oboy.app.desktop.input.installWindowsTouchScroll()
     application {
-        val state = rememberWindowState(width = 1280.dp, height = 800.dp)
+        val state = rememberWindowState(placement = WindowPlacement.Maximized, width = 1280.dp, height = 800.dp)
         val fullscreen by DesktopWindowState.fullscreen.collectAsState()
+        val pip by DesktopWindowState.pictureInPicture.collectAsState()
+        var placementBeforeFullscreen by remember { mutableStateOf(WindowPlacement.Maximized) }
         LaunchedEffect(fullscreen) {
-            state.placement = if (fullscreen) WindowPlacement.Fullscreen else WindowPlacement.Floating
+            if (fullscreen) {
+                if (state.placement != WindowPlacement.Fullscreen) placementBeforeFullscreen = state.placement
+                state.placement = WindowPlacement.Fullscreen
+            } else if (state.placement == WindowPlacement.Fullscreen) {
+                state.placement = placementBeforeFullscreen
+            }
         }
+        LaunchedEffect(Unit) {
+            PlayerKeyBridge.toggleFullscreen = {
+                DesktopWindowState.pictureInPicture.value = false
+                DesktopWindowState.fullscreen.value = !DesktopWindowState.fullscreen.value
+            }
+            PlayerKeyBridge.togglePictureInPicture = {
+                DesktopWindowState.fullscreen.value = false
+                DesktopWindowState.pictureInPicture.value = !DesktopWindowState.pictureInPicture.value
+            }
+        }
+        val playerOpen by DesktopWindowState.playerOpen.collectAsState()
+        LaunchedEffect(playerOpen) { if (!playerOpen) DesktopWindowState.pictureInPicture.value = false }
         Window(
             onCloseRequest = ::exitApplication,
             state = state,
             title = "Oboy TV",
+            undecorated = true,
+            alwaysOnTop = pip,
+            onPreviewKeyEvent = { e ->
+                if (e.type == KeyEventType.KeyDown) {
+                    when (e.key) {
+                        Key.F11 -> { PlayerKeyBridge.toggleFullscreen?.invoke(); return@Window true }
+                        Key.Escape -> when {
+                            DesktopWindowState.pictureInPicture.value -> { DesktopWindowState.pictureInPicture.value = false; return@Window true }
+                            DesktopWindowState.fullscreen.value -> { DesktopWindowState.fullscreen.value = false; return@Window true }
+                            else -> Unit
+                        }
+                        else -> Unit
+                    }
+                }
+                PlayerKeyBridge.handler?.invoke(e) ?: false
+            },
             onKeyEvent = { e ->
-                if (e.type != KeyEventType.KeyDown) return@Window false
-                when (e.key) {
-                    Key.F11 -> { DesktopWindowState.fullscreen.value = !DesktopWindowState.fullscreen.value; true }
-                    Key.Escape -> if (DesktopWindowState.fullscreen.value) { DesktopWindowState.fullscreen.value = false; true } else false
-                    else -> false
+                // Escape works like a back button once nothing on screen has used it.
+                if (e.type == KeyEventType.KeyDown && e.key == Key.Escape) {
+                    tv.oboy.app.core.ui.DesktopBackDispatcher.back()
+                } else {
+                    false
                 }
             },
         ) {
+            tv.oboy.app.desktop.input.ClickableHandCursor(window)
+            androidx.compose.runtime.DisposableEffect(window) {
+                // The mouse's back button (button 4) goes back, like in a browser.
+                val listener = java.awt.event.AWTEventListener { event ->
+                    if (event is java.awt.event.MouseEvent && event.id == java.awt.event.MouseEvent.MOUSE_RELEASED && event.button == 4) {
+                        tv.oboy.app.core.ui.DesktopBackDispatcher.back()
+                    }
+                }
+                java.awt.Toolkit.getDefaultToolkit().addAWTEventListener(listener, java.awt.AWTEvent.MOUSE_EVENT_MASK)
+                onDispose { java.awt.Toolkit.getDefaultToolkit().removeAWTEventListener(listener) }
+            }
             LaunchedEffect(window) {
+                window.minimumSize = java.awt.Dimension(360, 220)
                 window.addWindowFocusListener(object : java.awt.event.WindowFocusListener {
                     override fun windowGainedFocus(e: java.awt.event.WindowEvent?) { AppForegroundMonitor.visibility.value = AppVisibility.Foreground }
                     override fun windowLostFocus(e: java.awt.event.WindowEvent?) {}
                 })
             }
-            App()
+            PictureInPictureWindowEffect(state, pip)
+            DesktopWindowFrame(state = state, onClose = ::exitApplication, showBar = !fullscreen) {
+                androidx.compose.foundation.layout.Box(
+                    androidx.compose.ui.Modifier.windowsTouchScroll(),
+                ) {
+                    App()
+                }
+            }
         }
     }
 }

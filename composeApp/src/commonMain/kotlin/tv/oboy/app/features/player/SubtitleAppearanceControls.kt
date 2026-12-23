@@ -1,5 +1,7 @@
 package tv.oboy.app.features.player
 
+import tv.oboy.app.core.ui.oboyHorizontalScroll
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -177,7 +179,7 @@ private fun SubtitleToggleControl(title: String, checked: Boolean, onCheckedChan
 private fun SubtitleColorControl(title: String, color: Color, onColorSelected: (Color) -> Unit) {
     SubtitleStyleSection(title) {
         Row(
-            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            Modifier.fillMaxWidth().oboyHorizontalScroll(),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             SubtitleColorSwatches.forEach { swatch ->

@@ -114,7 +114,7 @@ fun DetailActionButtons(
                     .height(buttonHeight),
                 shape = playShape,
                 color = if (playEnabled) MaterialTheme.colorScheme.onBackground else MaterialTheme.colorScheme.surfaceVariant,
-                contentColor = if (playEnabled) MaterialTheme.colorScheme.background else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
+                contentColor = if (playEnabled) MaterialTheme.colorScheme.background.let { bg -> if (bg.alpha < 0.9f) androidx.compose.ui.graphics.Color(0xFF0B0E18) else bg } else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
             ) {
                 Row(
                     modifier = Modifier

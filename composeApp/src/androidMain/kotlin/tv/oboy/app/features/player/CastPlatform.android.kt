@@ -23,3 +23,16 @@ internal actual fun rememberCastLauncher(): (() -> Unit)? {
         }
     }
 }
+
+@Composable
+internal actual fun rememberPictureInPictureLauncher(): (() -> Unit)? {
+    val context = LocalContext.current
+    val activity = remember(context) {
+        var c: android.content.Context? = context
+        while (c is android.content.ContextWrapper && c !is android.app.Activity) c = c.baseContext
+        c as? android.app.Activity
+    } ?: return null
+    if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.O) return null
+    if (!activity.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_PICTURE_IN_PICTURE)) return null
+    return remember(activity) { { PlayerPictureInPictureManager.enterNow(activity); Unit } }
+}

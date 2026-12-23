@@ -4,3 +4,6 @@ import androidx.compose.runtime.Composable
 
 @Composable
 internal actual fun rememberCastLauncher(): (() -> Unit)? = null
+
+@Composable
+internal actual fun rememberPictureInPictureLauncher(): (() -> Unit)? = null

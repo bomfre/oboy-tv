@@ -330,6 +330,9 @@ internal fun PlayerScreenRuntime.rememberSurfaceGestureCallbacks(): PlayerSurfac
         }
     }
     val onSurfaceDoubleTap = rememberUpdatedState { offset: Offset ->
+        PlayerKeyBridge.toggleFullscreen?.let { toggle ->
+            if (!playerControlsLocked) { toggle(); return@rememberUpdatedState }
+        }
         if (playerControlsLocked) {
             revealLockedOverlay()
             return@rememberUpdatedState

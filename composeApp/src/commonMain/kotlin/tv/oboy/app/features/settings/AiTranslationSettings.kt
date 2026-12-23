@@ -1,5 +1,7 @@
 package tv.oboy.app.features.settings
 
+import tv.oboy.app.core.ui.oboyHorizontalScroll
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -53,7 +55,7 @@ internal fun AiTranslationSettingsCard() {
                 "Subtitles > Download subtitles and tick Translate. Your key stays on this device.",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.oboyHorizontalScroll(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             AiService.entries.forEach { svc ->
                 FilterChip(selected = draft.service == svc, onClick = { draft = draft.copy(service = svc) }, label = { Text(svc.label) })
             }

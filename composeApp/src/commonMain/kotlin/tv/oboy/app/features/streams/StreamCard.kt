@@ -1,5 +1,7 @@
 package tv.oboy.app.features.streams
 
+import tv.oboy.app.core.ui.oboyHorizontalScroll
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.tween
@@ -221,7 +223,7 @@ private fun StreamCardBadgeRow(
     modifier: Modifier = Modifier,
 ) {
     Row(
-        modifier = modifier.horizontalScroll(rememberScrollState()),
+        modifier = modifier.oboyHorizontalScroll(),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {

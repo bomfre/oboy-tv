@@ -167,7 +167,7 @@ fun DetailTrailersSection(
 
         BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
             val sizing = trailerSectionSizing(maxWidth.value, userCornerRadius)
-            LazyRow(
+            tv.oboy.app.core.ui.OboyLazyRow(
                 modifier = Modifier
                     .oboyHorizontalScrollBleed(horizontalScrollPadding)
                     .fillMaxWidth(),

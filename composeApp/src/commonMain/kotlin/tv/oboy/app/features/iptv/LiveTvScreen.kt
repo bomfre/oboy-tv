@@ -26,7 +26,9 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -45,6 +47,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.outlined.CreateNewFolder
 import androidx.compose.material.icons.outlined.Church
 import androidx.compose.material.icons.outlined.Spa
@@ -92,8 +95,29 @@ import kotlinx.coroutines.launch
 object LiveTvPlayback {
     private val _requests = MutableSharedFlow<LiveChannel>(extraBufferCapacity = 4)
     val requests: SharedFlow<LiveChannel> = _requests.asSharedFlow()
+    /** Last channel started, so channel up/down in the player can move to its neighbours. */
+    var current: LiveChannel? = null
+        private set
+    /** True while a channel up/down replaces the open player instead of stacking a new one. */
+    var replacePlayer: Boolean = false
+
     fun play(channel: LiveChannel) {
+        current = channel
         _requests.tryEmit(channel)
+    }
+
+    /** Channel up (+1) or down (-1) within the list the channel was picked from. */
+    fun zap(delta: Int): Boolean {
+        val now = current ?: return false
+        val list = LiveTvRepository.state.value.channels.takeIf { l -> l.any { it.id == now.id } }
+            ?: LiveTvRepository.allChannels(now.connectionId).takeIf { l -> l.any { it.id == now.id } }
+            ?: return false
+        if (list.size < 2) return false
+        val index = list.indexOfFirst { it.id == now.id }
+        val next = list[(index + delta).mod(list.size)]
+        replacePlayer = true
+        play(next)
+        return true
     }
 }
 
@@ -173,6 +197,9 @@ fun LiveTvScreen(
             if (onSportsClick != null && state.view !is LiveView.Category) {
                 IconButton(onClick = onSportsClick) { Icon(Icons.Outlined.EmojiEvents, contentDescription = "Sports") }
             }
+            IconButton(onClick = { tv.oboy.app.features.multiview.Multiview.open() }) {
+                Icon(Icons.Filled.GridView, contentDescription = "Multiview")
+            }
             IconButton(onClick = { searching = !searching; if (!searching) LiveTvRepository.search("") }) {
                 Icon(Icons.Outlined.Search, contentDescription = "Search channels")
             }
@@ -206,7 +233,7 @@ fun LiveTvScreen(
         }
 
         if (state.sources.size > 1) {
-            LazyRow(
+            tv.oboy.app.core.ui.OboyLazyRow(
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
@@ -261,7 +288,7 @@ fun LiveTvScreen(
         }
 
         if (state.groups.size > 1) {
-            LazyRow(
+            tv.oboy.app.core.ui.OboyLazyRow(
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
@@ -301,7 +328,7 @@ fun LiveTvScreen(
 
         if (state.layout == LiveLayout.LIST) {
             LazyColumn(contentPadding = bottom, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                items(state.channels, key = { it.id }) { ch ->
+                itemsIndexed(state.channels, key = { i, c -> "$i|${c.id}" }) { _, ch ->
                     ChannelRow(ch, LiveTvRepository.favouriteKey(ch) in state.favourites, onGuide = { guideFor = ch })
                 }
             }
@@ -312,7 +339,7 @@ fun LiveTvScreen(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                items(state.channels, key = { it.id }) { ch ->
+                itemsIndexed(state.channels, key = { i, c -> "$i|${c.id}" }) { _, ch ->
                     ChannelTile(ch, LiveTvRepository.favouriteKey(ch) in state.favourites, onGuide = { guideFor = ch })
                 }
             }
@@ -460,7 +487,7 @@ private fun CategorySheet(group: String, state: LiveTvUiState, onDismiss: () -> 
             }
             Text("ADD ALL TO A FOLDER", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 14.dp, bottom = 4.dp))
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            tv.oboy.app.core.ui.OboyLazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(state.folders.keys.toList()) { f ->
                     FilterChip(selected = false, onClick = { LiveTvRepository.addCategoryToFolder(group, f); done = "Added to $f." },
                         label = { Text(f) })
@@ -745,13 +772,20 @@ private fun GuideSheet(ch: LiveChannel, onDismiss: () -> Unit) {
                 }
             }
             Spacer(Modifier.height(8.dp))
-            androidx.compose.material3.Button(onClick = { LiveTvPlayback.play(ch); onDismiss() }, modifier = Modifier.fillMaxWidth()) {
-                Text("Watch live")
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                androidx.compose.material3.Button(onClick = { LiveTvPlayback.play(ch); onDismiss() }, modifier = Modifier.weight(1f)) {
+                    Text("Watch live")
+                }
+                androidx.compose.material3.OutlinedButton(onClick = { tv.oboy.app.features.multiview.Multiview.add(ch); onDismiss() }, modifier = Modifier.weight(1f)) {
+                    Icon(Icons.Filled.GridView, null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Add to multiview")
+                }
             }
             Spacer(Modifier.height(10.dp))
             Text("Add to folder", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
             val key = LiveTvRepository.favouriteKey(ch)
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            tv.oboy.app.core.ui.OboyLazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 items(favourites.folders.keys.toList(), key = { it }) { name ->
                     val inside = key in favourites.folders[name].orEmpty()
                     FilterChip(

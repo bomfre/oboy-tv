@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.LiveTv
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -76,6 +77,9 @@ internal fun MainTabsDestination(
             liquidGlassNativeTabBarSupported && liquidGlassNativeTabBarEnabled && initialHomeReady
         }
         val tabsRouteActive = rootRouteActive
+        tv.oboy.app.core.tv.NavLayoutSettings.ensureLoaded()
+        val sideMenuSetting by tv.oboy.app.core.tv.NavLayoutSettings.sideMenu.collectAsStateWithLifecycle()
+        val useSideMenu = tv.oboy.app.core.tv.DeviceMode.isTv || (isTabletLayout && sideMenuSetting && !useNativeBottomTabs)
         val navBarScrollState = rememberOboyNavBarScrollState()
         val navBarHazeState = rememberHazeState()
         val navBarStyleSetting by remember { ThemeSettingsRepository.navBarStyle }.collectAsStateWithLifecycle()
@@ -129,7 +133,7 @@ internal fun MainTabsDestination(
             containerColor = Color.Transparent,
             contentWindowInsets = WindowInsets(0),
             bottomBar = {
-                if (!isTabletLayout && !useNativeBottomTabs && navBarStyleSetting == NavBarStyle.CLASSIC) {
+                if (!useSideMenu && !isTabletLayout && !useNativeBottomTabs && navBarStyleSetting == NavBarStyle.CLASSIC) {
                     OboyClassicNavigationBar {
                         NavItem(
                             selected = selectedTab == AppScreenTab.Home,
@@ -174,6 +178,7 @@ internal fun MainTabsDestination(
                 CompositionLocalProvider(
                     LocalOboyBottomNavigationOverlayPadding provides if (useNativeBottomTabs) 49.dp else if (!isTabletLayout && navBarStyleSetting != NavBarStyle.CLASSIC) 72.dp else 0.dp,
                     LocalOboyNavBarScrollState provides navBarScrollState,
+                    tv.oboy.app.core.ui.LocalVerticalBarWidth provides if (useSideMenu) tv.oboy.app.core.tv.SideMenuCollapsedWidth else 0.dp,
                 ) {
                     AppTabHost(
                         selectedTab = selectedTab,
@@ -184,11 +189,29 @@ internal fun MainTabsDestination(
                             .fillMaxSize()
                             .then(if (isTabletLayout || navBarStyleSetting != NavBarStyle.CLASSIC) Modifier.hazeSource(state = navBarHazeState) else Modifier)
                             .then(if (navBarStyleSetting == NavBarStyle.ADAPTIVE) Modifier.nestedScroll(navBarScrollState.nestedScrollConnection) else Modifier)
-                            .padding(innerPadding),
+                            .padding(innerPadding)
+                            .padding(start = if (useSideMenu) tv.oboy.app.core.tv.SideMenuCollapsedWidth else 0.dp),
                     )
                 }
 
-                if (isTabletLayout && !useNativeBottomTabs) {
+                if (useSideMenu) {
+                    val menuItems = listOf(
+                        tv.oboy.app.core.tv.SideMenuItem(stringResource(Res.string.compose_nav_home), selectedTab == AppScreenTab.Home, { onTabSelected(AppScreenTab.Home) }, icon = Icons.Filled.Home),
+                        tv.oboy.app.core.tv.SideMenuItem("Live TV", selectedTab == AppScreenTab.LiveTv, { onTabSelected(AppScreenTab.LiveTv) }, icon = Icons.Filled.LiveTv),
+                        tv.oboy.app.core.tv.SideMenuItem(stringResource(Res.string.compose_nav_search), selectedTab == AppScreenTab.Search, { onTabSelected(AppScreenTab.Search) }, drawable = Res.drawable.sidebar_search),
+                        tv.oboy.app.core.tv.SideMenuItem(stringResource(Res.string.compose_nav_library), selectedTab == AppScreenTab.Library, { onTabSelected(AppScreenTab.Library) }, drawable = Res.drawable.sidebar_library),
+                    )
+                    val footerItems = listOf(
+                        tv.oboy.app.core.tv.SideMenuItem(stringResource(Res.string.compose_nav_profile), selectedTab == AppScreenTab.Settings, { onTabSelected(AppScreenTab.Settings) }, icon = androidx.compose.material.icons.Icons.Filled.Person),
+                    )
+                    tv.oboy.app.core.tv.OboySideMenu(
+                        items = menuItems,
+                        footer = footerItems,
+                        modifier = Modifier.align(Alignment.CenterStart),
+                    )
+                }
+
+                if (!useSideMenu && isTabletLayout && !useNativeBottomTabs) {
                     val tabletNavBarScrollState = remember { OboyNavBarScrollState().apply { collapse() } }
                     FloatingNavigationBar(
                         modifier = Modifier.align(Alignment.TopCenter).widthIn(max = 416.dp),
@@ -204,7 +227,7 @@ internal fun MainTabsDestination(
                     )
                 }
 
-                if (!isTabletLayout && !useNativeBottomTabs && navBarStyleSetting != NavBarStyle.CLASSIC) {
+                if (!useSideMenu && !isTabletLayout && !useNativeBottomTabs && navBarStyleSetting != NavBarStyle.CLASSIC) {
                     when (navBarStyleSetting) {
                         NavBarStyle.EXPANDED -> navBarScrollState.expand()
                         NavBarStyle.COMPACT -> navBarScrollState.collapse()

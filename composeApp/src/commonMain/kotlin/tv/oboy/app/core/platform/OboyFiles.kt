@@ -11,6 +11,9 @@ internal expect object OboyFiles {
     /** Writes [bytes] to the app's own long-lived storage under [folder] and returns a file:// address. */
     fun writeAppFile(folder: String, name: String, bytes: ByteArray): String
 
+    /** Reads a file written with [writeAppFile]; null when it isn't there. */
+    fun readAppFile(folder: String, name: String): ByteArray?
+
     /** True when the app may write to any folder the person picks. */
     fun hasAllFilesAccess(): Boolean
 

@@ -64,3 +64,21 @@ internal fun PlayerScreenRuntime.refreshAudioTracksIfChanged() {
         refreshTracks()
     }
 }
+
+/**
+ * Some streams (IPTV films in particular) ignore the engine's language hint. Once the tracks are known,
+ * picks the first track in the preferred language when the engine chose another one.
+ */
+internal fun PlayerScreenRuntime.enforcePreferredAudioTrack(targets: List<String>) {
+    if (isUserExplicitAudioSelection || audioTracks.size < 2 || targets.isEmpty()) return
+    val key = "$activeSourceUrl|$activeVideoId"
+    if (enforcedAudioSourceKey == key) return
+    val controller = playerController ?: return
+    val target = targets.firstOrNull { t -> audioTracks.any { audioTrackMatchesLanguage(it, t) } } ?: return
+    enforcedAudioSourceKey = key
+    val current = audioTracks.firstOrNull { it.isSelected }
+    if (current != null && audioTrackMatchesLanguage(current, target)) return
+    val wanted = audioTracks.first { audioTrackMatchesLanguage(it, target) }
+    controller.selectAudioTrack(wanted.index)
+    selectedAudioIndex = wanted.index
+}

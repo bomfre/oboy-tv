@@ -90,6 +90,11 @@ internal object AppUpdaterRepository {
         assets: List<GitHubAssetDto>,
         supportedAbis: List<String>,
     ): GitHubAssetDto? {
+        // Desktop builds ask for an installer by its file-name ending (e.g. "Windows-x64.msi").
+        supportedAbis.filter { it.endsWith(".msi", true) || it.endsWith(".dmg", true) }.forEach { suffix ->
+            assets.firstOrNull { it.name.endsWith(suffix, ignoreCase = true) }?.let { return it }
+        }
+        if (supportedAbis.isNotEmpty() && supportedAbis.all { it.endsWith(".msi", true) || it.endsWith(".dmg", true) }) return null
         val apkAssets = assets.filter { asset ->
             asset.name.endsWith(".apk", ignoreCase = true) ||
                 asset.contentType == "application/vnd.android.package-archive"

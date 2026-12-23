@@ -1,5 +1,7 @@
 package tv.oboy.app.features.profiles
 
+import tv.oboy.app.core.ui.oboyHorizontalScroll
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -438,7 +440,7 @@ fun NativeProfileSwitcherPopup(
                     ) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Row(
-                                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                                modifier = Modifier.oboyHorizontalScroll(),
                                 horizontalArrangement = Arrangement.spacedBy(tokens.spacing.cardPadding),
                                 verticalAlignment = Alignment.Top,
                             ) {

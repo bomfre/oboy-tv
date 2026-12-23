@@ -100,8 +100,11 @@ object LiveTvRepository {
     private val _state = MutableStateFlow(LiveTvUiState())
     val state: StateFlow<LiveTvUiState> = _state.asStateFlow()
 
-    private val loaded = mutableMapOf<String, List<LiveChannel>>()
+    /** Channels per source. Replaced whole (never changed in place) so the UI thread can read it while loading runs. */
+    private var loaded: Map<String, List<LiveChannel>> = emptyMap()
     private var loadJob: Job? = null
+    private var searchJob: Job? = null
+    private var backgroundJob: Job? = null
 
     private const val PREFS_FAVOURITES = "iptv.live.favourites"
     private const val PREFS_PINNED = "iptv.live.pinned"
@@ -137,6 +140,7 @@ object LiveTvRepository {
         saveFolders(current + (clean to keys))
     }
 
+    private const val CACHE_MAX_AGE_SEC = 12 * 3600L
     private const val PREFS_LAYOUT = "iptv.live.layout"
     private const val PREFS_FOLDERS = "iptv.live.folders"
     private val foldersSerializer = kotlinx.serialization.builtins.MapSerializer(
@@ -185,10 +189,19 @@ object LiveTvRepository {
         recompute()
     }
 
+    /** Every IPTV source's channels, locked ones included (for the parental controls page). */
+    fun allChannels(connectionId: String): List<LiveChannel> = loaded[connectionId].orEmpty()
+
+    /** Shows or hides channels after parental controls change. */
+    fun parentalChanged() = recompute()
+
     fun iptvConnections(): List<ServerConnection> =
         ServerRepository.enabledConnections().filter { it.providerId in IPTV_PROVIDER_IDS }
 
-    /** Loads channels for every IPTV source not loaded yet (or all of them when [force]). */
+    /**
+     * Loads channels for every IPTV source not loaded yet (or all of them when [force]).
+     * Saved channel lists are shown straight away; lists older than [CACHE_MAX_AGE_SEC] are refreshed quietly behind them.
+     */
     fun refresh(force: Boolean = false) {
         if (loadJob?.isActive == true && !force) return
         loadJob?.cancel()
@@ -203,24 +216,54 @@ object LiveTvRepository {
                     folders = loadFolders(),
                     pinned = loadPinned(),
                     layout = layout,
-                    loading = true,
-                    loadingMessage = "Loading channels",
                 )
             }
-            loaded.keys.retainAll(connections.map { it.id }.toSet())
-            val errors = mutableMapOf<String, String>()
-            val results = coroutineScope {
-                connections.filter { force || it.id !in loaded }.map { c ->
-                    async { c.id to runCatching { load(c) } }
-                }.awaitAll()
+            val ids = connections.map { it.id }.toSet()
+            loaded = loaded.filterKeys { it in ids }
+            val stale = mutableListOf<ServerConnection>()
+            if (!force) {
+                connections.filter { it.id !in loaded }.forEach { c ->
+                    val cached = LiveChannelCache.read(c) ?: return@forEach
+                    loaded = loaded + (c.id to cached.second)
+                    if (cached.first > CACHE_MAX_AGE_SEC) stale += c
+                }
             }
-            results.forEach { (id, result) ->
-                result.onSuccess { loaded[id] = it }
-                    .onFailure { e -> errors[id] = e.message ?: "Couldn't load channels" }
+            val toLoad = connections.filter { force || it.id !in loaded }
+            if (toLoad.isEmpty()) {
+                recompute()
+                if (stale.isNotEmpty()) quietReload(stale)
+                return@launch
             }
+            if (loaded.isNotEmpty()) recompute()
+            _state.update { it.copy(loading = loaded.isEmpty() || force, loadingMessage = "Loading channels") }
+            val errors = fetch(toLoad)
             _state.update { it.copy(loading = false, loadingMessage = null, errors = errors) }
             recompute()
+            if (stale.isNotEmpty()) quietReload(stale)
         }
+    }
+
+    private fun quietReload(connections: List<ServerConnection>) {
+        backgroundJob?.cancel()
+        backgroundJob = scope.launch {
+            fetch(connections)
+            recompute()
+        }
+    }
+
+    /** Downloads the channel lists, keeps them, and saves them for the next start. Gives the errors by source. */
+    private suspend fun fetch(connections: List<ServerConnection>): Map<String, String> {
+        val errors = mutableMapOf<String, String>()
+        val results = coroutineScope {
+            connections.map { c -> async { c to runCatching { load(c) } } }.awaitAll()
+        }
+        results.forEach { (c, result) ->
+            result.onSuccess {
+                loaded = loaded + (c.id to it)
+                runCatching { LiveChannelCache.write(c, it) }
+            }.onFailure { e -> errors[c.id] = e.message ?: "Couldn't load channels" }
+        }
+        return errors
     }
 
     private suspend fun load(c: ServerConnection): List<LiveChannel> {
@@ -289,7 +332,11 @@ object LiveTvRepository {
 
     fun search(query: String) {
         _state.update { it.copy(query = query) }
-        recompute()
+        searchJob?.cancel()
+        searchJob = scope.launch {
+            if (query.isNotBlank()) kotlinx.coroutines.delay(120)
+            recompute()
+        }
     }
 
     fun setLayout(layout: LiveLayout) {
@@ -318,17 +365,21 @@ object LiveTvRepository {
     fun searchAll(query: String, limit: Int = 30): List<LiveChannel> {
         if (query.isBlank()) return emptyList()
         if (loaded.isEmpty() && iptvConnections().isNotEmpty()) refresh()
+        val pc = tv.oboy.app.features.parental.ParentalControls
         val all = combine(_state.value.sources.mapNotNull { loaded[it.connectionId] })
+            .filter { !pc.isSourceLocked(it.connectionId) && !pc.isCategoryLocked(it.connectionId, it.group) && !pc.isChannelLocked(favouriteKey(it)) }
         return IptvSearch.rank(all, query) { it.name }.take(limit)
     }
 
     private fun recompute() {
         val s = _state.value
-        val base: List<LiveChannel> = if (s.selectedSource == null) {
+        val rawBase: List<LiveChannel> = if (s.selectedSource == null) {
             combine(s.sources.mapNotNull { loaded[it.connectionId] })
         } else {
             loaded[s.selectedSource].orEmpty()
         }
+        val pc = tv.oboy.app.features.parental.ParentalControls
+        val base = rawBase.filter { !pc.isSourceLocked(it.connectionId) && !pc.isCategoryLocked(it.connectionId, it.group) && !pc.isChannelLocked(favouriteKey(it)) }
         val allGroups = base.groupingBy { it.group }.eachCount()
         val genreOfGroup = allGroups.keys.associateWith { LiveGenre.of(it) }
         val genreCounts = allGroups.entries

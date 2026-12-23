@@ -1,5 +1,9 @@
 package tv.oboy.app.features.settings
 
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.rounded.Storage
+import androidx.compose.material.icons.rounded.HighQuality
+import androidx.compose.runtime.collectAsState
 import tv.oboy.app.core.ui.Slider
 import tv.oboy.app.core.build.AppFeaturePolicy
 import androidx.compose.foundation.layout.Arrangement
@@ -59,6 +63,8 @@ internal fun PlaybackStreamSettings(
     var showAutoPlayAddonSelectionDialog by remember { mutableStateOf(false) }
     var showAutoPlayPluginSelectionDialog by remember { mutableStateOf(false) }
     var showAutoPlayRegexDialog by remember { mutableStateOf(false) }
+    var limitDialog by remember { mutableStateOf<String?>(null) }
+    val limits by tv.oboy.app.features.streams.StreamAutoPlayLimits.settings.collectAsState()
     val pluginsEnabled = AppFeaturePolicy.pluginsEnabled
     val addonUiState by AddonRepository.uiState.collectAsStateWithLifecycle()
     val pluginUiState = if (pluginsEnabled) {
@@ -112,6 +118,33 @@ internal fun PlaybackStreamSettings(
                         description = settings.streamAutoPlayRegex.ifBlank { notSetLabel },
                         isTablet = isTablet,
                         onClick = { showAutoPlayRegexDialog = true },
+                    )
+                }
+                if (settings.streamAutoPlayMode != StreamAutoPlayMode.MANUAL) {
+                    val L = tv.oboy.app.features.streams.StreamAutoPlayLimits
+                    SettingsGroupDivider(isTablet = isTablet)
+                    SettingsNavigationRow(
+                        title = "Auto-play min quality",
+                        description = L.qualityLabel(limits.minQuality),
+                        icon = androidx.compose.material.icons.Icons.Rounded.HighQuality,
+                        isTablet = isTablet,
+                        onClick = { limitDialog = "min" },
+                    )
+                    SettingsGroupDivider(isTablet = isTablet)
+                    SettingsNavigationRow(
+                        title = "Auto-play max quality",
+                        description = limits.maxQuality?.let(L::qualityLabel) ?: "Unlimited",
+                        icon = androidx.compose.material.icons.Icons.Rounded.HighQuality,
+                        isTablet = isTablet,
+                        onClick = { limitDialog = "max" },
+                    )
+                    SettingsGroupDivider(isTablet = isTablet)
+                    SettingsNavigationRow(
+                        title = "Auto-play max file size",
+                        description = limits.maxSizeGb?.let { "$it GB" } ?: "Unlimited",
+                        icon = androidx.compose.material.icons.Icons.Rounded.Storage,
+                        isTablet = isTablet,
+                        onClick = { limitDialog = "size" },
                     )
                 }
                 if (settings.streamAutoPlayMode != StreamAutoPlayMode.MANUAL) {
@@ -254,6 +287,43 @@ internal fun PlaybackStreamSettings(
                         isTablet = isTablet,
                         onClick = { showAutoPlayPluginSelectionDialog = true },
                     )
+                }
+            }
+        }
+    }
+
+    limitDialog?.let { which ->
+        val L = tv.oboy.app.features.streams.StreamAutoPlayLimits
+        val options: List<Pair<String, Int?>> = when (which) {
+            "min" -> listOf("Any" to null) + L.qualityOptions.map { L.qualityLabel(it) to it }
+            "max" -> L.qualityOptions.map { L.qualityLabel(it) to it } + ("Unlimited" to null)
+            else -> L.sizeOptions.map { "$it GB" to it } + ("Unlimited" to null)
+        }
+        val current = when (which) { "min" -> limits.minQuality; "max" -> limits.maxQuality; else -> limits.maxSizeGb }
+        DialogSurface(
+            onDismissRequest = { limitDialog = null },
+            title = when (which) { "min" -> "Auto-play min quality"; "max" -> "Auto-play max quality"; else -> "Auto-play max file size" },
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth().verticalScroll(androidx.compose.foundation.rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(
+                    "Streams that say their quality or size are skipped when they fall outside this. The list still shows everything.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                options.forEach { (label, value) ->
+                    DialogOption(text = label, selected = value == current, onClick = {
+                        L.update {
+                            when (which) {
+                                "min" -> it.copy(minQuality = value)
+                                "max" -> it.copy(maxQuality = value)
+                                else -> it.copy(maxSizeGb = value)
+                            }
+                        }
+                        limitDialog = null
+                    })
                 }
             }
         }

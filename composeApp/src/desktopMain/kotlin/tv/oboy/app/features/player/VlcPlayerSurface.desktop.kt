@@ -101,18 +101,31 @@ private class VlcController(private val player: EmbeddedMediaPlayer, private val
     override fun getAudioTracks(): List<AudioTrack> {
         val current = player.audio().track()
         return player.audio().trackDescriptions().filter { it.id() >= 0 }.mapIndexed { i, t ->
-            AudioTrack(index = i, id = t.id().toString(), label = t.description() ?: "Track ${i + 1}", isSelected = t.id() == current)
+            AudioTrack(
+                index = i, id = t.id().toString(), label = t.description() ?: "Track ${i + 1}",
+                language = trackLanguage(t.id(), audio = true), isSelected = t.id() == current,
+            )
         }
     }
 
     override fun getSubtitleTracks(): List<SubtitleTrack> {
         val current = player.subpictures().track()
         return player.subpictures().trackDescriptions().filter { it.id() >= 0 }.mapIndexed { i, t ->
-            SubtitleTrack(index = i, id = t.id().toString(), label = t.description() ?: "Subtitle ${i + 1}", isSelected = t.id() == current)
+            SubtitleTrack(
+                index = i, id = t.id().toString(), label = t.description() ?: "Subtitle ${i + 1}",
+                language = trackLanguage(t.id(), audio = false), isSelected = t.id() == current,
+            )
         }
     }
 
     override fun applyAudioLanguagePreferences(languages: List<String>) {}
+
+    /** The language VLC read from the file for a track, when it has one. */
+    private fun trackLanguage(id: Int, audio: Boolean): String? = runCatching {
+        val info = player.media().info()
+        val tracks = if (audio) info.audioTracks() else info.textTracks()
+        tracks.firstOrNull { it.id() == id }?.language()?.takeIf { it.isNotBlank() && it != "und" }
+    }.getOrNull()
 
     override fun selectAudioTrack(index: Int) {
         player.audio().trackDescriptions().filter { it.id() >= 0 }.getOrNull(index)?.let { player.audio().setTrack(it.id()) }
@@ -137,6 +150,24 @@ private class VlcController(private val player: EmbeddedMediaPlayer, private val
         clearExternalSubtitle()
         selectSubtitleTrack(trackIndex)
     }
+
+    override suspend fun getMediaInfo(): PlayerMediaInfo = runCatching {
+        val info = player.media().info()
+        val video = info.videoTracks().firstOrNull { it.width() > 0 } ?: info.videoTracks().firstOrNull()
+        val currentAudio = player.audio().track()
+        val audio = info.audioTracks().firstOrNull { it.id() == currentAudio } ?: info.audioTracks().firstOrNull()
+        PlayerMediaInfo(
+            videoCodec = video?.let { vlcCodecLabel(it.codecName()) ?: it.codecDescription() },
+            videoWidth = video?.width()?.takeIf { it > 0 },
+            videoHeight = video?.height()?.takeIf { it > 0 },
+            videoFrameRate = video?.takeIf { it.frameRateBase() > 0 && it.frameRate() > 0 }
+                ?.let { it.frameRate().toFloat() / it.frameRateBase() },
+            videoBitrate = video?.bitRate()?.takeIf { it > 0 },
+            audioCodec = audio?.let { vlcCodecLabel(it.codecName()) ?: it.codecDescription() },
+            audioChannels = audio?.channels()?.takeIf { it > 0 },
+            audioSampleRate = audio?.rate()?.takeIf { it > 0 },
+        )
+    }.getOrDefault(PlayerMediaInfo())
 
     override fun setSubtitleDelayMs(delayMs: Int) { player.subpictures().setDelay(delayMs * 1000L) }
     override val supportsAudioDelay: Boolean get() = true
@@ -267,3 +298,25 @@ private fun VlcMissing(modifier: Modifier) {
 }
 
 private val Int.dp get() = androidx.compose.ui.unit.Dp(this.toFloat())
+
+/** VLC names codecs by their four-letter code; turns the common ones into the names people know. */
+private fun vlcCodecLabel(code: String?): String? = when (val c = code?.trim()?.lowercase().orEmpty()) {
+    "" -> null
+    "h264", "avc1", "x264" -> "AVC"
+    "hevc", "h265", "hev1", "hvc1" -> "HEVC"
+    "av01" -> "AV1"
+    "vp90", "vp09" -> "VP9"
+    "vp80" -> "VP8"
+    "mpgv", "mp2v" -> "MPEG-2"
+    "mp4v" -> "MPEG-4"
+    "mp4a" -> "AAC"
+    "a52", "ac3", "a52b" -> "AC-3"
+    "eac3" -> "E-AC-3"
+    "dts" -> "DTS"
+    "mpga", "mp3" -> "MP3"
+    "opus" -> "Opus"
+    "vorb" -> "Vorbis"
+    "flac" -> "FLAC"
+    "mlp", "trhd" -> "TrueHD"
+    else -> if (c.startsWith("s16") || c.startsWith("s24") || c.startsWith("f32") || c.startsWith("araw")) "PCM" else c.uppercase()
+}

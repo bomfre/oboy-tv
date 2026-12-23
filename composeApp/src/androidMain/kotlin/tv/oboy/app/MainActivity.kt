@@ -91,9 +91,26 @@ open class MainActivity : AppCompatActivity() {
         )
     }
 
+    override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean {
+        if (tv.oboy.app.core.tv.DeviceMode.isTv) {
+            val handler = tv.oboy.app.features.player.PlayerKeyBridge.handler
+            if (handler != null && !tv.oboy.app.features.player.PlayerKeyBridge.textInputOpen &&
+                handler(androidx.compose.ui.input.key.KeyEvent(event))
+            ) {
+                return true
+            }
+        }
+        return super.dispatchKeyEvent(event)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         val splashScreen = installSplashScreen()
         applyEdgeToEdge()
+        tv.oboy.app.core.tv.DeviceMode.isTv = runCatching {
+            val ui = getSystemService(android.content.Context.UI_MODE_SERVICE) as android.app.UiModeManager
+            ui.currentModeType == android.content.res.Configuration.UI_MODE_TYPE_TELEVISION ||
+                packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_LEANBACK)
+        }.getOrDefault(false)
         ThemeSettingsStorage.initialize(applicationContext)
         AppIconPlatform.initialize(applicationContext)
         SentrySettingsStorage.initialize(applicationContext)

@@ -25,6 +25,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Star
@@ -132,7 +133,7 @@ private fun dayLabel(offset: Int): String = when (offset) {
     }
 }
 
-private enum class SportsTab(val label: String) { FOR_YOU("Your teams"), SCORES("Scores"), CHANNELS("Channels") }
+private enum class SportsTab(val label: String) { OVERVIEW("Overview"), FOR_YOU("Your teams"), SCORES("Scores"), CHANNELS("Channels") }
 
 /** The sports page: Your teams (their live, coming and past games), Scores (every game by day) and Channels (sports channels). */
 @Composable
@@ -141,7 +142,7 @@ fun SportsScreen(onBack: () -> Unit) {
     val settings by SportsRepository.settings.collectAsState()
     val followed by SportsRepository.followed.collectAsState()
     val liveState by tv.oboy.app.features.iptv.LiveTvRepository.state.collectAsState()
-    var tab by remember { mutableStateOf(SportsTab.FOR_YOU) }
+    var tab by remember { mutableStateOf(SportsTab.OVERVIEW) }
     var opened by remember { mutableStateOf<SportEvent?>(null) }
     var showLeagues by remember { mutableStateOf(false) }
     var showTeams by remember { mutableStateOf(false) }
@@ -172,12 +173,15 @@ fun SportsScreen(onBack: () -> Unit) {
         day.events.filter { SportsRepository.quickChannelsFor(it, all).isNotEmpty() }.map { it.key }.toSet()
     }
     val todayLive = day.events.filter { it.state == MatchState.LIVE }
+    val allChannels = remember(channelCount) { tv.oboy.app.features.iptv.LiveTvRepository.allChannels() }
+    val sportsChans = remember(channelCount) { SportsRepository.sportsChannels() }
     val scores = day.events
         .filter { sportFilter == null || it.league.sport == sportFilter }
         .filter { !liveOnly || it.state == MatchState.LIVE }
         .filter { !myChannelsOnly || it.key in onMyChannels }
     val sports = day.events.map { it.league.sport }.distinct()
     val subtitle = when (tab) {
+        SportsTab.OVERVIEW -> "${dayLabel(day.offset)} · ${todayLive.size} live · ${day.events.size} games"
         SportsTab.FOR_YOU -> "${settings.teams.size} followed · ${followed.count { it.state == MatchState.LIVE }} of their games live"
         SportsTab.SCORES -> "${dayLabel(day.offset)} · ${day.events.size} events · ${todayLive.size} live"
         SportsTab.CHANNELS -> "Sports channels from your playlists"
@@ -213,6 +217,51 @@ fun SportsScreen(onBack: () -> Unit) {
                 }
             }
             when (tab) {
+                SportsTab.OVERVIEW -> {
+                    item(key = "ov_chips") {
+                        var dayMenu by remember { mutableStateOf(false) }
+                        tv.oboy.app.core.ui.OboyLazyRow(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            item {
+                                Box {
+                                    FilterChip(selected = false, onClick = { dayMenu = true }, label = { Text(dayLabel(day.offset) + " ▾") })
+                                    androidx.compose.material3.DropdownMenu(expanded = dayMenu, onDismissRequest = { dayMenu = false }) {
+                                        (-1..6).forEach { off ->
+                                            androidx.compose.material3.DropdownMenuItem(
+                                                text = { Text(dayLabel(off)) },
+                                                onClick = { dayMenu = false; SportsRepository.loadDay(off) },
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                            item {
+                                FilterChip(selected = liveOnly, onClick = { liveOnly = !liveOnly }, label = { Text("Live now ${todayLive.size}") },
+                                    leadingIcon = { Box(Modifier.size(8.dp).clip(CircleShape).background(LiveRed)) })
+                            }
+                            item { FilterChip(selected = sportFilter == null, onClick = { sportFilter = null }, label = { Text("All sports ${day.events.size}") }) }
+                            val counts = day.events.groupingBy { it.league.sport }.eachCount().toList().sortedByDescending { it.second }
+                            items(counts, key = { "spc_" + it.first.name }) { (s, n) ->
+                                FilterChip(selected = sportFilter == s, onClick = { sportFilter = if (sportFilter == s) null else s },
+                                    label = { Text("${s.label} $n") }, leadingIcon = { Icon(sportIcon(s), null, Modifier.size(18.dp)) })
+                            }
+                        }
+                    }
+                    if (day.loading && day.events.isEmpty()) item(key = "ov_loading") {
+                        Box(Modifier.fillMaxWidth().padding(40.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+                    }
+                    day.error?.let { err -> item(key = "ov_error") { Notice(err) } }
+                    if (!day.loading && day.events.isEmpty() && day.error == null) item(key = "ov_empty") {
+                        Notice("No games on this day in your competitions. Pick more with the settings button at the top.")
+                    }
+                    sportsOverview(
+                        events = if (liveOnly) day.events.filter { it.state == MatchState.LIVE } else day.events,
+                        settings = settings,
+                        sportFilter = sportFilter,
+                        channelsOf = { e -> SportsRepository.quickChannelsFor(e, allChannels) },
+                        sportsChannels = sportsChans,
+                        onOpen = { opened = it },
+                    )
+                }
                 SportsTab.FOR_YOU -> {
                     if (settings.teams.isEmpty()) {
                         item(key = "teams") {
@@ -224,7 +273,7 @@ fun SportsScreen(onBack: () -> Unit) {
                         }
                     } else {
                         item(key = "team_chips") {
-                            LazyRow(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            tv.oboy.app.core.ui.OboyLazyRow(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 item { FilterChip(selected = teamFilter == null, onClick = { teamFilter = null }, label = { Text("All my teams") }) }
                                 items(settings.teams, key = { "tc_" + it.league + it.id }) { t ->
                                     val key = t.league + "#" + t.id
@@ -262,7 +311,7 @@ fun SportsScreen(onBack: () -> Unit) {
                 }
                 SportsTab.SCORES -> {
                     item(key = "filters") {
-                        LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        tv.oboy.app.core.ui.OboyLazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             item { FilterChip(selected = liveOnly, onClick = { liveOnly = !liveOnly }, label = { Text("Live") }) }
                             item { FilterChip(selected = myChannelsOnly, onClick = { myChannelsOnly = !myChannelsOnly }, label = { Text("On my channels") }) }
                             items((-3..6).toList()) { off ->
@@ -271,7 +320,7 @@ fun SportsScreen(onBack: () -> Unit) {
                         }
                     }
                     if (sports.size > 1) item(key = "sports") {
-                        LazyRow(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        tv.oboy.app.core.ui.OboyLazyRow(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             item { FilterChip(selected = sportFilter == null, onClick = { sportFilter = null }, label = { Text("All sports") }) }
                             items(sports) { s ->
                                 FilterChip(selected = sportFilter == s, onClick = { sportFilter = if (sportFilter == s) null else s },
@@ -621,6 +670,9 @@ fun EventSheet(e: SportEvent, hideScores: Boolean, onDismiss: () -> Unit, onWatc
                             Text(ch.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text(ch.sourceName, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                         }
+                        IconButton(onClick = { tv.oboy.app.features.multiview.Multiview.add(ch); onDismiss() }) {
+                            Icon(Icons.Default.GridView, "Add to multiview", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
                         Icon(Icons.Default.PlayArrow, "Watch", tint = SportsAccent)
                     }
                 }
@@ -712,14 +764,14 @@ fun TeamPicker(onDone: () -> Unit) {
             FilledTonalButton(onClick = onDone, modifier = Modifier.padding(end = 8.dp)) { Text("Done") }
         }
         if (settings.teams.isNotEmpty()) {
-            LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            tv.oboy.app.core.ui.OboyLazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(settings.teams, key = { it.league + it.id }) { t ->
                     FilterChip(selected = true, onClick = { SportsRepository.toggleTeam(t) }, label = { Text(t.name) },
                         leadingIcon = { Crest(t.logo, t.name, 20) })
                 }
             }
         }
-        LazyRow(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        tv.oboy.app.core.ui.OboyLazyRow(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             items(teamLeagues, key = { it.id }) { l ->
                 FilterChip(selected = l == league, onClick = { league = l; query = "" }, label = { Text(l.name) })
             }

@@ -1,5 +1,7 @@
 package tv.oboy.app.features.search
 
+import tv.oboy.app.core.ui.oboyHorizontalScroll
+
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -18,6 +20,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -90,7 +93,7 @@ internal fun SearchOptionsBar(
 ) {
     Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Row(
-            Modifier.weight(1f).horizontalScroll(rememberScrollState()),
+            Modifier.weight(1f).oboyHorizontalScroll(),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             SearchTypeFilter.entries.forEach { f ->
@@ -119,11 +122,11 @@ internal fun LazyListScope.liveSearchRow(channels: List<LiveChannel>, horizontal
         Column(Modifier.padding(bottom = 12.dp)) {
             Text("Live TV", style = MaterialTheme.typography.titleMedium,
                 modifier = Modifier.padding(horizontal = horizontalPadding, vertical = 6.dp))
-            LazyRow(
+            tv.oboy.app.core.ui.OboyLazyRow(
                 contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = horizontalPadding),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                items(channels, key = { it.id }) { ch ->
+                itemsIndexed(channels, key = { i, c -> "$i|${c.id}" }) { _, ch ->
                     Column(
                         Modifier.width(120.dp).clip(RoundedCornerShape(12.dp))
                             .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f))

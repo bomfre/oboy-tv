@@ -295,9 +295,14 @@ internal fun MainAppContent(
                         parentMetaType = "tv",
                     )
                     val launchId = PlayerLaunchStore.put(launch)
+                    if (tv.oboy.app.features.iptv.LiveTvPlayback.replacePlayer) {
+                        tv.oboy.app.features.iptv.LiveTvPlayback.replacePlayer = false
+                        navController.popBackStack()
+                    }
                     navController.navigate(PlayerRoute(launchId = launchId, title = launch.title))
                     return@collectLatest
                 }
+                tv.oboy.app.features.iptv.LiveTvPlayback.replacePlayer = false
                 tv.oboy.app.core.ui.OboyToastController.show(
                     "Couldn't open ${channel.name}" + (lastError?.message?.let { ": $it" } ?: "."),
                     durationMillis = 4000L,
@@ -323,6 +328,8 @@ internal fun MainAppContent(
         }
         RewatchPromptHost()
         tv.oboy.app.features.sports.SportsPopupHost()
+        tv.oboy.app.features.setup.SetupWizardHost()
+        tv.oboy.app.features.multiview.MultiviewHost()
         if (ownsAppRuntime) {
             remember {
                 EpisodeReleaseNotificationsRepository.ensureLoaded()

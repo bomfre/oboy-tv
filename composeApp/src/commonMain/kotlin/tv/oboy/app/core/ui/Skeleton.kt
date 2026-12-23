@@ -71,7 +71,7 @@ internal fun SkeletonPosterRow(
 ) {
     BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
         val count = ((maxWidth - horizontalPadding) / (width + 10.dp)).toInt().coerceAtLeast(0) + 2
-        LazyRow(
+        tv.oboy.app.core.ui.OboyLazyRow(
             modifier = Modifier.fillMaxWidth(),
             contentPadding = PaddingValues(horizontal = horizontalPadding),
             horizontalArrangement = Arrangement.spacedBy(10.dp),

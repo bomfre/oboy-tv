@@ -57,6 +57,8 @@ internal fun LazyListScope.advancedSettingsContent(
     isTablet: Boolean,
     rememberLastProfileEnabled: Boolean,
 ) {
+    parentalControlsItem(isTablet)
+    networkSettingsItem(isTablet)
     item {
         SettingsSection(
             title = stringResource(Res.string.settings_advanced_section_startup),

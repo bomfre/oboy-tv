@@ -288,6 +288,11 @@ object AddonRepository {
         return true
     }
 
+    /** Parental controls changed what is hidden: tell every screen that reads the addon list. */
+    fun parentalChanged() {
+        _uiState.update { it.copy(parentalRevision = it.parentalRevision + 1) }
+    }
+
     fun setAddonEnabled(manifestUrl: String, enabled: Boolean) {
         if (isUsingPrimaryAddonsFromSecondaryProfile()) return
         var shouldRefresh = false

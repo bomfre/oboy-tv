@@ -103,6 +103,10 @@ jobs:
             task: packageDmg
             ext: dmg
             name: OboyTV-macOS-AppleSilicon.dmg
+          - os: macos-15-intel
+            task: packageDmg
+            ext: dmg
+            name: OboyTV-macOS-Intel.dmg
     runs-on: ${{ matrix.os }}
     timeout-minutes: 90
     defaults:
@@ -116,13 +120,37 @@ jobs:
           java-version: 21
       - uses: gradle/actions/setup-gradle@v4
       - run: echo "sdk.dir=$(echo "$ANDROID_HOME" | sed 's#\\#/#g')" > local.properties
+      - name: Bundle the VLC engine (no separate VLC install needed)
+        env:
+          VLC_VERSION: 3.0.21
+        run: |
+          set -e
+          base="https://download.videolan.org/pub/videolan/vlc/$VLC_VERSION"
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            curl -fsSL --retry 4 -o vlc.zip "$base/win64/vlc-$VLC_VERSION-win64.zip"
+            7z x -y -ovlc-extract vlc.zip > /dev/null
+            src="vlc-extract/vlc-$VLC_VERSION"
+            dest=composeApp/desktopResources/windows/vlc
+            mkdir -p "$dest"
+            cp "$src/libvlc.dll" "$src/libvlccore.dll" "$dest/"
+            cp -r "$src/plugins" "$dest/"
+          else
+            curl -fsSL --retry 4 -o vlc.dmg "$base/macosx/vlc-$VLC_VERSION-universal.dmg"
+            hdiutil attach -nobrowse -readonly -mountpoint /tmp/vlcmnt vlc.dmg > /dev/null
+            dest=composeApp/desktopResources/macos/vlc
+            mkdir -p "$dest/lib"
+            cp -R /tmp/vlcmnt/VLC.app/Contents/MacOS/lib/. "$dest/lib/"
+            cp -R /tmp/vlcmnt/VLC.app/Contents/MacOS/plugins "$dest/"
+            hdiutil detach /tmp/vlcmnt > /dev/null
+          fi
+          du -sh "$dest"
       - run: ./gradlew :composeApp:${{ matrix.task }} -Poboy.android.distribution=full --no-configuration-cache -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g"
       - run: |
           mkdir -p out
           cp "$(find composeApp/build/compose/binaries -name "*.${{ matrix.ext }}" | head -1)" "out/${{ matrix.name }}"
       - uses: actions/upload-artifact@v7
         with:
-          name: desktop-${{ matrix.ext }}
+          name: desktop-${{ matrix.name }}
           path: out/${{ matrix.name }}
           retention-days: 3
 
@@ -144,7 +172,9 @@ jobs:
           Oboy TV $VERSION
 
           - Android: install **OboyTV-arm64-v8a.apk** on most phones (armeabi-v7a for older ones, x86_64 for emulators).
-          - Windows: **OboyTV-Windows-x64.msi**. Mac (Apple Silicon): **OboyTV-macOS-AppleSilicon.dmg**. Install [VLC](https://www.videolan.org/vlc/) first; the desktop app plays video through it.
+          - Windows: **OboyTV-Windows-x64.msi**. Mac: **OboyTV-macOS-AppleSilicon.dmg** (M1 and newer) or **OboyTV-macOS-Intel.dmg** (Intel Macs, macOS 12 or newer). The video engine (VLC) is built in; nothing else to install.
+          - Android TV: install the same APK; Oboy TV shows up in the TV launcher with a remote-friendly side menu.
+          - From this version on, Windows and Mac update themselves from inside the app, like Android.
           - The Windows and Mac installers aren't code-signed yet, so the system asks you to confirm the first time.
           NOTES
           gh release create "v$VERSION" dist/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Oboy TV $VERSION" --notes-file notes.md

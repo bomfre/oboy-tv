@@ -6,4 +6,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 object DesktopWindowState {
     val playerOpen = MutableStateFlow(false)
     val fullscreen = MutableStateFlow(false)
+    /** The player shrunk to a small window that stays on top. */
+    val pictureInPicture = MutableStateFlow(false)
 }

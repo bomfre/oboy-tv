@@ -89,7 +89,7 @@ fun <T> OboyShelfSection(
                 viewAllPillSize = viewAllPillSize,
             )
         }
-        LazyRow(
+        tv.oboy.app.core.ui.OboyLazyRow(
             modifier = rowModifier.oboyHorizontalScrollBleed(LocalVerticalBarPadding.current),
             state = state,
             contentPadding = rowContentPadding.withVerticalBar(),

@@ -76,7 +76,7 @@ data class ManagedAddon(
     val errorMessage: String? = null,
 ) {
     val isActive: Boolean
-        get() = enabled && manifest != null
+        get() = enabled && manifest != null && !tv.oboy.app.features.parental.ParentalControls.isSourceLocked(manifestUrl)
 
     val displayTitle: String
         get() = userSetName?.takeIf { it.isNotBlank() && it != manifest?.name }
@@ -88,6 +88,8 @@ data class ManagedAddon(
 
 data class AddonsUiState(
     val addons: List<ManagedAddon> = emptyList(),
+    /** Changes when parental controls hide or show addons, so screens read the list again. */
+    val parentalRevision: Int = 0,
 )
 
 data class AddonOverview(
@@ -104,7 +106,7 @@ internal fun List<ManagedAddon>.toOverview(): AddonOverview =
     )
 
 internal fun List<ManagedAddon>.enabledAddons(): List<ManagedAddon> =
-    filter { it.enabled }
+    filter { it.enabled && !tv.oboy.app.features.parental.ParentalControls.isSourceLocked(it.manifestUrl) }
 
 internal fun List<ManagedAddon>.hasPendingEnabledManifests(): Boolean =
     any { addon -> addon.enabled && addon.isRefreshing }

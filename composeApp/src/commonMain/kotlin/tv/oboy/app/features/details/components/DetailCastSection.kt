@@ -63,7 +63,7 @@ fun DetailCastSection(
         BoxWithConstraints {
             val sizing = castSectionSizing(maxWidth.value)
 
-            LazyRow(
+            tv.oboy.app.core.ui.OboyLazyRow(
                 modifier = Modifier
                     .oboyHorizontalScrollBleed(horizontalScrollPadding)
                     .fillMaxWidth(),

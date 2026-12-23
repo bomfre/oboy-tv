@@ -32,7 +32,7 @@ data class ServersUiState(
     val revision: Int = 0,
 ) {
     val enabledConnections: List<ServerConnection>
-        get() = connections.filter { it.enabled }
+        get() = connections.filter { it.enabled && !tv.oboy.app.features.parental.ParentalControls.isSourceLocked(it.id) }
 }
 
 internal fun profileScopedDeviceId(clientId: String, profileId: Int): String =
@@ -249,6 +249,11 @@ object ServerRepository {
             invalidate = true,
         )
         setFailure(connection.id, null)
+    }
+
+    /** Parental controls changed what is hidden: tell every screen that reads the server list. */
+    fun parentalChanged() {
+        _uiState.update { it.copy(revision = it.revision + 1) }
     }
 
     suspend fun refreshLibraries(connectionId: String) {

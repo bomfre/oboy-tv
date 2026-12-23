@@ -1,5 +1,7 @@
 package tv.oboy.app.features.search
 
+import tv.oboy.app.core.ui.oboyHorizontalScroll
+
 import androidx.compose.ui.draw.clip
 
 import androidx.compose.foundation.layout.aspectRatio
@@ -153,7 +155,7 @@ private fun DiscoverFilterRow(
     channels: DiscoverChannels? = null,
 ) {
     Row(
-        modifier = modifier.horizontalScroll(rememberScrollState()),
+        modifier = modifier.oboyHorizontalScroll(),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         val channelMode = channels?.active == true

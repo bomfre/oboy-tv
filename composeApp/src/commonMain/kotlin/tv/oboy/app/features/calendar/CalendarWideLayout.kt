@@ -130,7 +130,7 @@ private fun AgendaRows(
                         .padding(start = horizontal)
                         .width(AgendaDateWidth),
                 )
-                LazyRow(
+                tv.oboy.app.core.ui.OboyLazyRow(
                     modifier = Modifier.weight(1f),
                     contentPadding = PaddingValues(start = 12.dp, end = horizontal),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),

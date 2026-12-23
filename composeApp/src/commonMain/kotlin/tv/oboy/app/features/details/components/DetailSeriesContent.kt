@@ -520,7 +520,7 @@ private fun SeasonTextChipScrollRow(
         }
     }
 
-    LazyRow(
+    tv.oboy.app.core.ui.OboyLazyRow(
         state = seasonListState,
         modifier = Modifier
             .oboyHorizontalScrollBleed(horizontalScrollPadding)
@@ -593,7 +593,7 @@ private fun SeasonPosterScrollRow(
         }
     }
 
-    LazyRow(
+    tv.oboy.app.core.ui.OboyLazyRow(
         state = seasonListState,
         modifier = Modifier
             .oboyHorizontalScrollBleed(horizontalScrollPadding)
@@ -749,7 +749,7 @@ private fun EpisodeHorizontalRow(
         }
     }
 
-    LazyRow(
+    tv.oboy.app.core.ui.OboyLazyRow(
         state = listState,
         modifier = Modifier
             .oboyHorizontalScrollBleed(horizontalScrollPadding)

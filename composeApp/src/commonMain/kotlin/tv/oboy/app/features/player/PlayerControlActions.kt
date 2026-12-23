@@ -1,5 +1,7 @@
 package tv.oboy.app.features.player
 
+import tv.oboy.app.core.ui.oboyHorizontalScroll
+
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
@@ -22,6 +24,8 @@ import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.automirrored.rounded.Toc
 import androidx.compose.material.icons.rounded.Build
 import androidx.compose.material.icons.rounded.Cast
+import androidx.compose.material.icons.rounded.Fullscreen
+import androidx.compose.material.icons.rounded.PictureInPictureAlt
 import androidx.compose.material.icons.rounded.Flag
 import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.Info
@@ -177,7 +181,7 @@ internal fun PlayerControlActions(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Row(
-                modifier = Modifier.weight(1f).offset(x = startOffset).horizontalScroll(scrollState),
+                modifier = Modifier.weight(1f).offset(x = startOffset).oboyHorizontalScroll(scrollState),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 actions.take(if (expanded) actions.size else 5).forEach { action ->
@@ -353,6 +357,12 @@ internal fun playerControlActions(
         ),
         rememberCastLauncher()?.let {
             PlayerControlAction("Cast or mirror", it, icon = Icons.Rounded.Cast)
+        },
+        rememberPictureInPictureLauncher()?.let {
+            PlayerControlAction("Picture in picture", it, icon = Icons.Rounded.PictureInPictureAlt)
+        },
+        PlayerKeyBridge.toggleFullscreen?.let {
+            PlayerControlAction("Full screen (F)", it, icon = Icons.Rounded.Fullscreen)
         },
         onVideoSettingsClick?.let {
             PlayerControlAction(

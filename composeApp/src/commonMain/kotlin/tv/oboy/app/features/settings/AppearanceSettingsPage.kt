@@ -14,6 +14,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -73,6 +74,23 @@ internal fun LazyListScope.appearanceSettingsContent(
         }
     }
     item(key = "text_appearance") { TextAppearanceSection(isTablet) }
+    if (isTablet && !tv.oboy.app.core.tv.DeviceMode.isTv) {
+        item(key = "nav_layout") {
+            tv.oboy.app.core.tv.NavLayoutSettings.ensureLoaded()
+            val sideMenu by tv.oboy.app.core.tv.NavLayoutSettings.sideMenu.collectAsState()
+            SettingsSection(title = "Navigation", isTablet = isTablet) {
+                SettingsGroup(isTablet = isTablet) {
+                    SettingsSwitchRow(
+                        title = "Side menu",
+                        description = "Show the main menu down the left side instead of the bar at the top. It opens when you point at it.",
+                        checked = sideMenu,
+                        isTablet = isTablet,
+                        onCheckedChange = { tv.oboy.app.core.tv.NavLayoutSettings.setSideMenu(it) },
+                    )
+                }
+            }
+        }
+    }
     item {
         var showLanguageSheet by remember { mutableStateOf(false) }
         var showLanguageRestartDialog by remember { mutableStateOf(false) }

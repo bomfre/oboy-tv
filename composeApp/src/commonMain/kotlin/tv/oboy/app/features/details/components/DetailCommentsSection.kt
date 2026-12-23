@@ -78,7 +78,7 @@ fun DetailCommentsSection(
 
         when {
             isLoading -> {
-                LazyRow(
+                tv.oboy.app.core.ui.OboyLazyRow(
                     modifier = Modifier
                         .oboyHorizontalScrollBleed(horizontalScrollPadding)
                         .fillMaxWidth(),
@@ -119,7 +119,7 @@ fun DetailCommentsSection(
             }
 
             else -> {
-                LazyRow(
+                tv.oboy.app.core.ui.OboyLazyRow(
                     modifier = Modifier
                         .oboyHorizontalScrollBleed(horizontalScrollPadding)
                         .fillMaxWidth(),

@@ -269,7 +269,7 @@ internal fun StreamAutoPlayRegexDialog(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
 
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        tv.oboy.app.core.ui.OboyLazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             items(
                 count = presets.size,
                 key = { presets[it].first },

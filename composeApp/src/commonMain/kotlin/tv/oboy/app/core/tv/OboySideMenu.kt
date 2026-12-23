@@ -1,0 +1,150 @@
+package tv.oboy.app.core.tv
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.foundation.focusGroup
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import org.jetbrains.compose.resources.DrawableResource
+import org.jetbrains.compose.resources.painterResource
+import tv.oboy.app.core.ui.oboy
+
+val SideMenuCollapsedWidth: Dp = 76.dp
+private val SideMenuExpandedWidth: Dp = 224.dp
+
+class SideMenuItem(
+    val label: String,
+    val selected: Boolean,
+    val onClick: () -> Unit,
+    val icon: ImageVector? = null,
+    val drawable: DrawableResource? = null,
+)
+
+/**
+ * Oboy TV's side menu for wide screens and TVs. It stays slim with icons only and opens to show
+ * names while the mouse is over it or the remote's focus is inside it.
+ */
+@Composable
+fun OboySideMenu(
+    items: List<SideMenuItem>,
+    footer: List<SideMenuItem> = emptyList(),
+    modifier: Modifier = Modifier,
+) {
+    val tokens = MaterialTheme.oboy
+    val hoverSource = remember { MutableInteractionSource() }
+    val hovered by hoverSource.collectIsHoveredAsState()
+    var focusInside by remember { mutableStateOf(false) }
+    val expanded = hovered || focusInside
+    val width by animateDpAsState(if (expanded) SideMenuExpandedWidth else SideMenuCollapsedWidth, label = "sideMenu")
+    val background = tokens.colors.background.let { if (it.alpha < 0.5f) Color(0xFF0B0E18) else it }
+    Column(
+        modifier = modifier
+            .fillMaxHeight()
+            .width(width)
+            .background(
+                Brush.horizontalGradient(
+                    if (expanded) {
+                        listOf(background.copy(alpha = 0.98f), background.copy(alpha = 0.92f))
+                    } else {
+                        listOf(background.copy(alpha = 0.92f), background.copy(alpha = 0.6f))
+                    },
+                ),
+            )
+            .hoverable(hoverSource)
+            .onFocusChanged { focusInside = it.hasFocus }
+            .focusGroup()
+            .padding(vertical = 24.dp, horizontal = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Spacer(Modifier.height(40.dp))
+        items.forEach { SideMenuEntry(it, expanded) }
+        Spacer(Modifier.weight(1f))
+        footer.forEach { SideMenuEntry(it, expanded) }
+    }
+}
+
+@Composable
+private fun SideMenuEntry(item: SideMenuItem, expanded: Boolean) {
+    val tokens = MaterialTheme.oboy
+    val source = remember { MutableInteractionSource() }
+    val focused by source.collectIsFocusedAsState()
+    val hovered by source.collectIsHoveredAsState()
+    val accent = tokens.colors.accent
+    val bg = when {
+        focused -> accent
+        item.selected -> accent.copy(alpha = 0.22f)
+        hovered -> Color.White.copy(alpha = 0.08f)
+        else -> Color.Transparent
+    }
+    val fg = when {
+        focused -> Color.White
+        item.selected -> accent
+        else -> tokens.colors.textSecondary
+    }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(52.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .background(bg)
+            .hoverable(source)
+            .clickable(interactionSource = source, indication = null, onClick = item.onClick)
+            .padding(horizontal = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(24.dp), contentAlignment = Alignment.Center) {
+            when {
+                item.icon != null -> Icon(item.icon, contentDescription = item.label, tint = fg, modifier = Modifier.size(24.dp))
+                item.drawable != null -> Icon(painterResource(item.drawable), contentDescription = item.label, tint = fg, modifier = Modifier.size(24.dp))
+            }
+        }
+        AnimatedVisibility(visible = expanded, enter = fadeIn(), exit = fadeOut()) {
+            Text(
+                text = item.label,
+                color = fg,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = if (item.selected || focused) FontWeight.Bold else FontWeight.Medium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(start = 16.dp),
+            )
+        }
+    }
+}

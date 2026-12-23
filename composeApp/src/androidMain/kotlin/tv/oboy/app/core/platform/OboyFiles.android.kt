@@ -37,6 +37,11 @@ internal actual object OboyFiles {
         return Uri.fromFile(file).toString()
     }
 
+    actual fun readAppFile(folder: String, name: String): ByteArray? = runCatching {
+        val dir = File(requireContext().filesDir, folder.replace(Regex("[^A-Za-z0-9._-]"), "_"))
+        File(dir, name.replace(Regex("[^A-Za-z0-9._-]"), "_").take(80)).takeIf { it.isFile }?.readBytes()
+    }.getOrNull()
+
     actual fun hasAllFilesAccess(): Boolean =
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) Environment.isExternalStorageManager()
         else requireContext().checkSelfPermission(android.Manifest.permission.WRITE_EXTERNAL_STORAGE) ==
