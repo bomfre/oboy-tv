@@ -59,7 +59,8 @@ jobs:
             echo "org.gradle.configuration-cache=false"
           } >> ~/.gradle/gradle.properties
           mkdir -p out
-          ls -d /Applications/Xcode*; xcodebuild -version
+          touch local.properties
+          xcodebuild -version
       - run: ./scripts/prepare-ios-dependencies.sh
 
       - name: Build the .ipa
