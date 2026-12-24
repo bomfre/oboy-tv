@@ -278,6 +278,22 @@ fun Modifier.tvScrollKeys(state: ScrollableState, alone: Boolean): Modifier {
     }.focusable(alone)
 }
 
+/** For a dialog with one long text and a button: Up and Down scroll the text, the highlight stays put. */
+@Composable
+fun Modifier.tvArrowsScroll(state: ScrollableState): Modifier {
+    if (!DeviceMode.isTv) return this
+    val scope = rememberCoroutineScope()
+    return onPreviewKeyEvent { event ->
+        val by = when (event.key) {
+            Key.DirectionUp -> -240f
+            Key.DirectionDown -> 240f
+            else -> return@onPreviewKeyEvent false
+        }
+        if (event.type == KeyEventType.KeyDown) scope.launch { state.animateScrollBy(by) }
+        true
+    }
+}
+
 /** For things that draw no press effect of their own: none elsewhere, the highlight on a TV. */
 @Composable
 fun tvOnlyIndication(): Indication? = if (DeviceMode.isTv) LocalIndication.current else null

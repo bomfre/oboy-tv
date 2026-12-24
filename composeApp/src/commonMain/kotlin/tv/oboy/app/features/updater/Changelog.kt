@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
@@ -20,7 +21,7 @@ import oboy.composeapp.generated.resources.Res
 import oboy.composeapp.generated.resources.action_close
 import oboy.composeapp.generated.resources.whats_new_title
 import org.jetbrains.compose.resources.stringResource
-import tv.oboy.app.core.tv.tvScrollKeys
+import tv.oboy.app.core.tv.tvArrowsScroll
 import tv.oboy.app.core.ui.DialogButton
 import tv.oboy.app.core.ui.DialogButtons
 import tv.oboy.app.core.ui.DialogSurface
@@ -47,15 +48,13 @@ internal fun parseChangelog(text: String): List<ChangelogLine> =
         }
     }
 
-/** A changelog that scrolls, also with the arrows of a remote. */
+/** A changelog that scrolls. */
 @Composable
-internal fun ChangelogText(text: String, modifier: Modifier = Modifier) {
-    val scroll = rememberScrollState()
+internal fun ChangelogText(text: String, scroll: ScrollState, modifier: Modifier = Modifier) {
     Column(
         modifier
             .fillMaxWidth()
             .heightIn(max = 420.dp)
-            .tvScrollKeys(scroll, alone = true)
             .verticalScroll(scroll),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
@@ -83,8 +82,9 @@ internal fun WhatsNewDialog(onDismiss: () -> Unit) {
     val text by produceState("") {
         value = runCatching { Res.readBytes("files/changelog.md").decodeToString() }.getOrDefault("")
     }
+    val scroll = rememberScrollState()
     DialogSurface(onDismissRequest = onDismiss, title = stringResource(Res.string.whats_new_title)) {
-        ChangelogText(text)
-        DialogButtons { DialogButton(text = stringResource(Res.string.action_close), onClick = onDismiss) }
+        ChangelogText(text, scroll)
+        DialogButtons(Modifier.tvArrowsScroll(scroll)) { DialogButton(text = stringResource(Res.string.action_close), onClick = onDismiss) }
     }
 }

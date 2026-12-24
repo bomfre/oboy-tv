@@ -21,6 +21,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import tv.oboy.app.core.tv.tvArrowsScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
@@ -314,11 +316,12 @@ private fun ReleaseNotesDialog(
     update: AppUpdate,
     onDismiss: () -> Unit,
 ) {
+    val scroll = rememberScrollState()
     DialogSurface(
         onDismissRequest = onDismiss,
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().tvArrowsScroll(scroll),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(
@@ -350,7 +353,7 @@ private fun ReleaseNotesDialog(
 
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
-        ChangelogText(update.notes.ifBlank { stringResource(Res.string.updates_no_release_notes) })
+        ChangelogText(update.notes.ifBlank { stringResource(Res.string.updates_no_release_notes) }, scroll)
     }
 }
 
