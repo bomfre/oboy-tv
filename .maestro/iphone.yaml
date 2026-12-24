@@ -23,6 +23,7 @@ appId: tv.oboy.app
 - tapOn: "Next"
 - waitForAnimationToEnd
 - takeScreenshot: shots/04-folders
+- takeScreenshot: shots/04b-folders
 - tapOn: "Next"
 - waitForAnimationToEnd
 - tapOn: ".*M3U.*"
