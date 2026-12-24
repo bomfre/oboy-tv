@@ -48,9 +48,31 @@ object MusicHome {
     private var searchJob: Job? = null
     private var searchedFor: Any? = null
 
+    /** Whether the first open page was opened from Library, so that going back returns there. */
+    private var fromLibrary = false
+
     fun open(page: MusicPage) = _pages.update { if (it.lastOrNull() == page) it else it + page }
-    fun back() = _pages.update { it.dropLast(1) }
-    fun closePages() { _pages.value = emptyList() }
+
+    /** Opens [page] in the Music tab for someone who is in Library. */
+    fun openFromLibrary(page: MusicPage) {
+        _pages.value = listOf(page)
+        fromLibrary = true
+        MusicUi.showTab()
+    }
+
+    fun back() {
+        val last = _pages.value.size <= 1
+        _pages.update { it.dropLast(1) }
+        if (last && fromLibrary) {
+            fromLibrary = false
+            MusicUi.showLibrary()
+        }
+    }
+
+    fun closePages() {
+        fromLibrary = false
+        _pages.value = emptyList()
+    }
 
     /** Loads the rows when the addons or settings changed, when they are old, or when [force] is set. */
     fun refresh(force: Boolean = false) {
@@ -79,8 +101,11 @@ object MusicHome {
         }
     }
 
-    fun search(query: String) {
-        val signature = Triple(query, MusicAddons.enabled().map { it.url }, MusicPreferences.settings.value.showCatalogue)
+    /** Searches one source, or with [only] null everything that isn't left out, in the person's order. */
+    fun search(query: String, only: String? = null) {
+        val sources = musicSearchSources(MusicAddons.enabled(), MusicPreferences.settings.value)
+            .filter { if (only != null) it.key == only else it.included }
+        val signature = query to sources
         if (signature == searchedFor && searchJob?.isActive != true && _results.value.sections.isNotEmpty()) return
         searchedFor = signature
         searchJob?.cancel()
@@ -90,14 +115,17 @@ object MusicHome {
         }
         searchJob = scope.launch {
             _results.update { it.copy(loading = true, error = null) }
-            delay(350)
+            delay(600)
             val loads = coroutineScope {
                 buildList {
-                    if (MusicPreferences.settings.value.showCatalogue) {
-                        add(async { attempt { withTimeoutOrNull(ROW_TIMEOUT_MS) { MusicCatalogue.search(query) } ?: throw slow() } })
-                    }
-                    MusicAddons.enabled().forEach { addon ->
-                        add(async { attempt { withTimeoutOrNull(ROW_TIMEOUT_MS) { MusicAddons.search(addon, query) } ?: throw slow() } })
+                    sources.forEach { source ->
+                        add(async {
+                            attempt {
+                                withTimeoutOrNull(ROW_TIMEOUT_MS) {
+                                    source.addon?.let { MusicAddons.search(it, query) } ?: MusicCatalogue.search(query)
+                                } ?: throw slow()
+                            }
+                        })
                     }
                 }.awaitAll()
             }

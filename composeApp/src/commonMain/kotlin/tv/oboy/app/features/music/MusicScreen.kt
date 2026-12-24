@@ -1,8 +1,10 @@
 package tv.oboy.app.features.music
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -12,6 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
@@ -23,11 +26,14 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.LibraryAdd
+import androidx.compose.material.icons.rounded.LibraryAddCheck
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -118,12 +124,15 @@ private fun MusicMain(
     var naming by remember { mutableStateOf(false) }
 
     LaunchedEffect(active, addons, settings.showCatalogue) { if (active) MusicHome.refresh() }
-    LaunchedEffect(query, addons, settings.showCatalogue) { MusicHome.search(query.trim()) }
+    val sources = remember(addons, settings) { musicSearchSources(addons.filter { it.enabled }, settings) }
+    var pickedSource by rememberSaveable { mutableStateOf<String?>(null) }
+    val searchIn = pickedSource?.takeIf { picked -> sources.any { it.key == picked } }
+    LaunchedEffect(query, sources, searchIn) { MusicHome.search(query.trim(), searchIn) }
     if (naming) MusicNameDialog("New playlist", "", "Create", { naming = false }) { MusicLibrary.createPlaylist(it) }
 
     OboyScreen(horizontalPadding = 0.dp, listState = listState) {
         stickyHeader(key = "music_header") {
-            Column(Modifier.fillMaxWidth()) {
+            Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background)) {
                 OboyScreenHeader(title = "Music", modifier = Modifier.padding(horizontal = 16.dp)) {
                     IconButton(onClick = onSettingsClick) {
                         Icon(Icons.Rounded.Settings, "Music settings", tint = MaterialTheme.oboy.colors.textPrimary)
@@ -136,11 +145,19 @@ private fun MusicMain(
                         { IconButton(onClick = { query = "" }) { Icon(Icons.Rounded.Close, "Clear search") } }
                     },
                 )
+                if (query.isNotEmpty() && sources.size > 1) {
+                    OboyLazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        item { FilterChip(searchIn == null, { pickedSource = null }, label = { Text("All") }) }
+                        items(sources, key = { it.key }) { source ->
+                            FilterChip(searchIn == source.key, { pickedSource = source.key }, label = { Text(source.name) })
+                        }
+                    }
+                }
                 Spacer(Modifier.height(8.dp))
             }
         }
         if (query.isNotBlank()) {
-            musicStatus(results, "Nothing found for \"${query.trim()}\".") { MusicHome.search(query.trim()) }
+            musicStatus(results, "Nothing found for \"${query.trim()}\".") { MusicHome.search(query.trim(), searchIn) }
             results.sections.forEach { section ->
                 item(key = "result:${section.key}") { MusicSectionRow(section, player.track?.key, onTrackMenu) }
             }
@@ -167,9 +184,12 @@ private fun MusicMain(
                             )
                         }
                     }
+                    items(library.savedPlaylists + library.albums, key = { it.key }) { saved ->
+                        MusicItemCard(saved, onClick = { MusicHome.open(MusicPage.Item(saved)) })
+                    }
                     item {
                         MusicItemCard(
-                            MusicItem(MusicItemKind.PLAYLIST, "local", "new", "New playlist"), icon = Icons.AutoMirrored.Rounded.PlaylistAdd,
+                            MusicItem(MusicItemKind.PLAYLIST, LOCAL_SOURCE, "new", "New playlist"), icon = Icons.AutoMirrored.Rounded.PlaylistAdd,
                             onClick = { naming = true },
                         )
                     }
@@ -188,8 +208,8 @@ private fun MusicMain(
     }
 }
 
-private fun localItem(id: String, name: String, tracks: List<MusicTrack>) = MusicItem(
-    MusicItemKind.PLAYLIST, "local", id, name,
+internal fun localItem(id: String, name: String, tracks: List<MusicTrack>) = MusicItem(
+    MusicItemKind.PLAYLIST, LOCAL_SOURCE, id, name,
     subtitle = if (tracks.size == 1) "1 song" else "${tracks.size} songs",
     artwork = if (id == "liked") null else tracks.firstNotNullOfOrNull { it.artwork },
 )
@@ -246,6 +266,7 @@ private fun MusicItemPage(item: MusicItem, onTrackMenu: (MusicTrack) -> Unit) {
         numbered = item.kind == MusicItemKind.ALBUM,
         onRetry = { attemptNumber++ },
         onTrackMenu = onTrackMenu,
+        saveable = (loaded?.item ?: item).takeIf { it.canBeSaved },
     )
 }
 
@@ -279,7 +300,7 @@ private fun MusicPlaylistPage(id: String) {
     if (deleting) {
         tv.oboy.app.core.ui.OboyStatusModal(
             title = "Delete ${playlist.name}?",
-            message = "The playlist is removed from this device.",
+            message = "The songs in it stay where they came from.",
             isVisible = true,
             confirmText = "Delete",
             dismissText = "Cancel",
@@ -299,8 +320,11 @@ private fun MusicTracksPage(
     numbered: Boolean = false,
     onRetry: () -> Unit = {},
     onTrackMenu: (MusicTrack) -> Unit,
+    /** The album or playlist an Add to Library button is shown for. */
+    saveable: MusicItem? = null,
     actions: @Composable () -> Unit = {},
 ) {
+    val library by MusicLibrary.state.collectAsState()
     val player by MusicPlayer.state.collectAsState()
     OboyScreen(horizontalPadding = 0.dp) {
         stickyHeader(key = "page_header") {
@@ -319,14 +343,21 @@ private fun MusicTracksPage(
                 }
             }
         }
-        if (tracks.isNotEmpty()) {
+        if (tracks.isNotEmpty() || saveable != null) {
             item(key = "page_play") {
-                Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Button(onClick = { MusicPlayer.play(tracks) }) {
+                FlowRow(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    if (tracks.isNotEmpty()) Button(onClick = { MusicPlayer.play(tracks) }) {
                         Icon(Icons.Rounded.PlayArrow, null); Spacer(Modifier.width(6.dp)); Text("Play")
                     }
-                    OutlinedButton(onClick = { MusicPlayer.play(tracks, tracks.indices.random(), shuffle = true) }) {
+                    if (tracks.isNotEmpty()) OutlinedButton(onClick = { MusicPlayer.play(tracks, tracks.indices.random(), shuffle = true) }) {
                         Icon(Icons.Rounded.Shuffle, null); Spacer(Modifier.width(6.dp)); Text("Shuffle")
+                    }
+                    if (saveable != null) {
+                        val isSaved = library.isSaved(saveable)
+                        OutlinedButton(onClick = { toggleSavedWithToast(saveable, isSaved) }) {
+                            Icon(if (isSaved) Icons.Rounded.LibraryAddCheck else Icons.Rounded.LibraryAdd, null)
+                            Spacer(Modifier.width(6.dp)); Text(if (isSaved) "In Library" else "Add to Library")
+                        }
                     }
                 }
             }

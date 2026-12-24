@@ -9,7 +9,7 @@ internal object MusicMatcher {
     private val versionWords = setOf(
         "live", "remix", "karaoke", "instrumental", "acoustic", "cover", "sped", "slowed", "nightcore", "8d", "demo", "acapella", "unplugged",
     )
-    private val featuring = Regex("""\b(feat|ft|featuring|with)\b.*""")
+    private val featuring = Regex("""\b(feat|ft|featuring)\b.*""", RegexOption.IGNORE_CASE)
     private val brackets = Regex("""[(\[]([^)\]]*)[)\]]""")
     private val edition = Regex("""\b(\d{4}\s+)?(remaster(ed)?|mono|stereo|deluxe|bonus track|single version|album version|explicit|clean|original mix)\b.*""")
 
@@ -19,6 +19,22 @@ internal object MusicMatcher {
         val main = withoutBrackets.substringBefore(" - ")
         val cleaned = featuring.replace(main, " ")
         return IptvSearch.fold(cleaned).ifEmpty { IptvSearch.fold(lower) }
+    }
+
+    /** The title to search for: without extras, but with its apostrophes, which many searches need. */
+    fun searchTitle(title: String): String {
+        val main = featuring.replace(brackets.replace(title, " ").substringBefore(" - "), " ")
+        return main.split(' ').filter { it.isNotBlank() }.joinToString(" ").ifEmpty { title.trim() }
+    }
+
+    private val trackNumber = Regex("""^\s*(\d{1,3}\s*[.)_-]|0\d)\s*""")
+
+    /** The ways a file-like title can be read: as it is, without its track number, and without "Artist - ". */
+    private fun readings(title: String, artist: Set<String>): List<String> {
+        val plain = trackNumber.replace(title, "")
+        val before = artistWords(plain.substringBefore(" - ", ""))
+        val named = plain.substringAfter(" - ").takeIf { before.isNotEmpty() && artist.isNotEmpty() && artist.containsAll(before) }
+        return listOfNotNull(title, plain, named).filter { it.isNotBlank() }.distinct()
     }
 
     private fun versions(title: String): Set<String> {
@@ -34,13 +50,12 @@ internal object MusicMatcher {
     /** 0 means a different song; higher is a better match. */
     fun score(wanted: MusicTrack, found: MusicTrack): Int {
         if (wanted.isrc != null && wanted.isrc.equals(found.isrc, ignoreCase = true)) return 1000
-        val a = baseTitle(wanted.title)
-        val b = baseTitle(found.title)
-        val sameTitle = a == b || a.replace(" ", "") == b.replace(" ", "")
-        if (!sameTitle) return 0
-        if (versions(wanted.title) != versions(found.title)) return 0
-        var score = 100
+        val title = baseTitle(wanted.title).replace(" ", "")
+        val wantedVersions = versions(wanted.title)
         val wantedArtist = artistWords(wanted.artist)
+        val same = readings(found.title, wantedArtist).any { baseTitle(it).replace(" ", "") == title && versions(it) == wantedVersions }
+        if (!same) return 0
+        var score = 100
         // Some addons put the artist in the title only.
         val foundArtist = artistWords(found.artist).ifEmpty { artistWords(found.title) }
         if (wantedArtist.isNotEmpty()) {

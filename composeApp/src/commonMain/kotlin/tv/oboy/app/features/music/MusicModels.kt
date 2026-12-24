@@ -4,6 +4,8 @@ import kotlinx.serialization.Serializable
 
 /** Where a song, album, artist or playlist comes from: the built-in catalogue or one music addon. */
 internal const val CATALOGUE_SOURCE = "catalogue"
+/** Marks the person's own playlists where they are shown next to albums. */
+internal const val LOCAL_SOURCE = "local"
 
 @Serializable
 data class MusicTrack(
@@ -75,9 +77,16 @@ data class MusicStream(
     val quality: String = "",
     val addonId: String? = null,
     val isPreview: Boolean = false,
+    /** Null when the addon didn't say enough to tell. */
+    val lossless: Boolean? = null,
 )
 
-enum class MusicQuality(val label: String) { BEST("Best"), HIGH("High"), DATA_SAVER("Data saver") }
+enum class MusicQuality(val label: String) {
+    BEST("Lossless first"),
+    LOSSLESS_ONLY("Lossless only"),
+    HIGH("High"),
+    DATA_SAVER("Data saver"),
+}
 
 @Serializable
 data class MusicSettings(
@@ -86,6 +95,12 @@ data class MusicSettings(
     val autoplaySimilar: Boolean = true,
     val keepHistory: Boolean = true,
     val quality: MusicQuality = MusicQuality.BEST,
+    /** Ask addons in the person's order even for a song that was found in one of them. */
+    val strictAddonOrder: Boolean = true,
+    /** Sources in the order their search results are shown; ones that aren't listed come last. */
+    val searchOrder: List<String> = emptyList(),
+    /** Sources that a search of everything leaves out. */
+    val searchSkips: Set<String> = emptySet(),
 )
 
 @Serializable

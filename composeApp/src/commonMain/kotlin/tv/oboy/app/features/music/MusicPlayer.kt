@@ -47,8 +47,8 @@ object MusicPlayer : MusicEngineListener {
     private var loadJob: Job? = null
     private var ticker: Job? = null
     private var failures = 0
-    /** Addons whose link failed for the current song. */
-    private val failedAddons = mutableSetOf<String>()
+    /** How many links of each addon didn't play for the current song. */
+    private val failedLinks = mutableMapOf<String, Int>()
     /** The order before shuffling, to go back to. */
     private var unshuffled: List<MusicTrack>? = null
     private var prepared: Pair<String, MusicStream>? = null
@@ -168,9 +168,9 @@ object MusicPlayer : MusicEngineListener {
 
     private fun now() = Clock.System.now().toEpochMilliseconds()
 
-    private fun loadAt(index: Int, retrying: Boolean = false) {
+    private fun loadAt(index: Int, retrying: Boolean = false, resumeAtMs: Long = 0) {
         val track = _state.value.queue.getOrNull(index) ?: return
-        if (!retrying) failedAddons.clear()
+        if (!retrying) failedLinks.clear()
         loadJob?.cancel()
         engine?.pause()
         _state.update {
@@ -180,36 +180,42 @@ object MusicPlayer : MusicEngineListener {
             )
         }
         loadJob = scope.launch {
-            val stream = prepared?.takeIf { it.first == track.key && !retrying }?.second ?: findStream(track)
-            prepared = null
-            if (stream == null) {
-                fail(track)
-                return@launch
+            val stream = prepared?.takeIf { it.first == track.key && !retrying }?.second ?: run {
+                // A link that just broke often works a moment later.
+                if (retrying) delay(1_000)
+                val lookup = findStream(track)
+                lookup.stream ?: return@launch fail(track, lookup.problems)
             }
+            prepared = null
             _state.update { it.copy(stream = stream) }
             engine().load(stream, track)
+            if (resumeAtMs > 0) engine().seekTo(resumeAtMs)
             if (!retrying) MusicLibrary.addRecent(track)
             startTicker()
         }
     }
 
-    private suspend fun findStream(track: MusicTrack): MusicStream? {
-        MusicAddons.resolve(track, failedAddons)?.let { return it }
-        if (!MusicPreferences.settings.value.playPreviews || CATALOGUE_SOURCE in failedAddons) return null
-        val url = track.previewUrl ?: attempt { MusicCatalogue.preview(track) }.getOrNull() ?: return null
-        return MusicStream(url = url, sourceName = "30-second sample", addonId = CATALOGUE_SOURCE, isPreview = true)
+    private suspend fun findStream(track: MusicTrack): MusicLookup {
+        val lookup = MusicAddons.lookUp(track, failedLinks)
+        val settings = MusicPreferences.settings.value
+        if (lookup.stream != null || !settings.playPreviews || settings.quality == MusicQuality.LOSSLESS_ONLY || CATALOGUE_SOURCE in failedLinks) return lookup
+        val url = track.previewUrl ?: attempt { MusicCatalogue.preview(track) }.getOrNull() ?: return lookup
+        return MusicLookup(MusicStream(url = url, sourceName = "30-second sample", addonId = CATALOGUE_SOURCE, isPreview = true))
     }
 
-    private fun fail(track: MusicTrack) {
+    private fun fail(track: MusicTrack, problems: Map<String, String>) {
         failures++
         val noAddon = MusicAddons.enabled().isEmpty()
-        val message = if (noAddon) "Add a music addon to play \"${track.title}\"." else "None of your music addons could play \"${track.title}\"."
+        val message = if (noAddon) "Add a music addon to play \"${track.title}\"." else {
+            (listOf("\"${track.title}\" couldn't be played.") + problems.map { (addon, why) -> "$addon: $why" }).joinToString("\n")
+        }
         engine?.stop()
         _state.update { it.copy(loading = false, playing = false, error = message, needsAddon = noAddon) }
         val hasNext = _state.value.index < _state.value.queue.lastIndex
         if (!noAddon && hasNext && failures < MAX_FAILURES_IN_A_ROW) {
             loadJob = scope.launch {
-                delay(2_000)
+                // Long enough to read why.
+                delay(6_000)
                 advance()
             }
         }
@@ -265,7 +271,7 @@ object MusicPlayer : MusicEngineListener {
         if (s.repeat == MusicRepeat.ONE || prepared?.first == next.key || prepareJob?.isActive == true) return
         prepareJob = scope.launch {
             // A miss is asked again when the song starts, so wait before trying once more here.
-            val stream = MusicAddons.resolve(next)
+            val stream = MusicAddons.lookUp(next, patient = false).stream
             if (stream != null) prepared = next.key to stream else delay(PREPARE_NEXT_BEFORE_END_MS)
         }
     }
@@ -299,9 +305,9 @@ object MusicPlayer : MusicEngineListener {
     override fun onError(message: String) {
         scope.launch {
             val s = _state.value
-            // The failed link's addon is left out and the others are asked.
-            s.stream?.addonId?.let(failedAddons::add) ?: return@launch
-            loadAt(s.index, retrying = true)
+            val source = s.stream?.addonId ?: return@launch
+            failedLinks[source] = (failedLinks[source] ?: 0) + 1
+            loadAt(s.index, retrying = true, resumeAtMs = s.positionMs.takeIf { it > 3_000 && source != CATALOGUE_SOURCE } ?: 0)
         }
     }
 

@@ -5,6 +5,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.serialization.Serializable
+import tv.oboy.app.core.ui.sortedBySavedOrder
 import tv.oboy.app.features.servers.ServerStorage
 import kotlin.time.Clock
 
@@ -29,11 +30,16 @@ data class MusicLibraryState(
     val liked: List<MusicTrack> = emptyList(),
     val playlists: List<MusicPlaylist> = emptyList(),
     val recent: List<MusicTrack> = emptyList(),
+    // Kept apart because an account joins each list on id and source, which an album and a playlist can share.
+    val albums: List<MusicItem> = emptyList(),
+    val savedPlaylists: List<MusicItem> = emptyList(),
 ) {
     fun isLiked(track: MusicTrack): Boolean = liked.any { it.key == track.key }
+    fun isSaved(item: MusicItem): Boolean = (albums + savedPlaylists).any { it.key == item.key }
+    val isEmpty: Boolean get() = liked.isEmpty() && playlists.isEmpty() && albums.isEmpty() && savedPlaylists.isEmpty()
 }
 
-/** Liked songs, the person's own playlists and what was played lately, kept on this device. */
+/** Liked songs, saved albums and playlists, the person's own playlists and what was played lately. */
 object MusicLibrary {
     internal const val STORAGE_KEY = "music.library"
     private const val MAX_RECENT = 50
@@ -54,6 +60,9 @@ object MusicLibrary {
         if (s.isLiked(track)) s.copy(liked = s.liked.filterNot { it.key == track.key })
         else s.copy(liked = listOf(track.forStorage()) + s.liked)
     }
+
+    /** Adds an album or playlist to the library, or takes it out again. */
+    fun toggleSaved(item: MusicItem) = change { it.withSavedToggled(item) }
 
     fun createPlaylist(name: String, first: MusicTrack? = null) = change { s ->
         val id = Clock.System.now().toEpochMilliseconds().toString()
@@ -80,3 +89,33 @@ object MusicLibrary {
 
     fun clearRecent() = change { it.copy(recent = emptyList()) }
 }
+
+internal val MusicItem.canBeSaved: Boolean
+    get() = kind == MusicItemKind.ALBUM || kind == MusicItemKind.PLAYLIST
+
+internal fun MusicLibraryState.withSavedToggled(item: MusicItem): MusicLibraryState {
+    fun List<MusicItem>.toggled() = if (any { it.key == item.key }) filterNot { it.key == item.key } else listOf(item) + this
+    return when (item.kind) {
+        MusicItemKind.ALBUM -> copy(albums = albums.toggled())
+        MusicItemKind.PLAYLIST -> copy(savedPlaylists = savedPlaylists.toggled())
+        else -> this
+    }
+}
+
+/** Something music can be searched on: the catalogue, when [addon] is null, or an addon. */
+data class MusicSearchSource(val key: String, val name: String, val addon: MusicAddon? = null, val included: Boolean = true)
+
+/** What can be searched, first choice first. */
+internal fun musicSearchSources(addons: List<MusicAddon>, settings: MusicSettings): List<MusicSearchSource> {
+    val all = buildList {
+        if (settings.showCatalogue) add(MusicSearchSource(CATALOGUE_SOURCE, "Deezer catalogue"))
+        addons.forEach { add(MusicSearchSource(it.source, it.name, it)) }
+    }
+    val byKey = all.associateBy { it.key }
+    return sortedBySavedOrder(all.map { it.key }, settings.searchOrder).map { key ->
+        byKey.getValue(key).copy(included = key !in settings.searchSkips)
+    }
+}
+
+internal fun MusicSettings.withSearchSource(key: String, included: Boolean): MusicSettings =
+    copy(searchSkips = if (included) searchSkips - key else searchSkips + key)
