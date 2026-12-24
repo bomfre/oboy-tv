@@ -19,10 +19,16 @@ appId: tv.oboy.app
 - waitForAnimationToEnd
 - takeScreenshot: shots/03-look
 - tapOn: "Next"
+- extendedWaitUntil:
+    visible: "App language"
+    timeout: 60000
 - waitForAnimationToEnd
+- takeScreenshot: shots/04-languages
 - tapOn: "Next"
+- extendedWaitUntil:
+    notVisible: "App language"
+    timeout: 60000
 - waitForAnimationToEnd
-- takeScreenshot: shots/04-folders
 - takeScreenshot: shots/04b-folders
 - tapOn: "Next"
 - waitForAnimationToEnd
