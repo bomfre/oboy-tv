@@ -1,0 +1,51 @@
+name: Oboy TV iPhone
+
+# Builds the unsigned iPhone app (.ipa for sideloading) and starts it in the iPhone simulator.
+on:
+  push:
+    branches: [claude/project-thread-oj8082]
+  workflow_dispatch:
+
+concurrency:
+  group: oboy-ios-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  DEVELOPER_DIR: /Applications/Xcode_27.1.app/Contents/Developer
+  OBOY_IOS_DISTRIBUTION: full
+  GRADLE_OPTS: -Dfile.encoding=UTF-8
+  KOTLIN_DAEMON_JVMARGS: -Xmx2048M
+  ORG_GRADLE_PROJECT_org.gradle.jvmargs: -Xmx4608M -Dfile.encoding=UTF-8 -XX:MaxMetaspaceSize=768M
+  ORG_GRADLE_PROJECT_kotlin.native.jvmArgs: -Xmx4608M
+
+jobs:
+  compile:
+    runs-on: xcode-27
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: false
+      - uses: actions/cache@v4
+        with:
+          path: ~/.konan
+          key: konan-${{ runner.os }}-${{ hashFiles('gradle/libs.versions.toml') }}
+      - run: ls -d /Applications/Xcode*; xcodebuild -version
+      - run: ./scripts/prepare-ios-dependencies.sh
+      - name: Check the shared code compiles for iPhone
+        run: |
+          set -o pipefail
+          ./gradlew :composeApp:compileKotlinIosArm64 --no-configuration-cache 2>&1 | tee compile.log
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: compile-log
+          path: compile.log

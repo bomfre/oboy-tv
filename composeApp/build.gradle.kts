@@ -261,8 +261,8 @@ val iosDistributionSourceDir = if (iosDistribution == "full") {
     "src/iosAppStore/kotlin"
 }
 val iosFrameworkBundleId = "tv.oboy.media"
-val oboyEngineAppleFramework = rootProject.file("../oboy-engine/platform/apple/NuvioEngine.xcframework")
-val oboyUsenetAppleFramework = rootProject.file("../nuvio-usenet-engine/build/ios/OboyUsenet.xcframework")
+val oboyEngineAppleFramework = rootProject.file("../nuvio-engine/platform/apple/NuvioEngine.xcframework")
+val oboyUsenetAppleFramework = rootProject.file("../nuvio-usenet-engine/build/ios/NuvioUsenet.xcframework")
 val fullCommonSourceDir = project.file("src/fullCommonMain/kotlin")
 val generatedRuntimeConfigDir = layout.buildDirectory.dir("generated/runtime-config/kotlin")
 val requestedGradleTasks = gradle.startParameter.taskNames.map { taskName ->
@@ -431,8 +431,8 @@ kotlin {
                     compilerOpts("-I${project.projectDir}/src/nativeInterop/cinterop")
                 }
                 if (iosDistribution == "full") {
-                    check(oboyEngineSliceDirectory.resolve("libCOboyEngine.a").isFile) {
-                        "Build the local Oboy Engine Apple XCFramework before compiling iOS Full."
+                    check(oboyEngineSliceDirectory.resolve("libCNuvioEngine.a").isFile) {
+                        "Run scripts/prepare-ios-dependencies.sh for the torrent engine XCFramework before compiling iOS Full."
                     }
                     create("oboyengine") {
                         defFile(project.file("src/nativeInterop/cinterop/oboyengine.def"))
