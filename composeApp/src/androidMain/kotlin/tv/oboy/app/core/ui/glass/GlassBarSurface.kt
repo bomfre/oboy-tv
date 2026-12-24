@@ -27,17 +27,17 @@ import dev.chrisbanes.haze.hazeEffect
 private val GlassSurfaceColor = Color(0xFF1C1C1E)
 
 @Composable
-internal fun GlassBarSurface(hazeState: HazeState?, modifier: Modifier = Modifier, glowStrength: Float = 1f) {
+internal fun GlassBarSurface(hazeState: HazeState?, modifier: Modifier = Modifier, glowStrength: Float = 1f, clear: Boolean = false) {
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && hazeState?.blurEnabled == true && glowStrength > 0f) {
-        RefractedGlassBar(hazeState, modifier, glowStrength)
+        RefractedGlassBar(hazeState, modifier, glowStrength, clear)
     } else {
         Box(
             modifier
-                .then(if (hazeState != null) Modifier.barBackdrop(hazeState) else Modifier)
+                .then(if (hazeState != null) Modifier.barBackdrop(hazeState, clear) else Modifier)
                 .drawWithCache {
-                    val fill = GlassSurfaceColor.copy(alpha = if (hazeState != null) 0.55f else 0.82f)
+                    val fill = if (clear) Color.White.copy(alpha = if (hazeState != null) 0.14f else 0.22f) else GlassSurfaceColor.copy(alpha = if (hazeState != null) 0.55f else 0.82f)
                     val edge = Brush.verticalGradient(
-                        listOf(Color.White.copy(alpha = 0.27f), Color.White.copy(alpha = 0.02f)),
+                        listOf(Color.White.copy(alpha = if (clear) 0.5f else 0.27f), Color.White.copy(alpha = if (clear) 0.08f else 0.02f)),
                     )
                     val width = 0.75.dp.toPx()
                     onDrawBehind {
@@ -58,7 +58,7 @@ internal fun GlassBarSurface(hazeState: HazeState?, modifier: Modifier = Modifie
 
 @RequiresApi(Build.VERSION_CODES.TIRAMISU)
 @Composable
-private fun RefractedGlassBar(hazeState: HazeState, modifier: Modifier, glowStrength: Float) {
+private fun RefractedGlassBar(hazeState: HazeState, modifier: Modifier, glowStrength: Float, clear: Boolean) {
     val shader = remember { RuntimeShader(GlassBarShader) }
     Box(
         modifier
@@ -74,14 +74,16 @@ private fun RefractedGlassBar(hazeState: HazeState, modifier: Modifier, glowStre
                 shader.setFloatUniform("density", density)
                 shader.setFloatUniform("outset", 24.dp.roundToPx().toFloat())
                 shader.setFloatUniform("glowStrength", glowStrength)
+                shader.setFloatUniform("tintAmount", if (clear) 0.18f else 0.55f)
+                if (clear) shader.setFloatUniform("tintColor", 0.92f, 0.94f, 0.98f) else shader.setFloatUniform("tintColor", 28f / 255f, 28f / 255f, 30f / 255f)
                 renderEffect = RenderEffect.createRuntimeShaderEffect(shader, "backdrop").asComposeRenderEffect()
             }
-            .barBackdrop(hazeState),
+            .barBackdrop(hazeState, clear),
     )
 }
 
-private fun Modifier.barBackdrop(hazeState: HazeState): Modifier = hazeEffect(state = hazeState) {
-    blurRadius = 24.dp
+private fun Modifier.barBackdrop(hazeState: HazeState, clear: Boolean = false): Modifier = hazeEffect(state = hazeState) {
+    blurRadius = if (clear) 14.dp else 24.dp
     backgroundColor = GlassSurfaceColor
     tints = listOf(HazeTint(Color.Transparent))
     noiseFactor = 0f

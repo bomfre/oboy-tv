@@ -161,7 +161,7 @@ internal class JellyMotion(initialIndex: Int, count: Int) {
             position = position.value.toFloat(),
             pillScaleX = (scaleX.value / (1 - (speed * 0.75).coerceIn(-0.2, 0.2))).toFloat(),
             pillScaleY = (scaleY.value * (1 - (speed * 0.25).coerceIn(-0.2, 0.2))).toFloat(),
-            contentScale = (1 + 0.2 * press.value).toFloat(),
+            contentScale = (1 + JellyLensMagnification * press.value).toFloat(),
             panelOffset = jellyPanelOffset(panel.value, width),
             trackScale = trackPress.value.toFloat(),
             trackScaleX = trackX.value.toFloat(),
@@ -172,3 +172,6 @@ internal class JellyMotion(initialIndex: Int, count: Int) {
         )
     }
 }
+
+/** How much the lens magnifies the tab under it while pressed (Pure glass magnifies more). */
+internal var JellyLensMagnification: Double = 0.2

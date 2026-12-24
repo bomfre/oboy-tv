@@ -25,6 +25,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Density
 import oboy.composeapp.generated.resources.Res
 import oboy.composeapp.generated.resources.jetbrains_sans_bold
+import oboy.composeapp.generated.resources.inter_bold
+import oboy.composeapp.generated.resources.inter_regular
+import oboy.composeapp.generated.resources.inter_semibold
 import oboy.composeapp.generated.resources.jetbrains_sans_regular
 import oboy.composeapp.generated.resources.jetbrains_sans_semibold
 import org.jetbrains.compose.resources.Font
@@ -66,7 +69,11 @@ private fun buildColorScheme(palette: ThemeColorPalette, amoled: Boolean = false
 private val JetBrainsSans: FontFamily
     @Composable
     get() = when (TextAppearanceRepository.state.value.font) {
-        TextFont.APP -> FontFamily(
+        TextFont.APP -> if (ThemeStyleSettings.style.value == ThemeStyle.PURE_GLASS) FontFamily(
+            Font(Res.font.inter_bold, FontWeight.Bold, FontStyle.Normal),
+            Font(Res.font.inter_semibold, FontWeight.SemiBold, FontStyle.Normal),
+            Font(Res.font.inter_regular, FontWeight.Normal, FontStyle.Normal),
+        ) else FontFamily(
             Font(Res.font.jetbrains_sans_bold, FontWeight.Bold, FontStyle.Normal),
             Font(Res.font.jetbrains_sans_semibold, FontWeight.SemiBold, FontStyle.Normal),
             Font(Res.font.jetbrains_sans_regular, FontWeight.Normal, FontStyle.Normal),
@@ -209,8 +216,17 @@ fun OboyTheme(
     customThemeColors: CustomThemeColors = CustomThemeColors.Default,
     content: @Composable () -> Unit,
 ) {
-    val palette = remember(appTheme, customThemeColors) {
-        ThemeColors.getColorPalette(appTheme, customThemeColors)
+    ThemeStyleSettings.ensureLoaded(appTheme)
+    val chosenStyle by ThemeStyleSettings.style.collectAsState()
+    val style = if (chosenStyle == ThemeStyle.STANDARD && appTheme == AppTheme.LIQUID_GLASS) ThemeStyle.LIQUID_GLASS else chosenStyle
+    val palette = remember(appTheme, customThemeColors, style) {
+        val colour = ThemeColors.getColorPalette(appTheme, customThemeColors)
+        val keepOwn = appTheme == AppTheme.WHITE || appTheme == AppTheme.LIQUID_GLASS
+        when (style) {
+            ThemeStyle.STANDARD -> colour
+            ThemeStyle.LIQUID_GLASS -> ThemeColors.LiquidGlass.withAccentOf(colour, keepOwn)
+            ThemeStyle.PURE_GLASS -> PureGlassPalette.withAccentOf(colour, keepOwn)
+        }
     }
     val text by TextAppearanceRepository.state.collectAsState()
     val colorScheme = buildColorScheme(palette, amoled = amoled).copy(
@@ -233,6 +249,7 @@ fun OboyTheme(
         LocalOboyTypeScale provides OboyTypeTokens,
         LocalRippleConfiguration provides OboyRippleConfiguration,
         LocalAppTheme provides appTheme,
+        LocalThemeStyle provides style,
         LocalThemePalette provides palette,
     ) {
         MaterialTheme(
@@ -241,11 +258,14 @@ fun OboyTheme(
         ) {
             // Text drawn outside a Surface would otherwise default to black on the dark background.
             CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides colorScheme.onBackground) {
-                if (appTheme == AppTheme.LIQUID_GLASS) {
-                    androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSizeGlass()) {
-                        SkeletonAnimationProvider(content = content)
-                    }
-                } else {
+                // One container for every theme, so switching themes keeps the screen you are on.
+                androidx.compose.foundation.layout.Box(
+                    when (style) {
+                        ThemeStyle.LIQUID_GLASS -> androidx.compose.ui.Modifier.fillMaxSizeGlass()
+                        ThemeStyle.PURE_GLASS -> androidx.compose.ui.Modifier.fillMaxSizePureGlass()
+                        ThemeStyle.STANDARD -> androidx.compose.ui.Modifier.fillMaxSize()
+                    },
+                ) {
                     SkeletonAnimationProvider(content = content)
                 }
             }
@@ -280,10 +300,11 @@ internal fun androidx.compose.ui.Modifier.fillMaxSizeGlass(): androidx.compose.u
  */
 @Composable
 fun OboyScreenSurface(content: @Composable () -> Unit) {
-    val glass = LocalAppTheme.current == AppTheme.LIQUID_GLASS
+    val style = LocalThemeStyle.current
     val bg = MaterialTheme.colorScheme.background
     androidx.compose.foundation.layout.Box(
-        if (glass || bg.alpha < 1f) androidx.compose.ui.Modifier.fillMaxSizeGlass()
+        if (style == ThemeStyle.PURE_GLASS) androidx.compose.ui.Modifier.fillMaxSizePureGlass()
+        else if (style == ThemeStyle.LIQUID_GLASS || bg.alpha < 1f) androidx.compose.ui.Modifier.fillMaxSizeGlass()
         else androidx.compose.ui.Modifier.fillMaxSize().drawBehind { drawRect(bg) },
     ) {
         androidx.compose.material3.Surface(androidx.compose.ui.Modifier.fillMaxSize(), color = Color.Transparent) { content() }

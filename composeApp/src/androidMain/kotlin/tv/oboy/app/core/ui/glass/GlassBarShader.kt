@@ -6,6 +6,8 @@ uniform float2 resolution;
 uniform float density;
 uniform float outset;
 uniform float glowStrength;
+uniform float tintAmount;
+uniform float3 tintColor;
 
 half3 sampleLight(float2 position, float2 tangent) {
     float2 spread = tangent * density * 10.0;
@@ -28,7 +30,7 @@ half4 main(float2 position) {
         / max(distanceToCenter, 0.001);
     float2 tangent = float2(-normal.y, normal.x);
     float depth = max(-distanceToEdge, 0.0) / density;
-    half3 surface = mix(backdrop.eval(position).rgb, half3(28.0, 28.0, 30.0) / 255.0, 0.55);
+    half3 surface = mix(backdrop.eval(position).rgb, half3(tintColor), tintAmount);
     if (depth >= 16.0 || glowStrength <= 0.0) return half4(surface * coverage, coverage);
 
     float rim = exp(-0.0565 * depth - 0.0322 * depth * depth);

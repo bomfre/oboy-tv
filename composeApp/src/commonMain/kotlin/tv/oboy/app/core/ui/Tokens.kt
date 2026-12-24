@@ -389,9 +389,10 @@ internal fun defaultOboyThemeTokens(
             surface = surface,
             surfaceElevated = surface,
             surfaceCard = surfaceCard,
-            surfaceSheet = surface,
-            surfaceDialog = surface,
-            surfacePopover = surfaceCard,
+            // Sheets, dialogs and pop-ups stay readable on see-through glass themes.
+            surfaceSheet = if (surface.alpha < 0.9f) Color(0xF2181C24) else surface,
+            surfaceDialog = if (surface.alpha < 0.9f) Color(0xF2181C24) else surface,
+            surfacePopover = if (surfaceCard.alpha < 0.9f) Color(0xF2202530) else surfaceCard,
             nativeChrome = background,
             textPrimary = textPrimary,
             textSecondary = textSecondary,

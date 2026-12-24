@@ -1118,6 +1118,9 @@ fun HomeScreen(
         val sportsFirst = homeStyle == tv.oboy.app.features.sports.HomeStyle.SPORTS
         val appLayout by tv.oboy.app.core.tv.NavLayoutSettings.layout.collectAsState()
         val freboyLayout = appLayout == tv.oboy.app.core.tv.AppLayout.CLASSIC
+        HomeFilterSettings.ensureLoaded()
+        val homeFilter by HomeFilterSettings.filter.collectAsState()
+        val showEverything = homeFilter == HomeFilter.All
         OboyScreen(
             modifier = Modifier.fillMaxSize().then(heroStretchModifier),
             horizontalPadding = 0.dp,
@@ -1166,10 +1169,22 @@ fun HomeScreen(
             if (freboyLayout) {
                 if (!showHeroSlot) {
                     item(key = "home_freboy_header", contentType = "freboy_header") { FreboyHomeHeader() }
+                } else {
+                    item(key = "home_filter", contentType = "home_filter") {
+                        HomeFilterPicker(Modifier.padding(start = 24.dp, top = 12.dp))
+                    }
                 }
-                item(key = "home_freboy_live", contentType = "freboy_live") { FreboyLiveNow() }
+                if (showEverything || homeFilter is HomeFilter.Source) {
+                    item(key = "home_freboy_live", contentType = "freboy_live") {
+                        FreboyLiveNow(connectionId = (homeFilter as? HomeFilter.Source)?.connectionId)
+                    }
+                }
+            } else {
+                item(key = "home_filter", contentType = "home_filter") {
+                    HomeFilterPicker(Modifier.padding(start = 16.dp, top = 12.dp, bottom = 4.dp))
+                }
             }
-            if (sportsFirst) {
+            if (sportsFirst && showEverything) {
                 item(key = "home_sports", contentType = "sports") {
                     tv.oboy.app.features.sports.SportsHomeSection(Modifier.padding(top = 8.dp))
                 }
@@ -1309,7 +1324,9 @@ fun HomeScreen(
 
                     keyedEnabledHomeItems.forEach { keyedSettingsItem ->
                         val settingsItem = keyedSettingsItem.value
-                        if (settingsItem.isCollection) {
+                        if (settingsItem.isCollection && !showEverything) {
+                            // Collections mix kinds and sources: they show under Everything only.
+                        } else if (settingsItem.isCollection) {
                             val collection = collectionsMap[settingsItem.key]
                             if (collection != null) {
                                 item(key = keyedSettingsItem.lazyKey, contentType = "collection") {
@@ -1324,7 +1341,7 @@ fun HomeScreen(
                             }
                         } else {
                             val section = sectionsMap[settingsItem.key]
-                            if (section != null && section.items.isNotEmpty()) {
+                            if (section != null && section.items.isNotEmpty() && homeFilter.accepts(section)) {
                                 item(key = keyedSettingsItem.lazyKey, contentType = "catalog") {
                                     HomeCatalogRowSection(
                                         section = section,
@@ -1347,7 +1364,7 @@ fun HomeScreen(
                     }
                 }
             }
-            if (!sportsFirst) {
+            if (!sportsFirst && showEverything) {
                 item(key = "home_sports", contentType = "sports") {
                     tv.oboy.app.features.sports.SportsHomeSection(Modifier.padding(top = 8.dp))
                 }

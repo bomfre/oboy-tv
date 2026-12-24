@@ -94,7 +94,13 @@ internal fun MainTabsDestination(
         val navBarScrollState = rememberOboyNavBarScrollState()
         val navBarHazeState = rememberHazeState()
         val navBarStyleSetting by remember { ThemeSettingsRepository.navBarStyle }.collectAsStateWithLifecycle()
-        val navStyle = if (freboyPhone) NavBarStyle.CLASSIC else navBarStyleSetting
+        val themeStyle = tv.oboy.app.core.ui.LocalThemeStyle.current
+        // Pure glass always uses the floating glass tab bar with its magnifying lens.
+        val navStyle = when {
+            freboyPhone -> NavBarStyle.CLASSIC
+            themeStyle == tv.oboy.app.core.ui.ThemeStyle.PURE_GLASS && navBarStyleSetting == NavBarStyle.CLASSIC -> NavBarStyle.ADAPTIVE
+            else -> navBarStyleSetting
+        }
         val navBarGlowEnabled by ThemeSettingsRepository.navBarGlowEnabled.collectAsStateWithLifecycle()
         val floatingNavigationItems = listOf(
             FloatingNavigationItem(

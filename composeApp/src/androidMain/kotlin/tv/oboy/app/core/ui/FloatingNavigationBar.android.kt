@@ -68,6 +68,8 @@ internal actual fun FloatingNavigationBar(
         label = "nav_glow_strength",
     )
     val tokens = MaterialTheme.oboy
+    val pureGlass = LocalThemeStyle.current == ThemeStyle.PURE_GLASS
+    tv.oboy.app.core.ui.jelly.JellyLensMagnification = if (pureGlass) 0.38 else 0.2
     val accentColor = tokens.colors.accent
     val selectedSurface = accentColor.copy(alpha = OboyTokens.Opacity.selected)
     val labelFraction by animateFloatAsState(
@@ -159,7 +161,7 @@ internal actual fun FloatingNavigationBar(
                                     drawJellyGlow(motion.frame, accentColor.copy(alpha = accentColor.alpha * glowStrength))
                                 },
                         ) {
-                            GlassBarSurface(hazeState, Modifier.matchParentSize(), glowStrength)
+                            GlassBarSurface(hazeState, Modifier.matchParentSize(), glowStrength, clear = pureGlass)
                         }
                         Box(
                             Modifier.matchParentSize().drawWithContent {
