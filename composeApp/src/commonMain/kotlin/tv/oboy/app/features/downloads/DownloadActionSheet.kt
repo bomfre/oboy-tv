@@ -101,11 +101,13 @@ internal fun DownloadActionSheet(
                     onClick = { dismissAfter(onToggleTransfer) },
                 )
             }
-            OboyBottomSheetActionRow(
-                icon = Icons.Rounded.Info,
-                title = stringResource(Res.string.cw_action_go_to_details),
-                onClick = { dismissAfter(onOpenDetails) },
-            )
+            if (item.musicTrack == null) {
+                OboyBottomSheetActionRow(
+                    icon = Icons.Rounded.Info,
+                    title = stringResource(Res.string.cw_action_go_to_details),
+                    onClick = { dismissAfter(onOpenDetails) },
+                )
+            }
             OboyBottomSheetActionRow(
                 icon = Icons.Rounded.DeleteOutline,
                 title = stringResource(Res.string.action_delete),

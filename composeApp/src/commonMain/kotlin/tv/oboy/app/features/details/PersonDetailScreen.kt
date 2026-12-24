@@ -1,5 +1,6 @@
 package tv.oboy.app.features.details
 
+import tv.oboy.app.core.tv.DeviceMode
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.ExperimentalSharedTransitionApi
@@ -29,10 +30,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material3.Button
+import tv.oboy.app.core.ui.controls.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import tv.oboy.app.core.ui.controls.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -157,7 +158,8 @@ fun PersonDetailScreen(
             )
             }
 
-        if (!LocalUseNativeNavigation.current) {
+        // The remote has its own Back key.
+        if (!LocalUseNativeNavigation.current && !DeviceMode.isTv) {
             IconButton(
                 onClick = onBack,
                 modifier = Modifier

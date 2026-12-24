@@ -1,41 +1,56 @@
 package tv.oboy.app.core.tv
 
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.Indication
+import androidx.compose.runtime.Composable
 import androidx.compose.foundation.IndicationNodeFactory
 import androidx.compose.foundation.interaction.FocusInteraction
 import androidx.compose.foundation.interaction.InteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.node.DelegatableNode
 import androidx.compose.ui.node.DrawModifierNode
 import androidx.compose.ui.node.invalidateDraw
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 
-/**
- * Remote-control focus highlight: whatever the D-pad is on grows a little and gets a bright
- * outline, so it is clear from the sofa which card, channel or button is selected.
- */
-class TvFocusIndication(private val accent: Color) : IndicationNodeFactory {
-    override fun create(interactionSource: InteractionSource): DelegatableNode =
-        TvFocusNode(interactionSource, accent)
+/** The highlight colour for the remote. White on every theme: accents can be dark or match the button. */
+internal val TvFocusColor = Color.White
 
-    override fun equals(other: Any?): Boolean = other is TvFocusIndication && other.accent == accent
-    override fun hashCode(): Int = accent.hashCode()
+/**
+ * Remote-control highlight for cards, rows and other clickable things: a bright outline with a
+ * dark line inside it, which also shows on white buttons. It is drawn inside the element, because most of them clip whatever is outside.
+ */
+object TvFocusIndication : IndicationNodeFactory {
+    override fun create(interactionSource: InteractionSource): DelegatableNode = TvFocusNode(interactionSource)
+    override fun equals(other: Any?): Boolean = other === this
+    override fun hashCode(): Int = 1
 }
 
-private class TvFocusNode(
-    private val source: InteractionSource,
-    private val accent: Color,
-) : Modifier.Node(), DrawModifierNode {
+/** The same highlight for round things too big to be recognised by their size. */
+private object TvRoundFocusIndication : IndicationNodeFactory {
+    override fun create(interactionSource: InteractionSource): DelegatableNode = TvFocusNode(interactionSource, round = true)
+    override fun equals(other: Any?): Boolean = other === this
+    override fun hashCode(): Int = 2
+}
+
+/** The press effect for big round buttons: the usual one, or a round highlight on a TV. */
+@Composable
+fun roundIndication(): Indication = if (DeviceMode.isTv) TvRoundFocusIndication else LocalIndication.current
+
+private class TvFocusNode(private val source: InteractionSource, private val round: Boolean = false) : Modifier.Node(), DrawModifierNode {
     private var focusCount = 0
     private var pressed = false
 
     override fun onAttach() {
+        focusCount = 0
+        pressed = false
         coroutineScope.launch {
             source.interactions.collect { interaction ->
                 when (interaction) {
@@ -50,22 +65,22 @@ private class TvFocusNode(
     }
 
     override fun ContentDrawScope.draw() {
-        val focused = focusCount > 0
-        if (!focused) {
-            drawContent()
-            if (pressed) drawRect(Color.White.copy(alpha = 0.12f))
-            return
-        }
-        val grow = if (pressed) 1.0f else 1.045f
-        scale(grow) {
-            this@draw.drawContent()
-            val radius = CornerRadius(12.dp.toPx())
-            drawRoundRect(Color.White.copy(alpha = 0.10f), cornerRadius = radius)
-            drawRoundRect(
-                color = accent,
-                cornerRadius = radius,
-                style = Stroke(width = 3.dp.toPx()),
-            )
-        }
+        drawContent()
+        if (pressed) drawRect(Color.White.copy(alpha = 0.16f))
+        if (focusCount == 0) return
+        val stroke = 3.dp.toPx()
+        val line = 2.dp.toPx()
+        // Small things are pills and circles; larger ones are cards and rows.
+        val radius = if (round || size.minDimension <= 48.dp.toPx()) size.minDimension / 2 else 12.dp.toPx()
+        fun ring(inset: Float, width: Float, color: Color) = drawRoundRect(
+            color = color,
+            topLeft = Offset(inset + width / 2, inset + width / 2),
+            size = Size((size.width - 2 * inset - width).coerceAtLeast(0f), (size.height - 2 * inset - width).coerceAtLeast(0f)),
+            cornerRadius = CornerRadius((radius - inset - width / 2).coerceAtLeast(0f)),
+            style = Stroke(width),
+        )
+        drawRoundRect(TvFocusColor.copy(alpha = 0.12f), cornerRadius = CornerRadius(radius))
+        ring(0f, stroke, TvFocusColor)
+        ring(stroke, line, Color.Black.copy(alpha = 0.8f))
     }
 }

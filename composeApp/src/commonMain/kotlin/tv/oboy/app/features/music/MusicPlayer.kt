@@ -196,6 +196,7 @@ object MusicPlayer : MusicEngineListener {
     }
 
     private suspend fun findStream(track: MusicTrack): MusicLookup {
+        if (DOWNLOAD_SOURCE !in failedLinks) MusicDownloads.localStream(track)?.let { return MusicLookup(it) }
         val lookup = MusicAddons.lookUp(track, failedLinks)
         val settings = MusicPreferences.settings.value
         if (lookup.stream != null || !settings.playPreviews || settings.quality == MusicQuality.LOSSLESS_ONLY || CATALOGUE_SOURCE in failedLinks) return lookup
@@ -271,7 +272,7 @@ object MusicPlayer : MusicEngineListener {
         if (s.repeat == MusicRepeat.ONE || prepared?.first == next.key || prepareJob?.isActive == true) return
         prepareJob = scope.launch {
             // A miss is asked again when the song starts, so wait before trying once more here.
-            val stream = MusicAddons.lookUp(next, patient = false).stream
+            val stream = MusicDownloads.localStream(next) ?: MusicAddons.lookUp(next, patient = false).stream
             if (stream != null) prepared = next.key to stream else delay(PREPARE_NEXT_BEFORE_END_MS)
         }
     }

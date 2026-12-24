@@ -1,5 +1,6 @@
 package tv.oboy.app.features.settings
 
+import tv.oboy.app.core.tv.DeviceMode
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -25,13 +26,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import tv.oboy.app.core.ui.controls.IconButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
+import tv.oboy.app.core.ui.controls.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
+import tv.oboy.app.core.ui.controls.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -227,6 +228,7 @@ internal fun SettingsSidebarItem(
     icon: ImageVector,
     selected: Boolean,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val tokens = MaterialTheme.oboy
     val primary = tokens.colors.accent
@@ -239,6 +241,7 @@ internal fun SettingsSidebarItem(
             .fillMaxWidth()
             .padding(horizontal = tokens.spacing.listGap, vertical = OboyTokens.Space.s2)
             .background(background, RoundedCornerShape(OboyTokens.Space.s10))
+            .then(modifier)
             .clickable(onClick = onClick)
             .padding(horizontal = tokens.spacing.screenHorizontal, vertical = tokens.spacing.listGap),
         verticalAlignment = Alignment.CenterVertically,
@@ -426,7 +429,8 @@ internal fun SettingsSwitchRow(
         }
         Switch(
             checked = checked,
-            onCheckedChange = onCheckedChange,
+            // The row itself switches it, so a remote stops here once, not twice.
+            onCheckedChange = if (DeviceMode.isTv) null else onCheckedChange,
             enabled = enabled,
             modifier = Modifier.padding(start = 4.dp),
             colors = SwitchDefaults.colors(

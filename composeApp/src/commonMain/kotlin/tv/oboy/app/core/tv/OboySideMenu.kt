@@ -1,5 +1,7 @@
 package tv.oboy.app.core.tv
 
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.fadeIn
@@ -69,12 +71,16 @@ fun OboySideMenu(
     modifier: Modifier = Modifier,
     /** Freboy TV style: a fixed rail of icons with the app badge on top; it never opens over the page. */
     pinned: Boolean = false,
+    /** On a TV: opens only when the remote moves left out of the page. */
+    pane: TvSidePane = remember { TvSidePane() },
+    onRight: () -> Unit = {},
 ) {
     val tokens = MaterialTheme.oboy
     val hoverSource = remember { MutableInteractionSource() }
     val hovered by hoverSource.collectIsHoveredAsState()
     var focusInside by remember { mutableStateOf(false) }
     val expanded = !pinned && (hovered || focusInside)
+    val hasSelection = (items + footer).any { it.selected }
     val width by animateDpAsState(if (expanded) SideMenuExpandedWidth else SideMenuCollapsedWidth, label = "sideMenu")
     val background = tokens.colors.background.let { if (it.alpha < 0.5f) Color(0xFF0B0E18) else it }
     Column(
@@ -89,7 +95,8 @@ fun OboySideMenu(
                     } else if (pinned) {
                         listOf(background, background)
                     } else if (expanded) {
-                        listOf(background.copy(alpha = 0.98f), background.copy(alpha = 0.92f))
+                        // Solid, or the page's own list shows through the names.
+                        listOf(background.copy(alpha = 1f), background.copy(alpha = 1f))
                     } else {
                         listOf(background.copy(alpha = 0.92f), background.copy(alpha = 0.6f))
                     },
@@ -97,7 +104,7 @@ fun OboySideMenu(
             )
             .hoverable(hoverSource)
             .onFocusChanged { focusInside = it.hasFocus }
-            .focusGroup()
+            .then(if (DeviceMode.isTv) Modifier.tvSidePane(pane, onRight) else Modifier.focusGroup())
             .padding(vertical = 24.dp, horizontal = 12.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
@@ -115,36 +122,44 @@ fun OboySideMenu(
             }
             Spacer(Modifier.height(16.dp))
         } else {
-            Spacer(Modifier.height(40.dp))
+            Spacer(Modifier.height(if (DeviceMode.isTv) 8.dp else 40.dp))
         }
-        items.forEach { SideMenuEntry(it, expanded) }
-        Spacer(Modifier.weight(1f))
-        footer.forEach { SideMenuEntry(it, expanded) }
+        // Scrolls on short screens, such as a phone held sideways; the profile stays in reach below.
+        Column(
+            Modifier.weight(1f).verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            items.forEachIndexed { index, item ->
+                SideMenuEntry(item, expanded, Modifier.tvSidePaneEntry(pane, item.selected || (!hasSelection && index == 0)))
+            }
+        }
+        footer.forEach { SideMenuEntry(it, expanded, Modifier.tvSidePaneEntry(pane, it.selected)) }
     }
 }
 
 @Composable
-private fun SideMenuEntry(item: SideMenuItem, expanded: Boolean) {
+private fun SideMenuEntry(item: SideMenuItem, expanded: Boolean, modifier: Modifier = Modifier) {
     val tokens = MaterialTheme.oboy
     val source = remember { MutableInteractionSource() }
     val focused by source.collectIsFocusedAsState()
     val hovered by source.collectIsHoveredAsState()
     val accent = tokens.colors.accent
     val bg = when {
-        focused -> accent
+        focused -> TvFocusColor
         item.selected -> accent.copy(alpha = 0.22f)
         hovered -> Color.White.copy(alpha = 0.08f)
         else -> Color.Transparent
     }
     val fg = when {
-        focused -> Color.White
+        // Dark on the white highlight; white on a white accent could not be read.
+        focused -> Color(0xFF111111)
         item.selected -> accent
         else -> tokens.colors.textSecondary
     }
     Row(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
-            .height(52.dp)
+            .height(if (DeviceMode.isTv) 46.dp else 52.dp)
             .clip(RoundedCornerShape(14.dp))
             .background(bg)
             .hoverable(source)

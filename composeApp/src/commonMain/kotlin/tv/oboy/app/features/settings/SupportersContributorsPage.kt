@@ -21,7 +21,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
-import androidx.compose.material3.Button
+import tv.oboy.app.core.ui.controls.Button
 import tv.oboy.app.core.ui.DialogButton
 import tv.oboy.app.core.ui.DialogButtons
 import tv.oboy.app.core.ui.DialogButtonStyle

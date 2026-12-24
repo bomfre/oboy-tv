@@ -6,15 +6,21 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BugReport
+import androidx.compose.material.icons.rounded.NewReleases
 import androidx.compose.material.icons.rounded.Policy
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import tv.oboy.app.core.build.AppVersionConfig
+import tv.oboy.app.features.updater.WhatsNewDialog
 import oboy.composeapp.generated.resources.Res
 import oboy.composeapp.generated.resources.about_licenses_attributions_subtitle
 import oboy.composeapp.generated.resources.about_supporters_contributors_subtitle
@@ -29,6 +35,8 @@ import oboy.composeapp.generated.resources.compose_settings_root_check_updates_t
 import oboy.composeapp.generated.resources.compose_settings_root_privacy_policy_description
 import oboy.composeapp.generated.resources.updates_debug_test_description
 import oboy.composeapp.generated.resources.updates_debug_test_title
+import oboy.composeapp.generated.resources.whats_new_description
+import oboy.composeapp.generated.resources.whats_new_title
 import org.jetbrains.compose.resources.stringResource
 
 private const val PRIVACY_POLICY_URL = "https://oboy.invalid/privacy-policy"
@@ -48,6 +56,16 @@ internal fun LazyListScope.aboutSettingsContent(
             isTablet = isTablet,
         ) {
             SettingsGroup(isTablet = isTablet) {
+                var showWhatsNew by remember { mutableStateOf(false) }
+                if (showWhatsNew) WhatsNewDialog(onDismiss = { showWhatsNew = false })
+                SettingsNavigationRow(
+                    title = stringResource(Res.string.whats_new_title),
+                    description = stringResource(Res.string.whats_new_description),
+                    icon = Icons.Rounded.NewReleases,
+                    isTablet = isTablet,
+                    onClick = { showWhatsNew = true },
+                )
+                SettingsGroupDivider(isTablet = isTablet)
                 if (showSupportersContributorsPage) {
                     SettingsNavigationRow(
                         title = stringResource(Res.string.compose_settings_page_supporters_contributors),

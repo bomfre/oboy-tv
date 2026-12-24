@@ -1,5 +1,7 @@
 package tv.oboy.app.features.settings
 
+import tv.oboy.app.core.tv.DeviceMode
+import tv.oboy.app.core.platform.rememberStorageAccessRequest
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -10,12 +12,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material3.FilledTonalButton
+import tv.oboy.app.core.ui.controls.FilledTonalButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import tv.oboy.app.core.ui.controls.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import tv.oboy.app.core.ui.controls.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -42,29 +44,41 @@ internal fun FoldersSection() {
     var recordingPath by remember { mutableStateOf(RecordingStore.folderPath()) }
     var recordingCustom by remember { mutableStateOf(RecordingStore.customFolder()) }
 
-    fun ensureAccess(): Boolean {
-        if (OboyFiles.hasAllFilesAccess()) return true
-        OboyToastController.show("Allow Oboy TV to manage files, then pick the folder again.", 4000L)
-        OboyFiles.requestAllFilesAccess()
-        return false
+    var hasAccess by remember { mutableStateOf(OboyFiles.hasAllFilesAccess()) }
+    var afterAccess by remember { mutableStateOf<(() -> Unit)?>(null) }
+    val askForAccess = rememberStorageAccessRequest { granted ->
+        hasAccess = granted
+        if (granted) afterAccess?.invoke()
+        else if (afterAccess != null) OboyToastController.show("Without storage access Oboy TV can't save there.", 4000L)
+        afterAccess = null
     }
 
-    val downloadPicker = rememberFolderPicker { path ->
-        if (path == null) { OboyToastController.show("That folder can't be used. Pick one on the phone or SD card."); return@rememberFolderPicker }
-        if (!ensureAccess()) return@rememberFolderPicker
-        DownloadFolders.select("custom:$path")
-        downloadId = DownloadFolders.selectedId()
-        OboyToastController.show("New downloads go to $path")
-    }
-    val recordingPicker = rememberFolderPicker { path ->
-        if (path == null) { OboyToastController.show("That folder can't be used. Pick one on the phone or SD card."); return@rememberFolderPicker }
-        if (!ensureAccess()) return@rememberFolderPicker
-        RecordingStore.setCustomFolder(path)
-        recordingCustom = path
-        recordingPath = RecordingStore.folderPath()
-        OboyToastController.show("Recordings go to $recordingPath")
+    /** Uses the folder now, or once the person has allowed it. The TV's own browser has checked it already. */
+    fun use(path: String?, save: (String) -> Unit) {
+        when {
+            path == null -> OboyToastController.show("That folder can't be used. Pick one on this device or a card.")
+            DeviceMode.isTv || OboyFiles.hasAllFilesAccess() -> { hasAccess = OboyFiles.hasAllFilesAccess(); save(path) }
+            else -> { afterAccess = { save(path) }; askForAccess() }
+        }
     }
 
+    val downloadPicker = rememberFolderPicker { picked ->
+        use(picked) { path ->
+            DownloadFolders.select("custom:$path")
+            downloadId = DownloadFolders.selectedId()
+            OboyToastController.show("New downloads go to $path")
+        }
+    }
+    val recordingPicker = rememberFolderPicker { picked ->
+        use(picked) { path ->
+            RecordingStore.setCustomFolder(path)
+            recordingCustom = path
+            recordingPath = RecordingStore.folderPath()
+            OboyToastController.show("Recordings go to $recordingPath")
+        }
+    }
+
+    if (!hasAccess) StorageAccessCard(onAllow = askForAccess)
     val downloadLabel = DownloadFolders.options().firstOrNull { it.id == downloadId }
         ?.let { if (it.id.startsWith("custom:")) it.detail else it.label } ?: "Inside the app"
     FolderCard(
@@ -81,6 +95,21 @@ internal fun FoldersSection() {
             { RecordingStore.setCustomFolder(null); recordingCustom = null; recordingPath = RecordingStore.folderPath() }
         } else null,
     )
+}
+
+@Composable
+private fun StorageAccessCard(onAllow: () -> Unit) {
+    Column(
+        Modifier.fillMaxWidth().padding(vertical = 5.dp).clip(RoundedCornerShape(20.dp))
+            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f)).padding(18.dp),
+    ) {
+        Text("Storage access", style = MaterialTheme.typography.titleMedium)
+        Text(
+            "Lets Oboy TV save downloads, recordings and backups in the folders you choose, and open a backup file.",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        FilledTonalButton(onClick = onAllow, modifier = Modifier.padding(top = 8.dp)) { Text("Allow") }
+    }
 }
 
 @Composable
@@ -106,7 +135,7 @@ internal fun RecordingsSection() {
     LaunchedEffect(tick) { files = runCatching { RecordingStore.list() }.getOrDefault(emptyList()) }
     if (files.isEmpty()) {
         Text(
-            "No recordings yet. While a live channel plays, tap the record button at the top of the player.",
+            "No recordings yet. While a live channel plays, use the record button at the top of the player.",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
         )

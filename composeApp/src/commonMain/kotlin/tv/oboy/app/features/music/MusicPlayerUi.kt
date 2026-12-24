@@ -1,5 +1,6 @@
 package tv.oboy.app.features.music
 
+import tv.oboy.app.core.tv.TvFocusKeeper
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
@@ -41,14 +42,14 @@ import androidx.compose.material.icons.rounded.RepeatOne
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
-import androidx.compose.material3.Button
+import tv.oboy.app.core.ui.controls.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import tv.oboy.app.core.ui.controls.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Slider
+import tv.oboy.app.core.ui.controls.OutlinedButton
+import tv.oboy.app.core.ui.controls.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -142,7 +143,7 @@ internal fun MusicPlayerHost() {
         enter = slideInVertically { it }, exit = slideOutVertically { it },
     ) {
         PlatformBackHandler(enabled = true, onBack = MusicUi::closePlayer)
-        MusicPlayerScreen(state)
+        TvFocusKeeper(layer = true) { MusicPlayerScreen(state) }
     }
 }
 

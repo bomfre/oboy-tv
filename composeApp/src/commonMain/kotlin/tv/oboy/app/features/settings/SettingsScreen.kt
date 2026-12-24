@@ -1,5 +1,17 @@
 package tv.oboy.app.features.settings
 
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.focus.FocusRequester
+import tv.oboy.app.core.tv.tvLeftOpens
+import tv.oboy.app.core.tv.tvSidePaneEntry
+import tv.oboy.app.core.tv.tvSidePane
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import tv.oboy.app.core.tv.TvFocusKeeper
+import tv.oboy.app.core.tv.TvSidePane
+import tv.oboy.app.core.tv.DeviceMode
 import tv.oboy.app.core.build.AppFeaturePolicy
 
 import androidx.compose.foundation.layout.Arrangement
@@ -919,7 +931,12 @@ private fun TabletSettingsScreen(
     var selectedCategory by rememberSaveable { mutableStateOf(SettingsCategory.Look.name) }
     val activeCategory = settingsCategoryForName(selectedCategory)
     val statusBarPadding = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-    val topOffset = max(statusBarPadding + 24.dp, 48.dp) + 64.dp
+    // On other wide screens the floating bar sits here.
+    val topOffset = if (DeviceMode.isTv) 28.dp else max(statusBarPadding + 24.dp, 48.dp) + 64.dp
+
+    // A phone held sideways: the list starts higher so more of it shows. The floating bar is beside it.
+    val shortScreen = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() } < 480.dp
+    val listTop = if (shortScreen) statusBarPadding + 24.dp else topOffset
 
     LaunchedEffect(page) {
         if (page.opensInlineOnTablet) {
@@ -932,27 +949,37 @@ private fun TabletSettingsScreen(
         onPageChange(page)
     }
 
+    fun openCategory(category: SettingsCategory) {
+        selectedCategory = category.name
+        if (page != SettingsPage.Root) onPageChange(SettingsPage.Root)
+    }
+
     val saveableStateHolder = rememberSaveableStateHolder()
+    val categoryPane = remember { TvSidePane() }
+    val pageFocus = remember { FocusRequester() }
+    val focusManager = LocalFocusManager.current
 
     Row(modifier = Modifier.fillMaxSize()) {
         Surface(
             modifier = Modifier
-                .width(280.dp)
+                .width(if (DeviceMode.isTv) 220.dp else 280.dp)
                 .fillMaxSize(),
             color = MaterialTheme.colorScheme.surface,
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(top = topOffset),
+                    .tvSidePane(categoryPane, onRight = { pageFocus.requestFocus() })
+                    .verticalScroll(rememberScrollState())
+                    .padding(top = listTop, bottom = 24.dp + LocalOboyBottomNavigationOverlayPadding.current),
             ) {
                 Text(
                     text = stringResource(Res.string.compose_settings_page_root),
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 24.dp)
-                        .padding(bottom = 20.dp),
-                    style = MaterialTheme.typography.displayLarge,
+                        .padding(bottom = if (shortScreen) 12.dp else 20.dp),
+                    style = if (shortScreen) MaterialTheme.typography.headlineLarge else MaterialTheme.typography.displayLarge,
                     color = MaterialTheme.colorScheme.onSurface,
                     fontWeight = FontWeight.Bold,
                 )
@@ -964,11 +991,17 @@ private fun TabletSettingsScreen(
                         label = stringResource(category.labelRes),
                         icon = category.icon,
                         selected = category == activeCategory,
+                        modifier = Modifier
+                            .tvSidePaneEntry(categoryPane, category == activeCategory)
+                            .then(
+                                // With a remote the page follows the highlight, so there is nothing to confirm.
+                                if (DeviceMode.isTv) Modifier.onFocusChanged {
+                                    if (it.isFocused && categoryPane.isOpen && category != activeCategory) openCategory(category)
+                                } else Modifier,
+                            ),
                         onClick = {
-                            selectedCategory = category.name
-                            if (page != SettingsPage.Root) {
-                                onPageChange(SettingsPage.Root)
-                            }
+                            openCategory(category)
+                            if (DeviceMode.isTv) pageFocus.requestFocus()
                         },
                     )
                 }
@@ -1024,6 +1057,11 @@ private fun TabletSettingsScreen(
                 }
             }
             val watchPartyRowClick = watchPartyRow(onWatchPartyClick)
+            TvFocusKeeper(
+                modifier = Modifier.fillMaxSize().tvLeftOpens(focusManager, categoryPane::open),
+                active = !categoryPane.isOpen,
+                requester = pageFocus,
+            ) {
             OboyReorderableLazyColumn(
                 state = listState,
                 onReorder = ::moveSettingsListRow,
@@ -1052,7 +1090,7 @@ private fun TabletSettingsScreen(
                             } else {
                                 stringResource(page.titleRes)
                             },
-                            showBack = previousPage != null,
+                            showBack = previousPage != null && !DeviceMode.isTv,
                             onBack = onNavigateBack,
                         )
                     }
@@ -1250,6 +1288,7 @@ private fun TabletSettingsScreen(
                         onCommentsEnabledChange = TraktCommentsSettings::setEnabled,
                     )
                 }
+            }
             }
         }
     }

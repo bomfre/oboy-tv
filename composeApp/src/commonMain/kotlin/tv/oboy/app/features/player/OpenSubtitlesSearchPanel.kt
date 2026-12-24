@@ -24,9 +24,9 @@ import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import tv.oboy.app.core.ui.controls.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
+import tv.oboy.app.core.ui.controls.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -130,7 +130,7 @@ internal fun OpenSubtitlesSearchPanel(
                     Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { translate = !translate }.padding(vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    androidx.compose.material3.Checkbox(checked = translate, onCheckedChange = { translate = it })
+                    tv.oboy.app.core.ui.controls.Checkbox(checked = translate, onCheckedChange = { translate = it })
                     Text(
                         "Translate into ${ai.targetLanguage} with ${ai.service.label}",
                         color = Color.White, style = MaterialTheme.typography.bodyMedium,

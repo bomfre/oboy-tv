@@ -47,7 +47,12 @@ internal class AndroidDownloadScheduler(val context: Context) {
         if (existing && Build.VERSION.SDK_INT >= 34) return transfer
         try {
             if (Build.VERSION.SDK_INT >= 34) {
-                check(jobScheduler().schedule(buildJob(transfer)) == JobScheduler.RESULT_SUCCESS) {
+                val scheduled = jobScheduler().schedule(buildJob(transfer)) == JobScheduler.RESULT_SUCCESS ||
+                    // Android only takes the long kind of transfer while the app is open. The next song of an
+                    // album often starts later, and is small enough for an ordinary job.
+                    item.musicTrack != null &&
+                    jobScheduler().schedule(buildJob(transfer, userInitiated = false)) == JobScheduler.RESULT_SUCCESS
+                check(scheduled) {
                     "Android could not start the download. Open the app and try again."
                 }
             } else {
@@ -75,9 +80,9 @@ internal class AndroidDownloadScheduler(val context: Context) {
     }
 
     @RequiresApi(34)
-    internal fun buildJob(transfer: AndroidDownloadTransfer): JobInfo =
+    internal fun buildJob(transfer: AndroidDownloadTransfer, userInitiated: Boolean = true): JobInfo =
         JobInfo.Builder(transfer.jobId, ComponentName(context, DownloadsTransferJobService::class.java))
-            .setUserInitiated(true)
+            .setUserInitiated(userInitiated)
             .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
             .setPersisted(true)
             .setEstimatedNetworkBytes(transfer.item.totalBytes ?: JobInfo.NETWORK_BYTES_UNKNOWN.toLong(), 0L)

@@ -1,5 +1,6 @@
 package tv.oboy.app.features.player
 
+import tv.oboy.app.core.ui.PlatformBackHandler
 import tv.oboy.app.features.player.skip.creditsStartSeconds
 import androidx.compose.runtime.setValue
 import tv.oboy.app.features.tracking.TrackingScrobbleCoordinator
@@ -177,6 +178,11 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
     val keyFocusRequester = remember { FocusRequester() }
     LaunchedEffect(keyFocusRequester) {
         keyFocusRequester.requestFocus()
+    }
+    if (tv.oboy.app.core.tv.DeviceMode.isTv) {
+        // The buttons take the remote while they show; the video takes it back when they hide.
+        LaunchedEffect(controlsVisible) { if (!controlsVisible) keyFocusRequester.requestFocus() }
+        PlatformBackHandler(enabled = controlsVisible && initialLoadCompleted && errorMessage == null) { controlsVisible = false }
     }
     androidx.compose.runtime.DisposableEffect(runtime) {
         val handler: (androidx.compose.ui.input.key.KeyEvent) -> Boolean = { event ->
@@ -433,7 +439,9 @@ private fun PlayerScreenRuntime.RenderPlayerControls(
             enter = fadeIn(),
             exit = fadeOut(),
         ) {
-            ClassicPlayerControls(displayedPositionMs = displayedPositionMs, modifier = modifier)
+            PlayerControlsFocus(active = controlsVisible) {
+                ClassicPlayerControls(displayedPositionMs = displayedPositionMs, modifier = modifier)
+            }
         }
         return
     }
@@ -443,6 +451,7 @@ private fun PlayerScreenRuntime.RenderPlayerControls(
         enter = fadeIn(),
         exit = fadeOut(),
     ) {
+        PlayerControlsFocus(active = controlsVisible) {
         PlayerControlsShell(
             title = title,
             streamTitle = activeStreamTitle,
@@ -597,6 +606,7 @@ private fun PlayerScreenRuntime.RenderPlayerControls(
                 controlsActivityTick += 1
             },
         )
+        }
     }
     AnimatedVisibility(
         visible = folded && playerControlsLocked && !isInPip,
@@ -966,6 +976,8 @@ internal fun PlayerScreenRuntime.handlePlayerKey(event: androidx.compose.ui.inpu
             controlsVisible = true
             return true
         }
+        // Moving between the buttons keeps them on screen.
+        controlsActivityTick += 1
         return when (event.key) {
             Key.DirectionLeft, Key.DirectionRight, Key.DirectionUp, Key.DirectionDown,
             Key.DirectionCenter, Key.Enter, Key.NumPadEnter -> false
@@ -1049,5 +1061,20 @@ private fun Modifier.desktopPlayerMouse(runtime: PlayerScreenRuntime): Modifier 
                 }
             }
         }
+    }
+}
+
+/** The play button, where the remote starts when the controls appear. */
+internal val LocalPlayButtonFocus = androidx.compose.runtime.staticCompositionLocalOf<FocusRequester?> { null }
+
+@Composable
+private fun PlayerControlsFocus(active: Boolean, content: @Composable () -> Unit) {
+    if (!tv.oboy.app.core.tv.DeviceMode.isTv) {
+        content()
+        return
+    }
+    val playButton = remember { FocusRequester() }
+    androidx.compose.runtime.CompositionLocalProvider(LocalPlayButtonFocus provides playButton) {
+        tv.oboy.app.core.tv.TvFocusKeeper(Modifier.fillMaxSize(), active = active, remembers = false, first = playButton) { content() }
     }
 }

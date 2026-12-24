@@ -32,16 +32,17 @@ internal actual object OboyFiles {
     }.getOrNull()
 
     actual fun hasAllFilesAccess(): Boolean = true
-
-    actual fun requestAllFilesAccess() {}
 }
 
 @Composable
 internal actual fun rememberFolderPicker(onPicked: (String?) -> Unit): () -> Unit = {
-    tv.oboy.app.desktop.DesktopDialogs.chooseFolder { onPicked(it?.absolutePath) }
+    tv.oboy.app.desktop.DesktopDialogs.chooseFolder { folder -> if (folder != null) onPicked(folder.absolutePath) }
 }
 
 @Composable
 internal actual fun rememberImagePicker(onPicked: (ByteArray?) -> Unit): () -> Unit = {
     tv.oboy.app.desktop.DesktopDialogs.openFile("Choose a picture") { f -> onPicked(f?.let { runCatching { it.readBytes() }.getOrNull() }) }
 }
+
+@androidx.compose.runtime.Composable
+internal actual fun rememberStorageAccessRequest(onResult: (Boolean) -> Unit): () -> Unit = { onResult(true) }

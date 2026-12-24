@@ -111,6 +111,7 @@ internal object MusicAddonProtocol {
             }.toMap(),
             qualityOptions = options.takeIf { it.size > 1 }.orEmpty(),
             pickedQuality = previous?.pickedQuality?.takeIf { picked -> options.any { it.value == picked } },
+            allowsDownloads = manifest.text("allowDownloads")?.lowercase() !in setOf("0", "false"),
         )
     }
 

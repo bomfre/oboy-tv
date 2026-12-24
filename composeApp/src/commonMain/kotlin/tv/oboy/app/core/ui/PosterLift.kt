@@ -1,5 +1,8 @@
 package tv.oboy.app.core.ui
 
+import tv.oboy.app.core.tv.tvFocusGrow
+import tv.oboy.app.core.tv.DeviceMode
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.combinedClickable
@@ -75,7 +78,9 @@ internal fun Modifier.posterCardClickable(
     val graphicsContext = LocalGraphicsContext.current
     val source = remember(graphicsContext, zoomImageUrl) { PosterLiftSource(graphicsContext) }
     val onPosterClickAnchor = LocalPosterClickAnchor.current
+    val interactionSource = remember { MutableInteractionSource() }
     val posterModifier = Modifier
+        .then(if (DeviceMode.isTv) Modifier.tvFocusGrow(interactionSource) else Modifier)
         .drawWithContent {
             source.layer.record { this@drawWithContent.drawContent() }
             if (!source.isLifted) drawLayer(source.layer)
@@ -93,8 +98,9 @@ internal fun Modifier.posterCardClickable(
     if (onClick == null && onLongClick == null) return posterModifier
     return posterModifier
         .combinedClickable(
-            interactionSource = null,
-            indication = if (onPosterClickAnchor == null) LocalIndication.current else null,
+            interactionSource = interactionSource,
+            // The lift animation replaces the press effect, but a remote still needs to see where it is.
+            indication = if (onPosterClickAnchor == null || DeviceMode.isTv) LocalIndication.current else null,
             onClick = {
                 if (onClick != null) {
                     source.bounds?.let { bounds ->

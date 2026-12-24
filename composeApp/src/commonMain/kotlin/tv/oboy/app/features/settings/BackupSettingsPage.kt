@@ -9,7 +9,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.FilledTonalButton
+import tv.oboy.app.core.ui.controls.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -72,7 +72,7 @@ private fun BackupPage() {
         ) { saver(OboyBackup.fileName(), OboyBackup.export()) }
         ActionCard(
             title = "Restore data",
-            body = "Sets this phone up from an Oboy TV backup file, then loads its sources. A Freboy TV backup works too.",
+            body = "Sets this device up from an Oboy TV backup file, then loads its sources. A Freboy TV backup works too.",
             action = "Import",
         ) { picker() }
         status?.let {

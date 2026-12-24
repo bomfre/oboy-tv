@@ -1,5 +1,6 @@
 package tv.oboy.app.features.player
 
+import tv.oboy.app.core.tv.TvFocusKeeper
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -290,7 +291,8 @@ internal fun ErrorModal(
             .background(Color.Black.copy(alpha = 0.9f)),
         contentAlignment = Alignment.Center,
     ) {
-        Column(
+        // The remote goes to the button here, not to the controls behind it.
+        TvFocusKeeper(layer = true) { Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 32.dp),
@@ -329,6 +331,6 @@ internal fun ErrorModal(
                     textAlign = TextAlign.Center,
                 )
             }
-        }
+        } }
     }
 }

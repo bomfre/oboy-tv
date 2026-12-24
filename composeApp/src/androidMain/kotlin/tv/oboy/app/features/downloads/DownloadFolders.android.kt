@@ -1,5 +1,6 @@
 package tv.oboy.app.features.downloads
 
+import tv.oboy.app.core.tv.DeviceMode
 import android.content.Context
 import android.os.Environment
 import java.io.File
@@ -49,8 +50,8 @@ internal actual object DownloadFolders {
                 add(
                     DownloadFolderOption(
                         "media:$i",
-                        if (removable) "SD card" else "Phone storage",
-                        "Visible in your file manager and gallery: ${File(dir, "Downloads").absolutePath}",
+                        if (DeviceMode.isTv) (if (removable) "USB drive or card" else "This TV") else if (removable) "SD card" else "Phone storage",
+                        "Visible to other apps: ${File(dir, "Downloads").absolutePath}",
                     ),
                 )
             }

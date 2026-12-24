@@ -1,5 +1,6 @@
 package tv.oboy.app.features.details
 
+import tv.oboy.app.core.tv.tvOnlyIndication
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.ExperimentalSharedTransitionApi
@@ -44,7 +45,7 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.PlaylistAddCheckCircle
 import androidx.compose.material.icons.filled.Refresh
 
-import androidx.compose.material3.Button
+import tv.oboy.app.core.ui.controls.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import tv.oboy.app.core.media.isEpisodicType
 import tv.oboy.app.core.ui.OboyLoadingIndicator
@@ -1267,7 +1268,7 @@ fun MetaDetailsScreen(
                                     modifier = Modifier
                                         .fillMaxSize()
                                         .then(episodeFocusScroll?.let { Modifier.nestedScroll(it) } ?: Modifier)
-                                        .nestedScroll(heroStretchState.nestedScrollConnection)
+                                        .then(if (tv.oboy.app.core.tv.DeviceMode.isTv) Modifier else Modifier.nestedScroll(heroStretchState.nestedScrollConnection))
                                         .zIndex(1f),
                                 ) {
                                     item(key = "detail-hero") {
@@ -2670,7 +2671,7 @@ private fun TabbedSectionGroup(
                         modifier = Modifier
                             .clickable(
                                 interactionSource = remember { MutableInteractionSource() },
-                                indication = null,
+                                indication = tvOnlyIndication(),
                             ) { selectedTab = key.name },
                     )
                 }

@@ -1,5 +1,6 @@
 package tv.oboy.app.core.ui
 
+import tv.oboy.app.core.tv.TvFocusKeeper
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
@@ -342,6 +343,7 @@ fun OboyPosterZoomActionOverlay(
                     }
                     .background(tokens.colors.surfaceElevated),
             ) {
+                TvFocusKeeper(layer = true) { Column {
                 frozenActions.forEachIndexed { index, action ->
                     if (index > 0) {
                         Box(
@@ -364,6 +366,7 @@ fun OboyPosterZoomActionOverlay(
                         },
                     )
                 }
+                } }
             }
         }
 
