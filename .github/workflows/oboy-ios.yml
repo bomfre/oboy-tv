@@ -28,31 +28,44 @@ jobs:
             gh release create "$DRAFT_TAG" --repo "$GITHUB_REPOSITORY" --draft --prerelease --title "iPhone build check" --notes "Automatic iPhone build results. Not for publishing."
 
   # GitHub drops a job when no Mac is free for 15 minutes, so ask again a few times.
+  # Macs with Xcode 27 are the scarcest. Xcode 26 builds the same app without the foldable iPhone's extras.
   try1:
     needs: draft
     uses: ./.github/workflows/oboy-ios-build.yml
+    with:
+      runner: macos-26
 
   try2:
     needs: try1
     if: ${{ !cancelled() && needs.try1.result != 'skipped' && needs.try1.outputs.started != 'true' }}
     uses: ./.github/workflows/oboy-ios-build.yml
+    with:
+      runner: xcode-27
 
   try3:
     needs: try2
     if: ${{ !cancelled() && needs.try2.result != 'skipped' && needs.try2.outputs.started != 'true' }}
     uses: ./.github/workflows/oboy-ios-build.yml
+    with:
+      runner: macos-26
 
   try4:
     needs: try3
     if: ${{ !cancelled() && needs.try3.result != 'skipped' && needs.try3.outputs.started != 'true' }}
     uses: ./.github/workflows/oboy-ios-build.yml
+    with:
+      runner: xcode-27
 
   try5:
     needs: try4
     if: ${{ !cancelled() && needs.try4.result != 'skipped' && needs.try4.outputs.started != 'true' }}
     uses: ./.github/workflows/oboy-ios-build.yml
+    with:
+      runner: macos-26
 
   try6:
     needs: try5
     if: ${{ !cancelled() && needs.try5.result != 'skipped' && needs.try5.outputs.started != 'true' }}
     uses: ./.github/workflows/oboy-ios-build.yml
+    with:
+      runner: xcode-27

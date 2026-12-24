@@ -85,6 +85,7 @@ final class RootComposeViewController: UIViewController {
         ])
         self.leadingConstraint = leadingConstraint
         self.trailingConstraint = trailingConstraint
+#if compiler(>=6.4) // The fold and side bar APIs came with Xcode 27.
         if #available(iOS 27.1, *) {
             registerForTraitChanges(UITraitCollection.systemTraitsAffectingVerticalBarEdge) {
                 (controller: RootComposeViewController, _: UITraitCollection) in
@@ -97,6 +98,7 @@ final class RootComposeViewController: UIViewController {
                 })
             }
         }
+#endif
         contentController.didMove(toParent: self)
     }
 
@@ -114,6 +116,7 @@ final class RootComposeViewController: UIViewController {
 
     private func updateFold() {
         guard let hinge else { return }
+#if compiler(>=6.4)
         guard #available(iOS 27.1, *), isHalfOpen,
               let fold = view.reservedRegions(kind: .division).first(where: { $0.frame.width > $0.frame.height })
         else {
@@ -121,6 +124,9 @@ final class RootComposeViewController: UIViewController {
             return
         }
         hinge.update(top: Double(fold.frame.minY), bottom: Double(fold.frame.maxY))
+#else
+        hinge.clear()
+#endif
     }
 
     private func updateVerticalBar() {
@@ -140,6 +146,7 @@ final class RootComposeViewController: UIViewController {
     }
 
     private var verticalBarInsets: NSDirectionalEdgeInsets {
+#if compiler(>=6.4)
         guard #available(iOS 27.1, *) else { return .zero }
         let insets = view.safeAreaInsets
         let isRightToLeft = view.effectiveUserInterfaceLayoutDirection == .rightToLeft
@@ -151,6 +158,9 @@ final class RootComposeViewController: UIViewController {
         default:
             return .zero
         }
+#else
+        return .zero
+#endif
     }
 
     private var sideSafeAreaInsets: NSDirectionalEdgeInsets {
