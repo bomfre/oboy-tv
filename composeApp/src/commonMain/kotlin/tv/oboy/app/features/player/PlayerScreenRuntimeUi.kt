@@ -67,6 +67,17 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
         tv.oboy.app.core.ui.OboyToastController.lowered.value = true
         onDispose { tv.oboy.app.core.ui.OboyToastController.lowered.value = false }
     }
+    val sleepEndsAt by SleepTimer.endsAtSec.collectAsStateWithLifecycle()
+    androidx.compose.runtime.LaunchedEffect(sleepEndsAt) {
+        val end = sleepEndsAt ?: return@LaunchedEffect
+        val waitSec = end - tv.oboy.app.features.iptv.LiveGuide.nowSec()
+        if (waitSec > 0) kotlinx.coroutines.delay(waitSec * 1000)
+        SleepTimer.clear()
+        playerController?.pause()
+        flushWatchProgress()
+        tv.oboy.app.core.ui.OboyToastController.show("Sleep timer: playback stopped", 4000L)
+        args.onBack()
+    }
     val pendingRecordEngine = playerController?.playbackEngine
     androidx.compose.runtime.LaunchedEffect(recordAfterEngineSwitch, pendingRecordEngine, playbackSnapshot.isPlaying) {
         if (recordAfterEngineSwitch && pendingRecordEngine == AndroidPlaybackEngine.Libmpv && playbackSnapshot.isPlaying) {
@@ -984,6 +995,7 @@ internal fun PlayerScreenRuntime.handlePlayerKey(event: androidx.compose.ui.inpu
         Key.N, Key.MediaNext -> playNextEpisode()
         Key.LeftBracket, Key.RightBracket -> cyclePlaybackSpeed()
         Key.I -> openStreamInfo()
+        Key.T -> SleepTimer.cycle()
         else -> return false
     }
     controlsVisible = true

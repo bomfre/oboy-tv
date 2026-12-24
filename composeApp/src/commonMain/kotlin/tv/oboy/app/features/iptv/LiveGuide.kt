@@ -35,7 +35,7 @@ object LiveGuide {
     fun nowSec(): Long = Clock.System.now().epochSeconds
 
     fun supports(channel: LiveChannel): Boolean =
-        ServerRepository.connection(channel.connectionId)?.providerId in setOf("xtream", "stalker")
+        ServerRepository.connection(channel.connectionId)?.providerId in setOf("xtream", "stalker") || XmltvGuide.hasGuides()
 
     /** The programme on now and the one after, or empty when the source has no guide. */
     suspend fun nowNext(channel: LiveChannel): List<LiveProgramme> = runCatching {
@@ -50,8 +50,8 @@ object LiveGuide {
         full.get(channel.id) { load(channel, full = true) }
 
     private suspend fun load(channel: LiveChannel, full: Boolean): List<LiveProgramme> {
-        val c = ServerRepository.connection(channel.connectionId) ?: return emptyList()
-        val session = ServerRepository.session(c.id) ?: return emptyList()
+        val c = ServerRepository.connection(channel.connectionId) ?: return XmltvGuide.programmes(channel)
+        val session = ServerRepository.session(c.id) ?: return XmltvGuide.programmes(channel)
         return when (c.providerId) {
             "xtream" -> {
                 val x = session.xtream()
@@ -70,7 +70,7 @@ object LiveGuide {
                 all[channel.id.substringAfter('|')].orEmpty()
             }
             else -> emptyList()
-        }
+        }.ifEmpty { XmltvGuide.programmes(channel) }
     }
 
     private fun decode(text: String?): String? = text?.let {

@@ -102,6 +102,21 @@ internal fun LazyListScope.mediaServersSettingsContent(
             }
         }
 
+        Spacer(modifier = Modifier.height(OboyTokens.Space.s16))
+        SettingsSection(title = "TV guide (XMLTV)", isTablet = isTablet) {
+            SettingsGroup(isTablet = isTablet) {
+                tv.oboy.app.features.iptv.XmltvSettingsCard(Modifier.padding(12.dp))
+            }
+        }
+
+        Spacer(modifier = Modifier.height(OboyTokens.Space.s16))
+        SettingsSection(title = "Live TV", isTablet = isTablet) {
+            SettingsGroup(isTablet = isTablet) {
+                tv.oboy.app.features.iptv.LiveBehaviourSettings(Modifier.padding(12.dp))
+                tv.oboy.app.features.iptv.NameTranslationSettings(Modifier.padding(12.dp))
+            }
+        }
+
         // On a TV or computer, typing logins with a remote is slow: offer the phone page by QR code.
         if (tv.oboy.app.core.tv.DeviceMode.isTv || tv.oboy.app.features.player.PlayerKeyBridge.desktop) {
             Spacer(modifier = Modifier.height(OboyTokens.Space.s16))
