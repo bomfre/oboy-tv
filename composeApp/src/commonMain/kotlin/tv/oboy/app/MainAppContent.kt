@@ -642,8 +642,9 @@ internal fun MainAppContent(
 
     // The system tab bar sits above everything drawn here, so full-screen layers hide it.
     val sportsPage by tv.oboy.app.features.sports.SportsOverlay.page.collectAsStateWithLifecycle()
+    val musicPlayerOpen by MusicUi.playerOpen.collectAsStateWithLifecycle()
     val guideOpen by tv.oboy.app.features.iptv.TvGuide.open.collectAsStateWithLifecycle()
-    val coveredByLayer = guideOpen || sportsPage != null || selectedPosterActionTarget != null || selectedContinueWatchingForActions != null
+    val coveredByLayer = musicPlayerOpen || guideOpen || sportsPage != null || selectedPosterActionTarget != null || selectedContinueWatchingForActions != null
     LaunchedEffect(
         currentRoute,
         liquidGlassNativeTabBarSupported,

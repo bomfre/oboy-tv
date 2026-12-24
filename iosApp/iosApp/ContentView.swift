@@ -255,7 +255,7 @@ struct ComposeView: UIViewControllerRepresentable {
 enum OboyAppTab: String, CaseIterable {
     case home = "Home"
     case liveTv = "LiveTv"
-    case search = "Search"
+    case music = "Music"
     case library = "Library"
     case settings = "Settings"
 
@@ -263,7 +263,7 @@ enum OboyAppTab: String, CaseIterable {
         switch self {
         case .home: return "OboyTabHome"
         case .liveTv: return "OboyTabLiveTv"
-        case .search: return "OboyTabSearch"
+        case .music: return "OboyTabMusic"
         case .library: return "OboyTabLibrary"
         case .settings: return "OboyTabProfile"
         }
@@ -273,7 +273,7 @@ enum OboyAppTab: String, CaseIterable {
         switch self {
         case .home: return "house.fill"
         case .liveTv: return "tv"
-        case .search: return "magnifyingglass"
+        case .music: return "music.note.list"
         case .library: return "rectangle.stack.fill"
         case .settings: return "person.crop.circle.fill"
         }
@@ -282,8 +282,7 @@ enum OboyAppTab: String, CaseIterable {
     private var titleKey: String? {
         switch self {
         case .home: return "OboyNativeTabTitleHome"
-        case .liveTv: return nil
-        case .search: return "OboyNativeTabTitleSearch"
+        case .liveTv, .music: return nil
         case .library: return "OboyNativeTabTitleLibrary"
         case .settings: return "OboyNativeTabTitleProfile"
         }
@@ -398,7 +397,8 @@ final class NativeTabIconStore: ObservableObject {
 
     @Published private(set) var revision = 0
     @Published private(set) var isTabBarVisible = false
-    @Published private(set) var selectedTab = OboyAppTab.home
+    /// Nil on Search, which has no tab of its own.
+    @Published private(set) var selectedTab: OboyAppTab? = .home
     @Published private(set) var accentColor = UIColor(
         red: 0.96,
         green: 0.96,
@@ -456,7 +456,7 @@ final class NativeTabIconStore: ObservableObject {
     private func reload() {
         let defaults = UserDefaults.standard
         isTabBarVisible = defaults.bool(forKey: Self.visibleKey) && defaults.bool(forKey: Self.enabledKey)
-        selectedTab = defaults.string(forKey: Self.selectedTabKey).flatMap(OboyAppTab.init(rawValue:)) ?? .home
+        selectedTab = OboyAppTab(rawValue: defaults.string(forKey: Self.selectedTabKey) ?? OboyAppTab.home.rawValue)
         accentColor = UIColor(hexString: defaults.string(forKey: Self.accentKey))
             ?? UIColor(red: 0.96, green: 0.96, blue: 0.96, alpha: 1)
 
@@ -505,6 +505,7 @@ struct SystemTabBar: UIViewRepresentable {
     func updateUIView(_ bar: UITabBar, context: Context) {
         _ = store.revision
         bar.tintColor = store.accentColor
+        if store.selectedTab == nil { bar.selectedItem = nil }
         for (index, tab) in OboyAppTab.allCases.enumerated() {
             guard let item = bar.items?[index] else { continue }
             item.title = tab.title
