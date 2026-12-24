@@ -326,6 +326,11 @@ fun SearchScreen(
                             onFilter = { SearchLayoutOptions.filter.value = it },
                             modifier = Modifier.padding(start = 16.dp, end = 4.dp, top = 6.dp),
                         )
+                        SearchSourceChips(
+                            addons = addonsUiState.addons,
+                            onChange = { SearchRepository.search(query = query.trim(), addons = addonsUiState.addons) },
+                            modifier = Modifier.padding(top = 6.dp),
+                        )
                     }
                     androidx.compose.foundation.layout.Spacer(modifier = Modifier.height(14.dp))
                 }

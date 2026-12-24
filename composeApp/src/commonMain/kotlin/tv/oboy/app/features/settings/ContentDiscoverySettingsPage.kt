@@ -2,6 +2,10 @@ package tv.oboy.app.features.settings
 
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.remember
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import tv.oboy.app.core.build.AppFeaturePolicy
@@ -52,6 +56,27 @@ internal fun LazyListScope.contentDiscoveryContent(
                     isTablet = isTablet,
                     onCheckedChange = SearchHistoryRepository::setEnabled,
                 )
+                var showSources by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+                SettingsNavigationRow(
+                    title = "Search and addon order",
+                    description = "Choose which addons search uses, and the order for search, details and playback sources.",
+                    isTablet = isTablet,
+                    onClick = { showSources = true },
+                )
+                if (showSources) {
+                    @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+                    androidx.compose.material3.ModalBottomSheet(
+                        onDismissRequest = { showSources = false },
+                        sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true),
+                        containerColor = tv.oboy.app.core.ui.oboySheetColor(),
+                    ) {
+                        tv.oboy.app.features.search.SearchSourceSettings(
+                            androidx.compose.ui.Modifier
+                                .verticalScroll(androidx.compose.foundation.rememberScrollState())
+                                .padding(start = 20.dp, end = 12.dp, bottom = 32.dp),
+                        )
+                    }
+                }
             }
         }
     }
