@@ -2,6 +2,7 @@ package tv.oboy.app.features.watchprogress
 
 import co.touchlab.kermit.Logger
 import tv.oboy.app.core.auth.AuthRepository
+import tv.oboy.app.core.sync.SyncManager
 import tv.oboy.app.core.auth.AuthState
 import tv.oboy.app.core.tracking.ensureTrackingProvidersRegistered
 import tv.oboy.app.features.addons.AddonManifest
@@ -1546,6 +1547,18 @@ object WatchProgressRepository {
                 log.e(e) { "Failed to push watch progress scrobble" }
             }
         }
+    }
+
+    /** Sends the progress whose own push failed, for example while offline. */
+    suspend fun sendUnsent(profileId: Int) {
+        if (!SyncManager.canSync() || activeSource.providerId != null) return
+        val operationGeneration = activeOperationGeneration(profileId) ?: return
+        val dirtyKeys = dirtyProgressKeysSnapshot()
+        val entries = localEntriesSnapshot()
+            .filter { it.resolvedProgressKey() in dirtyKeys && !ServerItemRef.isServerId(it.parentMetaId) }
+        if (entries.isEmpty()) return
+        syncAdapter.push(profileId = profileId, entries = entries)
+        recordSuccessfulPush(profileId = profileId, operationGeneration = operationGeneration, entries = entries)
     }
 
     private fun pushDeleteToServer(entries: Collection<WatchProgressEntry>) {

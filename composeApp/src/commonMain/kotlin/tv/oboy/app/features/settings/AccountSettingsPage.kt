@@ -37,6 +37,7 @@ import tv.oboy.app.features.auth.AccountSignIn
 import tv.oboy.app.features.auth.MIN_PASSWORD_LENGTH
 import tv.oboy.app.features.auth.accountFieldColors
 import tv.oboy.app.core.build.AppFeaturePolicy
+import tv.oboy.app.core.sync.SyncManager
 import tv.oboy.app.core.ui.OboyPrimaryButton
 import tv.oboy.app.core.ui.OboyStatusModal
 import tv.oboy.app.core.ui.OboySurfaceCard
@@ -52,6 +53,11 @@ import oboy.composeapp.generated.resources.settings_account_change_password
 import oboy.composeapp.generated.resources.settings_account_guest_description
 import oboy.composeapp.generated.resources.settings_account_password_changed
 import oboy.composeapp.generated.resources.settings_account_sign_in_or_create
+import oboy.composeapp.generated.resources.settings_account_sync_busy
+import oboy.composeapp.generated.resources.settings_account_sync_description
+import oboy.composeapp.generated.resources.settings_account_sync_done
+import oboy.composeapp.generated.resources.settings_account_sync_failed
+import oboy.composeapp.generated.resources.settings_account_sync_now
 import oboy.composeapp.generated.resources.settings_account_unavailable
 import oboy.composeapp.generated.resources.settings_account_delete_account
 import oboy.composeapp.generated.resources.settings_account_delete_account_description
@@ -147,6 +153,7 @@ private fun AccountSettingsBody(
                 )
             }
         } else {
+            SyncNowCard()
             ChangePasswordCard()
             OboyPrimaryButton(
                 text = stringResource(Res.string.settings_account_sign_out),
@@ -208,6 +215,38 @@ private fun AccountSettingsBody(
             }
         },
     )
+}
+
+@Composable
+private fun SyncNowCard() {
+    val scope = rememberCoroutineScope()
+    var busy by remember { mutableStateOf(false) }
+    var synced by remember { mutableStateOf<Boolean?>(null) }
+    OboySurfaceCard {
+        Text(
+            text = stringResource(
+                when {
+                    busy -> Res.string.settings_account_sync_busy
+                    synced == true -> Res.string.settings_account_sync_done
+                    synced == false -> Res.string.settings_account_sync_failed
+                    else -> Res.string.settings_account_sync_description
+                },
+            ),
+            style = MaterialTheme.typography.bodyMedium,
+            color = if (synced == false && !busy) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        FilledTonalButton(
+            enabled = !busy,
+            onClick = {
+                busy = true
+                scope.launch {
+                    synced = SyncManager.syncNow()
+                    busy = false
+                }
+            },
+        ) { Text(stringResource(Res.string.settings_account_sync_now)) }
+    }
 }
 
 @Composable
