@@ -13,6 +13,8 @@
 - **Films and series:** details, artwork, trailers, Watch later and My list.
 - **Player:** ExoPlayer or mpv, stream info, subtitles (OpenSubtitles search, AI translation with your own key), live rewind and recording, cast and screen mirroring, downloads to the folder you choose.
 - **Sports:** scores from many competitions, the teams you follow on Home, kick-off and goal alerts, and the channels of your playlists that show a game.
+- **Music:** charts, search and your own playlists. Full songs come from music addons you add; without one, songs play as 30-second samples.
+- **Account (optional):** sign in with an email address and your sources, settings, lists and watch progress follow you to every device. Playlist logins are part of what is synced, and whoever runs the account server can read them. Without an account everything stays on the device.
 - **Windows and Mac:** the same app on the desktop (it plays video through [VLC](https://www.videolan.org/vlc/), which needs to be installed).
 - Oboy TV ships with no streams. You add your own sources.
 
