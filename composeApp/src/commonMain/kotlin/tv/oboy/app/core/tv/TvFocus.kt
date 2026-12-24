@@ -273,3 +273,6 @@ fun Modifier.tvScrollKeys(state: ScrollableState, alone: Boolean): Modifier {
 /** For things that draw no press effect of their own: none elsewhere, the highlight on a TV. */
 @Composable
 fun tvOnlyIndication(): Indication? = if (DeviceMode.isTv) LocalIndication.current else null
+
+private const val SETTLE_EVERY_MS = 300L
+private const val SETTLE_CHECKS = 50
