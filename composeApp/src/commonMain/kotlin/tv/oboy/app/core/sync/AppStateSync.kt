@@ -47,7 +47,7 @@ internal fun appStateHash(value: String?): String = value?.let { "${it.length}:$
 private val lineLists = setOf("iptv.live.favourites", "iptv.live.pinned")
 
 /** Lists and maps kept as JSON. */
-private val jsonLists = setOf("iptv.live.folders", "iptv.live.custom", "iptv.xmltv", "sports.settings", "music.addons", "music.library")
+private val jsonLists = setOf("iptv.live.folders", "iptv.live.custom", "iptv.xmltv", "sports.settings", "search.sources", "music.addons", "music.library")
 
 /** Both sides' lists in one, for a device and an account that meet for the first time. Null when there is nothing to join. */
 internal fun joinAppState(key: String, account: String?, device: String?): String? {
@@ -120,7 +120,7 @@ internal object AppStateSync {
     private val keys = listOf(
         "iptv.live.favourites", "iptv.live.pinned", "iptv.live.folders", "iptv.live.custom", "iptv.live.behaviour",
         "iptv.xmltv", "sports.settings", "home.style", "home.sources", "opensubtitles.settings",
-        "ai.settings", "autoplay.limits", "parental.settings", "setup.done",
+        "ai.settings", "autoplay.limits", "parental.settings", "search.sources", "setup.done",
         "music.addons", "music.settings", "music.library",
     ) + (1..MAX_PROFILES).map(WatchLaterRepository::key)
 
@@ -184,6 +184,7 @@ internal fun reloadAppState() {
     tv.oboy.app.features.ai.AiTranslate.reload()
     tv.oboy.app.features.streams.StreamAutoPlayLimits.reload()
     tv.oboy.app.features.parental.ParentalControls.reload()
+    tv.oboy.app.features.search.SearchSources.reload()
     tv.oboy.app.features.music.MusicAddons.reload()
     tv.oboy.app.features.music.MusicPreferences.reload()
     tv.oboy.app.features.music.MusicLibrary.reload()
