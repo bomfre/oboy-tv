@@ -201,9 +201,13 @@ fun Modifier.tvSidePane(pane: TvSidePane, onRight: () -> Unit): Modifier =
         .focusGroup()
         .focusProperties { if (!pane.isOpen) canFocus = false }
 
-/** For the entry of a [TvSidePane] that gets the highlight when the pane opens. */
+/** For every entry of a [TvSidePane]; the [selected] one gets the highlight when the pane opens. */
 fun Modifier.tvSidePaneEntry(pane: TvSidePane, selected: Boolean): Modifier =
-    if (DeviceMode.isTv && selected) focusRequester(pane.requester) else this
+    if (!DeviceMode.isTv) this
+    else this
+        .then(if (selected) Modifier.focusRequester(pane.requester) else Modifier)
+        // Set here too: a scrolling column in between hides the pane's own setting from its entries.
+        .focusProperties { if (!pane.isOpen) canFocus = false }
 
 /** For the page beside a pane: Left moves within the page first, then calls [openPane]. */
 fun Modifier.tvLeftOpens(focusManager: FocusManager, openPane: () -> Boolean): Modifier =
@@ -252,7 +256,7 @@ val holdHint: String get() = if (DeviceMode.isTv) "Hold OK on" else "Long-press"
 
 /**
  * For a sheet or page of plain text: Up and Down scroll it once there is nothing more to highlight
- * that way. [alone] is true when nothing in it can be highlighted at all.
+ * that way. [alone] is true when nothing in it can be highlighted at all; then scrolling comes first.
  */
 @Composable
 fun Modifier.tvScrollKeys(state: ScrollableState, alone: Boolean): Modifier {
@@ -265,7 +269,9 @@ fun Modifier.tvScrollKeys(state: ScrollableState, alone: Boolean): Modifier {
             Key.DirectionDown -> FocusDirection.Down
             else -> return@onKeyEvent false
         }
-        if (event.type == KeyEventType.KeyDown && !focusManager.moveFocus(direction)) {
+        // Text is read to its end before the highlight leaves for the buttons.
+        val more = alone && if (direction == FocusDirection.Down) state.canScrollForward else state.canScrollBackward
+        if (event.type == KeyEventType.KeyDown && (more || !focusManager.moveFocus(direction))) {
             scope.launch { state.animateScrollBy(if (direction == FocusDirection.Down) 320f else -320f) }
         }
         true
