@@ -15,12 +15,8 @@ permissions:
   contents: write
 
 env:
-  DEVELOPER_DIR: /Applications/Xcode_27.1.app/Contents/Developer
-  OBOY_IOS_DISTRIBUTION: full
   DRAFT_TAG: iphone-build-check
   GH_TOKEN: ${{ github.token }}
-  GRADLE_OPTS: -Dfile.encoding=UTF-8
-  KOTLIN_DAEMON_JVMARGS: -Xmx2048M
 
 jobs:
   draft:
@@ -31,94 +27,32 @@ jobs:
           gh release view "$DRAFT_TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1 ||
             gh release create "$DRAFT_TAG" --repo "$GITHUB_REPOSITORY" --draft --prerelease --title "iPhone build check" --notes "Automatic iPhone build results. Not for publishing."
 
-  build:
+  # GitHub drops a job when no Mac is free for 15 minutes, so ask again a few times.
+  try1:
     needs: draft
-    strategy:
-      fail-fast: false
-      max-parallel: 1 # Mac runners are scarce; a second job waiting next to the first gets cancelled.
-      matrix:
-        kind: [simulator, ipa]
-    runs-on: xcode-27
-    timeout-minutes: 150
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: 21
-      - uses: gradle/actions/setup-gradle@v4
-      - uses: actions/cache@v4
-        with:
-          path: ~/.konan
-          key: konan-${{ runner.os }}-${{ hashFiles('gradle/libs.versions.toml') }}
-      - name: Fit the build into the machine's memory
-        run: |
-          mkdir -p ~/.gradle
-          {
-            echo "org.gradle.jvmargs=-Xmx${{ matrix.kind == 'ipa' && 7168 || 4608 }}M -Dfile.encoding=UTF-8 -XX:MaxMetaspaceSize=768M"
-            echo "kotlin.native.jvmArgs=-Xmx4608M"
-            echo "org.gradle.configuration-cache=false"
-          } >> ~/.gradle/gradle.properties
-          mkdir -p out
-          touch local.properties
-          xcodebuild -version
-      - run: ./scripts/prepare-ios-dependencies.sh
+    uses: ./.github/workflows/oboy-ios-build.yml
 
-      - name: Build the .ipa
-        if: matrix.kind == 'ipa'
-        run: |
-          set -o pipefail
-          export IOS_IPA_OUTPUT_DIR="$PWD/out"
-          (while sleep 120; do date -u; sysctl vm.swapusage; ps -Ao rss,etime,comm -m | head -4; done > out/memory.txt 2>&1) &
-          monitor=$!
-          trap 'kill $monitor' EXIT
-          if ! ./scripts/build-ios-ipa.sh 2>&1 | tee build.log; then
-            grep -qE 'OutOfMemoryError|Java heap space|daemon disappeared|GC overhead' build.log || exit 1
-            echo "Out of memory: building again without the whole-program optimisations."
-            cp build.log out/first-try.log
-            ./gradlew --stop || true
-            OBOY_IOS_LIGHT_LINK=true ./scripts/build-ios-ipa.sh 2>&1 | tee build.log
-          fi
+  try2:
+    needs: try1
+    if: ${{ !cancelled() && needs.try1.result != 'skipped' && needs.try1.outputs.started != 'true' }}
+    uses: ./.github/workflows/oboy-ios-build.yml
 
-      - name: Build for the simulator
-        if: matrix.kind == 'simulator'
-        run: |
-          set -o pipefail
-          xcodebuild -project iosApp/iosApp.xcodeproj -scheme iosApp -configuration Debug \
-            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build/ios-sim \
-            ARCHS=arm64 CODE_SIGN_IDENTITY=- build 2>&1 | tee build.log
+  try3:
+    needs: try2
+    if: ${{ !cancelled() && needs.try2.result != 'skipped' && needs.try2.outputs.started != 'true' }}
+    uses: ./.github/workflows/oboy-ios-build.yml
 
-      - name: Walk through the app
-        if: matrix.kind == 'simulator'
-        run: |
-          exec > >(tee out/walk.log) 2>&1
-          set -x
-          (cd testFixtures/live && python3 -m http.server 8123 > /dev/null 2>&1 &)
-          device=$(xcrun simctl list devices available -j | python3 -c "
-          import json, sys
-          d = json.load(sys.stdin)['devices']
-          names = [(r, x) for r in sorted(d) if 'iOS' in r for x in d[r] if x['name'].startswith('iPhone')]
-          print(names[-1][1]['udid'])")
-          xcrun simctl boot "$device"
-          xcrun simctl bootstatus "$device" -b
-          xcrun simctl install "$device" build/ios-sim/Build/Products/Debug-iphonesimulator/Oboy.app
-          xcrun simctl launch --stdout="$PWD/out/app.log" --stderr="$PWD/out/app-err.log" "$device" tv.oboy.app || true
-          sleep 25
-          xcrun simctl io "$device" screenshot out/00-launch.png || true
-          curl -fsSL https://get.maestro.mobile.dev | bash
-          mkdir -p shots
-          MAESTRO_CLI_NO_ANALYTICS=1 MAESTRO_DRIVER_STARTUP_TIMEOUT=240000 ~/.maestro/bin/maestro --device "$device" test .maestro/iphone.yaml > out/maestro.log 2>&1 && status=0 || status=$?
-          xcrun simctl io "$device" screenshot out/99-end.png || true
-          find . -path ./build -prune -o -path '*shots/*.png' -print -exec cp {} out/ \;
-          cp ~/Library/Logs/DiagnosticReports/Oboy* out/ 2>/dev/null || true
-          exit $status
+  try4:
+    needs: try3
+    if: ${{ !cancelled() && needs.try3.result != 'skipped' && needs.try3.outputs.started != 'true' }}
+    uses: ./.github/workflows/oboy-ios-build.yml
 
-      - name: Keep the results
-        if: always()
-        run: |
-          mkdir -p out
-          grep -E 'error:|^e: |FAILED|What went wrong|Undefined symbol|BUILD ' -A3 build.log > out/errors.txt || true
-          tail -n 400 build.log >> out/errors.txt || true
-          zip -qr "results-${{ matrix.kind }}.zip" out -x '*.ipa'
-          gh release upload "$DRAFT_TAG" "results-${{ matrix.kind }}.zip" --repo "$GITHUB_REPOSITORY" --clobber
-          if [ -f out/OboyTV-iPhone.ipa ]; then gh release upload "$DRAFT_TAG" out/OboyTV-iPhone.ipa --repo "$GITHUB_REPOSITORY" --clobber; fi
+  try5:
+    needs: try4
+    if: ${{ !cancelled() && needs.try4.result != 'skipped' && needs.try4.outputs.started != 'true' }}
+    uses: ./.github/workflows/oboy-ios-build.yml
+
+  try6:
+    needs: try5
+    if: ${{ !cancelled() && needs.try5.result != 'skipped' && needs.try5.outputs.started != 'true' }}
+    uses: ./.github/workflows/oboy-ios-build.yml
