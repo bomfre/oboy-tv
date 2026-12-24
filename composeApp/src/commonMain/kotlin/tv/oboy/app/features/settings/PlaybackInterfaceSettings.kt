@@ -9,6 +9,7 @@ import tv.oboy.app.core.ui.DialogOption
 import tv.oboy.app.core.ui.DialogSurface
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
+import androidx.compose.material3.Text
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.mutableStateOf
@@ -35,28 +36,35 @@ internal fun PlaybackInterfaceSettings(
         ) {
             SettingsGroup(isTablet = isTablet) {
                 val savedStyle by tv.oboy.app.features.player.PlayerStyleSettings.style.collectAsState()
-                val style = tv.oboy.app.features.player.PlayerStyleSettings.resolve(savedStyle)
-                SettingsSwitchRow(
-                    title = "Freboy TV player controls",
-                    description = "The classic controls from Freboy TV: a row of round buttons, a volume slider and a clock. " +
-                        "Keys: Space play/pause, arrows seek and volume, M mute, F full screen, H shortcut list. " +
-                        "Turn off for Oboy TV's own controls.",
-                    checked = style == tv.oboy.app.features.player.PlayerStyle.FREBOY,
-                    isTablet = isTablet,
-                    onCheckedChange = { on ->
-                        tv.oboy.app.features.player.PlayerStyleSettings.set(
-                            if (on) tv.oboy.app.features.player.PlayerStyle.FREBOY else tv.oboy.app.features.player.PlayerStyle.OBOY,
-                        )
+                val classic = tv.oboy.app.features.player.PlayerStyleSettings.resolve(savedStyle) == tv.oboy.app.features.player.PlayerStyle.CLASSIC
+                val choice = when {
+                    classic -> 0
+                    !settings.useLegacyPlayerLayout -> 1
+                    else -> 2
+                }
+                SettingsChipRow(
+                    title = "Player controls",
+                    description = when (choice) {
+                        0 -> "Classic player controls: a row of round buttons, a volume slider and a clock. " +
+                            "Keys: Space play/pause, arrows seek and volume, M mute, F full screen, H shortcut list."
+                        1 -> "Modern player controls: big play buttons in the middle and a timeline with actions below."
+                        else -> "Modern player controls, earlier version: the timeline and buttons sit together at the bottom."
                     },
-                )
-                SettingsGroupDivider(isTablet = isTablet)
-                SettingsSwitchRow(
-                    title = stringResource(Res.string.settings_playback_legacy_layout),
-                    description = stringResource(Res.string.settings_playback_legacy_layout_description),
-                    checked = settings.useLegacyPlayerLayout,
                     isTablet = isTablet,
-                    onCheckedChange = PlayerSettingsRepository::setUseLegacyPlayerLayout,
-                )
+                ) {
+                    listOf("Classic", "Modern", "Modern (earlier)").forEachIndexed { index, label ->
+                        androidx.compose.material3.FilterChip(
+                            selected = choice == index,
+                            onClick = {
+                                tv.oboy.app.features.player.PlayerStyleSettings.set(
+                                    if (index == 0) tv.oboy.app.features.player.PlayerStyle.CLASSIC else tv.oboy.app.features.player.PlayerStyle.MODERN,
+                                )
+                                if (index != 0) PlayerSettingsRepository.setUseLegacyPlayerLayout(index == 2)
+                            },
+                            label = { Text(label) },
+                        )
+                    }
+                }
                 SettingsGroupDivider(isTablet = isTablet)
                 SettingsSwitchRow(
                     title = stringResource(Res.string.settings_playback_show_loading_overlay),

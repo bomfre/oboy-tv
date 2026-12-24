@@ -3,6 +3,9 @@
     <cache-path
         name="oboy_updates"
         path="updates/" />
+    <files-path
+        name="oboy_updates_kept"
+        path="updates/" />
     <cache-path
         name="oboy_subtitles"
         path="subtitles/" />

@@ -264,7 +264,9 @@ class AppUpdaterController internal constructor(
                 val fallbackMessage = error.message ?: getString(Res.string.updates_install_failed)
                 _uiState.update { state ->
                     state.copy(
-                        errorMessage = fallbackMessage,
+                        // The file is gone (or unusable): the next tap downloads it again.
+                        downloadedApkPath = null,
+                        errorMessage = "$fallbackMessage Tap Download to get it again.",
                         showDialog = true,
                     )
                 }

@@ -749,6 +749,8 @@ private val PlayerScreenRuntime.clearKeyHlsNeedsExoPlayer: Boolean
 internal fun PlayerScreenRuntime.switchPlaybackEngine() {
     val target = playerController?.playbackEngine?.switchTarget ?: return
     if (target == AndroidPlaybackEngine.Libmpv && clearKeyHlsNeedsExoPlayer) return
+    // A recording belongs to the engine that is writing it: save it before switching.
+    stopLiveRecordingOnExit()
     flushWatchProgress()
     if (initialSeekApplied) {
         activeInitialPositionMs = playbackSnapshot.positionMs.coerceAtLeast(0L)

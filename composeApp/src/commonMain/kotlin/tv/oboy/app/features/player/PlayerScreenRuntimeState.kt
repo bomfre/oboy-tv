@@ -214,6 +214,8 @@ internal class PlayerScreenRuntime(
     var chaptersLoadedForSourceUrl: String? = null
     var showSubmitIntroModal by mutableStateOf(false)
     var showSwitchEngineConfirm by mutableStateOf(false)
+    /** Set when Record asked for a switch to libmpv; recording starts once it plays. */
+    var recordAfterEngineSwitch by mutableStateOf(false)
     var submitIntroSegmentType by mutableStateOf("intro")
     var submitIntroStartTimeStr by mutableStateOf("00:00")
     var submitIntroEndTimeStr by mutableStateOf("00:00")

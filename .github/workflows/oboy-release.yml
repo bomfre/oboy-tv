@@ -173,7 +173,7 @@ jobs:
 
           - Android: install **OboyTV-arm64-v8a.apk** on most phones (armeabi-v7a for older ones, x86_64 for emulators).
           - Windows: **OboyTV-Windows-x64.msi**. Mac: **OboyTV-macOS-AppleSilicon.dmg** (M1 and newer) or **OboyTV-macOS-Intel.dmg** (Intel Macs, macOS 12 or newer). The video engine (VLC) is built in; nothing else to install.
-          - Android TV: install the same APK; Oboy TV shows up in the TV launcher with a remote-friendly side menu.
+          - Android TV and TV boxes, or if you're not sure which file fits: install **OboyTV-universal.apk**. It works on every device (it's just bigger). Oboy TV shows up in the TV launcher with a remote-friendly side menu.
           - From this version on, Windows and Mac update themselves from inside the app, like Android.
           - The Windows and Mac installers aren't code-signed yet, so the system asks you to confirm the first time.
           NOTES

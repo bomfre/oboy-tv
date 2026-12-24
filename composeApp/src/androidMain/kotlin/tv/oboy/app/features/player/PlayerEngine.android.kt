@@ -433,7 +433,7 @@ private fun ExoPlayerSurface(
             )
         }
         SubtitleRoutingDataSourceFactory(
-            media = media,
+            media = RecordingTeeDataSourceFactory(media),
             subtitles = subtitleDataSourceFactory(context, externalSubtitles),
         )
     }
@@ -1097,6 +1097,14 @@ private fun ExoPlayerSurface(
         onControllerReady(
             autoSyncCoordinator.wrap(object : PlayerEngineController { // AutoSync hook
                 override val playbackEngine = AndroidPlaybackEngine.ExoPlayer
+
+                override fun setStreamRecord(path: String?): Boolean {
+                    if (path == null) {
+                        ExoStreamRecorder.stop()
+                        return true
+                    }
+                    return ExoStreamRecorder.start(path)
+                }
 
                 private val audioTrackCache = AudioTrackCache()
 

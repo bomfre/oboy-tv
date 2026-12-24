@@ -62,6 +62,19 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
 ) {
     val runtime = this
     val isInPip = rememberIsInPictureInPicture()
+    // Keep pop-up messages clear of the player's title row while the player is open.
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        tv.oboy.app.core.ui.OboyToastController.lowered.value = true
+        onDispose { tv.oboy.app.core.ui.OboyToastController.lowered.value = false }
+    }
+    val pendingRecordEngine = playerController?.playbackEngine
+    androidx.compose.runtime.LaunchedEffect(recordAfterEngineSwitch, pendingRecordEngine, playbackSnapshot.isPlaying) {
+        if (recordAfterEngineSwitch && pendingRecordEngine == AndroidPlaybackEngine.Libmpv && playbackSnapshot.isPlaying) {
+            recordAfterEngineSwitch = false
+            kotlinx.coroutines.delay(1500)
+            if (tv.oboy.app.features.recordings.Recordings.active.value == null) toggleLiveRecording()
+        }
+    }
     val displayedPositionMs = scrubbingPositionMs ?: playbackSnapshot.positionMs
     val isEpisode = activeSeasonNumber != null && activeEpisodeNumber != null
     val currentGestureFeedback = liveGestureFeedback ?: gestureFeedback
@@ -401,7 +414,7 @@ private fun PlayerScreenRuntime.RenderPlayerControls(
         }
     }
     val savedStyle by PlayerStyleSettings.style.collectAsStateWithLifecycle()
-    val classic = !folded && PlayerStyleSettings.resolve(savedStyle) == PlayerStyle.FREBOY
+    val classic = !folded && PlayerStyleSettings.resolve(savedStyle) == PlayerStyle.CLASSIC
     if (showShortcutsDialog) KeyboardShortcutsDialog(onDismiss = { showShortcutsDialog = false })
     if (classic) {
         AnimatedVisibility(

@@ -76,7 +76,7 @@ object AndroidAppUpdaterPlatform {
         runCatching {
             val context = requireContext()
             val safeName = assetName.replace(Regex("[^a-zA-Z0-9._-]"), "_")
-            val destination = File(File(context.cacheDir, "updates"), safeName)
+            val destination = File(File(context.filesDir, "updates"), safeName)
             destination.parentFile?.mkdirs()
             if (destination.exists()) {
                 destination.delete()
@@ -107,13 +107,27 @@ object AndroidAppUpdaterPlatform {
                             onProgress(downloadedBytes, totalBytes)
                         }
                         output.flush()
+                        if (totalBytes != null && downloadedBytes != totalBytes) {
+                            destination.delete()
+                            error("The download stopped before it finished ($downloadedBytes of $totalBytes bytes). Try again.")
+                        }
                     }
                 }
+            }
+            // A cut-off file makes Android say "App not installed"; an APK is a zip that ends
+            // with its central directory, so check that end record is there.
+            if (!looksComplete(destination)) {
+                destination.delete()
+                error("The downloaded file is damaged. Try again.")
             }
 
             destination.absolutePath
         }
     }
+
+    private fun looksComplete(file: File): Boolean = runCatching {
+        java.util.zip.ZipFile(file).use { it.size() > 0 }
+    }.getOrDefault(false)
 
     fun canRequestPackageInstalls(): Boolean {
         val context = appContext ?: return false

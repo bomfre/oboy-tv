@@ -146,7 +146,7 @@ private fun SetupWizardScreen() {
                 AnimatedContent(step) { s ->
                     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         when (s) {
-                            Step.Welcome -> WelcomeStep(onSetUp = ::next)
+                            Step.Welcome -> WelcomeStep(onSetUp = ::next, onPhone = { step = Step.Source })
                             Step.Profile -> ProfileStep()
                             Step.Look -> LookStep()
                             Step.Languages -> LanguagesStep()
@@ -176,7 +176,7 @@ private fun SetupWizardScreen() {
 }
 
 @Composable
-private fun WelcomeStep(onSetUp: () -> Unit) {
+private fun WelcomeStep(onSetUp: () -> Unit, onPhone: () -> Unit) {
     val scope = rememberCoroutineScope()
     var status by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
@@ -207,6 +207,11 @@ private fun WelcomeStep(onSetUp: () -> Unit) {
     )
     Spacer(Modifier.height(16.dp))
     Button(onClick = onSetUp, modifier = Modifier.fillMaxWidth().height(52.dp)) { Text("Set up Oboy TV") }
+    if (tv.oboy.app.core.tv.DeviceMode.isTv) {
+        OutlinedButton(onClick = onPhone, modifier = Modifier.fillMaxWidth().height(52.dp)) {
+            Text("Add playlists and logins from your phone (QR code)")
+        }
+    }
     OutlinedButton(onClick = { picker() }, enabled = !busy, modifier = Modifier.fillMaxWidth().height(52.dp)) {
         Text("Restore from a backup file")
     }
@@ -377,6 +382,10 @@ private fun SourceStep() {
         "Add the playlist or account you watch with. Oboy TV comes with no channels of its own.",
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
+    if (tv.oboy.app.core.tv.DeviceMode.isTv || tv.oboy.app.features.player.PlayerKeyBridge.desktop) {
+        PhoneSetupCard(Modifier.fillMaxWidth())
+        Text("Or type them here:", style = MaterialTheme.typography.titleSmall)
+    }
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         providers.forEach { p ->
             FilterChip(kind == p.id, { kind = p.id; message = null }, label = { Text(p.displayName) })

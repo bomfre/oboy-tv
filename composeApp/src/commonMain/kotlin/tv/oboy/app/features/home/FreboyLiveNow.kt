@@ -30,6 +30,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -143,6 +145,40 @@ private fun LiveNowCard(channel: LiveChannel) {
             )
         } else {
             Spacer(Modifier.height(3.dp))
+        }
+    }
+}
+
+/** Freboy TV's Home header: the app badge and name, with sports and search buttons. */
+@Composable
+internal fun FreboyHomeHeader(modifier: Modifier = Modifier) {
+    val tokens = MaterialTheme.oboy
+    Row(
+        modifier.fillMaxWidth().padding(start = 16.dp, end = 12.dp, top = 12.dp, bottom = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            Modifier.size(34.dp).clip(RoundedCornerShape(10.dp)).background(tokens.colors.accent),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                "O",
+                fontWeight = FontWeight.Black,
+                color = if (tokens.colors.accent.luminance() > 0.5f) Color.Black else Color.White,
+            )
+        }
+        Spacer(Modifier.width(10.dp))
+        Text("Oboy TV", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = tokens.colors.textPrimary, modifier = Modifier.weight(1f))
+        Box(
+            Modifier.size(40.dp).clip(androidx.compose.foundation.shape.CircleShape).background(Color.White.copy(alpha = 0.08f))
+                .clickable { tv.oboy.app.features.sports.SportsOverlay.open() },
+            contentAlignment = Alignment.Center,
+        ) {
+            androidx.compose.material3.Icon(
+                androidx.compose.material.icons.Icons.Filled.EmojiEvents,
+                contentDescription = "Sports",
+                tint = tokens.colors.textPrimary,
+            )
         }
     }
 }

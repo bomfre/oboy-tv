@@ -499,6 +499,7 @@ kotlin {
         }
         androidMain {
             kotlin.srcDir(project.file(androidDistributionSourceDir))
+            kotlin.srcDir("src/jvmShared/kotlin")
             if (androidDistribution == "full") {
                 kotlin.srcDir(fullCommonSourceDir)
             }
@@ -515,6 +516,7 @@ kotlin {
                 implementation("com.squareup.okhttp3:okhttp:4.12.0")
                 // Bounded-time matching for the user-written rules of Usenet sorting profiles.
                 implementation("com.google.re2j:re2j:1.8")
+                implementation("com.google.zxing:core:3.5.3")
                 implementation("com.google.code.gson:gson:2.11.0")
                 // libass - atlas-based subtitle rendering (from NuvioMedia/oboy-libass)
                 implementation(files("libs/oboy-libass-release.aar"))
@@ -597,7 +599,9 @@ kotlin {
             implementation(libs.reorderable)
         }
         val desktopMain by getting {
+            kotlin.srcDir("src/jvmShared/kotlin")
             dependencies {
+                implementation("com.google.zxing:core:3.5.3")
                 implementation(compose.desktop.currentOs)
                 implementation(libs.ktor.client.okhttp)
                 implementation(libs.kotlinx.coroutines.swing)

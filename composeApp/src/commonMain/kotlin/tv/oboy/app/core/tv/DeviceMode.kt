@@ -15,18 +15,18 @@ object DeviceMode {
 
 /** Layout of the app on wide screens and computers. */
 enum class AppLayout {
-    /** Oboy TV's own (as in 1.0.0): the floating bar at the top. */
-    OBOY,
-    /** Freboy TV's: a fixed icon rail on the left, a clock and a Live now row on Home. */
-    FREBOY,
-    /** Oboy TV with a side menu that opens when you point at it. */
+    /** Modern (as in Oboy TV 1.0.0): the floating bar at the top. */
+    MODERN,
+    /** Classic: a fixed icon rail on the left (labelled tabs at the bottom on phones), a clock and a Live now row on Home. */
+    CLASSIC,
+    /** Modern with a side menu that opens when you point at it. */
     SIDE_MENU,
 }
 
 /** Main navigation layout on wide screens: the floating top bar (default), Freboy TV's rail or a side menu. */
 object NavLayoutSettings {
     private const val KEY = "ui.nav.layout"
-    private val _layout = MutableStateFlow(AppLayout.OBOY)
+    private val _layout = MutableStateFlow(AppLayout.MODERN)
     val layout: StateFlow<AppLayout> = _layout.asStateFlow()
     private var loaded = false
 
@@ -35,8 +35,8 @@ object NavLayoutSettings {
         loaded = true
         _layout.value = when (runCatching { ServerStorage.read(KEY) }.getOrNull()) {
             "side" -> AppLayout.SIDE_MENU
-            "freboy" -> AppLayout.FREBOY
-            else -> AppLayout.OBOY
+            "freboy" -> AppLayout.CLASSIC
+            else -> AppLayout.MODERN
         }
     }
 
@@ -46,8 +46,8 @@ object NavLayoutSettings {
         ServerStorage.write(
             KEY,
             when (layout) {
-                AppLayout.OBOY -> "top"
-                AppLayout.FREBOY -> "freboy"
+                AppLayout.MODERN -> "top"
+                AppLayout.CLASSIC -> "freboy"
                 AppLayout.SIDE_MENU -> "side"
             },
         )

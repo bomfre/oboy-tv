@@ -471,6 +471,7 @@ fun OboyToastHost(
 ) {
     val tokens = MaterialTheme.oboy
     val toast by OboyToastController.currentToast.collectAsState()
+    val lowered by OboyToastController.lowered.collectAsState()
     val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val visibilityState = remember { MutableTransitionState(false) }
     var renderedToast by remember { mutableStateOf<OboyToastMessage?>(null) }
@@ -507,7 +508,7 @@ fun OboyToastHost(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(top = statusBarTop + tokens.spacing.listGap)
+                .padding(top = statusBarTop + tokens.spacing.listGap + (if (lowered) 84.dp else 0.dp))
                 .padding(horizontal = tokens.spacing.screenHorizontal),
             contentAlignment = Alignment.TopCenter,
         ) {
@@ -537,6 +538,8 @@ data class OboyToastMessage(
 object OboyToastController {
     private val _currentToast = MutableStateFlow<OboyToastMessage?>(null)
     val currentToast = _currentToast.asStateFlow()
+    /** True while the player is open: messages show lower, clear of its title row. */
+    val lowered = MutableStateFlow(false)
     private var nextToastId = 0L
 
     fun show(

@@ -74,7 +74,7 @@ internal fun LazyListScope.appearanceSettingsContent(
         }
     }
     item(key = "text_appearance") { TextAppearanceSection(isTablet) }
-    if (isTablet && !tv.oboy.app.core.tv.DeviceMode.isTv) {
+    run {
         item(key = "nav_layout") {
             tv.oboy.app.core.tv.NavLayoutSettings.ensureLoaded()
             val layout by tv.oboy.app.core.tv.NavLayoutSettings.layout.collectAsState()
@@ -83,16 +83,24 @@ internal fun LazyListScope.appearanceSettingsContent(
                     SettingsChipRow(
                         title = "App layout",
                         description = when (layout) {
-                            tv.oboy.app.core.tv.AppLayout.OBOY -> "Oboy TV: the floating menu bar at the top, as in the first Oboy TV."
-                            tv.oboy.app.core.tv.AppLayout.FREBOY -> "Freboy TV: a fixed row of icons down the left, a clock and a Live now row of your channels on Home."
-                            tv.oboy.app.core.tv.AppLayout.SIDE_MENU -> "Side menu: Oboy TV with the menu down the left side. It opens when you point at it."
+                            tv.oboy.app.core.tv.AppLayout.MODERN -> when {
+                                tv.oboy.app.core.tv.DeviceMode.isTv -> "Modern layout: the menu down the left that opens as you move onto it."
+                                isTablet -> "Modern layout: the floating menu bar at the top."
+                                else -> "Modern layout: the floating tab bar and the big banner on Home."
+                            }
+                            tv.oboy.app.core.tv.AppLayout.CLASSIC -> if (isTablet || tv.oboy.app.core.tv.DeviceMode.isTv) {
+                                "Classic layout: a fixed row of icons down the left, a clock and a Live now row of your channels on Home."
+                            } else {
+                                "Classic layout: tabs with names at the bottom, and Home with your channels live now, sports and your rows."
+                            }
+                            tv.oboy.app.core.tv.AppLayout.SIDE_MENU -> "Side menu: the modern layout with the menu down the left side. It opens when you point at it."
                         },
                         isTablet = isTablet,
                     ) {
-                        listOf(
-                            tv.oboy.app.core.tv.AppLayout.OBOY to "Oboy TV",
-                            tv.oboy.app.core.tv.AppLayout.FREBOY to "Freboy TV",
-                            tv.oboy.app.core.tv.AppLayout.SIDE_MENU to "Side menu",
+                        listOfNotNull(
+                            tv.oboy.app.core.tv.AppLayout.MODERN to "Modern layout",
+                            tv.oboy.app.core.tv.AppLayout.CLASSIC to "Classic layout",
+                            (tv.oboy.app.core.tv.AppLayout.SIDE_MENU to "Side menu").takeIf { isTablet && !tv.oboy.app.core.tv.DeviceMode.isTv },
                         ).forEach { (value, label) ->
                             androidx.compose.material3.FilterChip(
                                 selected = layout == value,

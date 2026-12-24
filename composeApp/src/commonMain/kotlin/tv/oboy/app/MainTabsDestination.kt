@@ -80,13 +80,16 @@ internal fun MainTabsDestination(
         val tabsRouteActive = rootRouteActive
         tv.oboy.app.core.tv.NavLayoutSettings.ensureLoaded()
         val appLayout by tv.oboy.app.core.tv.NavLayoutSettings.layout.collectAsStateWithLifecycle()
-        val freboyRail = !tv.oboy.app.core.tv.DeviceMode.isTv && isTabletLayout && !useNativeBottomTabs &&
-            appLayout == tv.oboy.app.core.tv.AppLayout.FREBOY
+        val freboyLayout = appLayout == tv.oboy.app.core.tv.AppLayout.CLASSIC
+        val freboyRail = freboyLayout && (tv.oboy.app.core.tv.DeviceMode.isTv || (isTabletLayout && !useNativeBottomTabs))
+        // Freboy TV on phones: its labelled tab bar docked at the bottom.
+        val freboyPhone = freboyLayout && !tv.oboy.app.core.tv.DeviceMode.isTv && !isTabletLayout && !useNativeBottomTabs
         val useSideMenu = tv.oboy.app.core.tv.DeviceMode.isTv || freboyRail ||
             (isTabletLayout && appLayout == tv.oboy.app.core.tv.AppLayout.SIDE_MENU && !useNativeBottomTabs)
         val navBarScrollState = rememberOboyNavBarScrollState()
         val navBarHazeState = rememberHazeState()
         val navBarStyleSetting by remember { ThemeSettingsRepository.navBarStyle }.collectAsStateWithLifecycle()
+        val navStyle = if (freboyPhone) NavBarStyle.CLASSIC else navBarStyleSetting
         val navBarGlowEnabled by ThemeSettingsRepository.navBarGlowEnabled.collectAsStateWithLifecycle()
         val floatingNavigationItems = listOf(
             FloatingNavigationItem(
@@ -137,35 +140,40 @@ internal fun MainTabsDestination(
             containerColor = Color.Transparent,
             contentWindowInsets = WindowInsets(0),
             bottomBar = {
-                if (!useSideMenu && !isTabletLayout && !useNativeBottomTabs && navBarStyleSetting == NavBarStyle.CLASSIC) {
+                if (!useSideMenu && !isTabletLayout && !useNativeBottomTabs && navStyle == NavBarStyle.CLASSIC) {
                     OboyClassicNavigationBar {
                         NavItem(
                             selected = selectedTab == AppScreenTab.Home,
                             onClick = { onTabSelected(AppScreenTab.Home) },
                             icon = Icons.Filled.Home,
                             contentDescription = stringResource(Res.string.compose_nav_home),
+                            label = if (freboyPhone) "Home" else null,
                         )
                         NavItem(
                             selected = selectedTab == AppScreenTab.LiveTv,
                             onClick = { onTabSelected(AppScreenTab.LiveTv) },
                             icon = Icons.Filled.LiveTv,
                             contentDescription = "Live TV",
+                            label = if (freboyPhone) "Live" else null,
                         )
                         NavItem(
                             selected = selectedTab == AppScreenTab.Search,
                             onClick = { onTabSelected(AppScreenTab.Search) },
                             icon = Res.drawable.sidebar_search,
                             contentDescription = stringResource(Res.string.compose_nav_search),
+                            label = if (freboyPhone) "Search" else null,
                         )
                         NavItem(
                             selected = selectedTab == AppScreenTab.Library,
                             onClick = { onTabSelected(AppScreenTab.Library) },
                             icon = Res.drawable.sidebar_library,
                             contentDescription = stringResource(Res.string.compose_nav_library),
+                            label = if (freboyPhone) "Library" else null,
                         )
                         NavItem(
                             selected = selectedTab == AppScreenTab.Settings,
                             onClick = { onTabSelected(AppScreenTab.Settings) },
+                            label = if (freboyPhone) "Settings" else null,
                         ) {
                             ProfileSwitcherTab(
                                 selected = selectedTab == AppScreenTab.Settings,
@@ -180,7 +188,7 @@ internal fun MainTabsDestination(
         ) { innerPadding ->
             Box(modifier = Modifier.fillMaxSize()) {
                 CompositionLocalProvider(
-                    LocalOboyBottomNavigationOverlayPadding provides if (useNativeBottomTabs) 49.dp else if (!isTabletLayout && navBarStyleSetting != NavBarStyle.CLASSIC) 72.dp else 0.dp,
+                    LocalOboyBottomNavigationOverlayPadding provides if (useNativeBottomTabs) 49.dp else if (!isTabletLayout && navStyle != NavBarStyle.CLASSIC) 72.dp else 0.dp,
                     LocalOboyNavBarScrollState provides navBarScrollState,
                     tv.oboy.app.core.ui.LocalVerticalBarWidth provides if (useSideMenu) tv.oboy.app.core.tv.SideMenuCollapsedWidth else 0.dp,
                 ) {
@@ -191,8 +199,8 @@ internal fun MainTabsDestination(
                         actions = tabActions,
                         modifier = Modifier
                             .fillMaxSize()
-                            .then(if (isTabletLayout || navBarStyleSetting != NavBarStyle.CLASSIC) Modifier.hazeSource(state = navBarHazeState) else Modifier)
-                            .then(if (navBarStyleSetting == NavBarStyle.ADAPTIVE) Modifier.nestedScroll(navBarScrollState.nestedScrollConnection) else Modifier)
+                            .then(if (isTabletLayout || navStyle != NavBarStyle.CLASSIC) Modifier.hazeSource(state = navBarHazeState) else Modifier)
+                            .then(if (navStyle == NavBarStyle.ADAPTIVE) Modifier.nestedScroll(navBarScrollState.nestedScrollConnection) else Modifier)
                             .padding(innerPadding)
                             .padding(start = if (useSideMenu) tv.oboy.app.core.tv.SideMenuCollapsedWidth else 0.dp),
                     )
@@ -240,8 +248,8 @@ internal fun MainTabsDestination(
                     )
                 }
 
-                if (!useSideMenu && !isTabletLayout && !useNativeBottomTabs && navBarStyleSetting != NavBarStyle.CLASSIC) {
-                    when (navBarStyleSetting) {
+                if (!useSideMenu && !isTabletLayout && !useNativeBottomTabs && navStyle != NavBarStyle.CLASSIC) {
+                    when (navStyle) {
                         NavBarStyle.EXPANDED -> navBarScrollState.expand()
                         NavBarStyle.COMPACT -> navBarScrollState.collapse()
                         else -> {}

@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -731,6 +732,10 @@ private fun EmptyLiveTv(onAddSourceClick: () -> Unit, onImport: () -> Unit, mess
             androidx.compose.material3.Button(onClick = onAddSourceClick) { Text("Add a source") }
             Spacer(Modifier.height(8.dp))
             androidx.compose.material3.OutlinedButton(onClick = onImport) { Text("Import from a Freboy TV backup") }
+            if (tv.oboy.app.core.tv.DeviceMode.isTv) {
+                Spacer(Modifier.height(16.dp))
+                tv.oboy.app.features.setup.PhoneSetupCard(Modifier.widthIn(max = 640.dp))
+            }
             message?.let {
                 Spacer(Modifier.height(10.dp))
                 Text(it, textAlign = TextAlign.Center, style = MaterialTheme.typography.bodySmall)

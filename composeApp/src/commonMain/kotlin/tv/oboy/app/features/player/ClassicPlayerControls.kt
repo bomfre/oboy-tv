@@ -23,8 +23,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.AspectRatio
+import androidx.compose.material.icons.rounded.Cast
 import androidx.compose.material.icons.rounded.Audiotrack
 import androidx.compose.material.icons.rounded.FiberManualRecord
+import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material.icons.rounded.Forward10
 import androidx.compose.material.icons.rounded.Fullscreen
 import androidx.compose.material.icons.rounded.Info
@@ -74,26 +76,33 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.datetime.toLocalDateTime
 import tv.oboy.app.features.servers.ServerStorage
 
-/** Which player controls show: Oboy TV's own, or the classic ones from Freboy TV. */
-enum class PlayerStyle { OBOY, FREBOY }
+/** Which player controls show: the modern ones, or the classic ones (round buttons, volume slider, clock). */
+enum class PlayerStyle { MODERN, CLASSIC }
 
 object PlayerStyleSettings {
     private const val KEY = "player.style"
     private val _style = MutableStateFlow<PlayerStyle?>(null)
     private var loaded = false
 
-    /** The saved choice; with none, computers get the Freboy TV controls and phones and TVs Oboy TV's. */
+    /** The saved choice; with none, computers get the classic controls and phones and TVs the modern ones. */
     val style: StateFlow<PlayerStyle?> get() {
         ensureLoaded()
         return _style.asStateFlow()
     }
 
-    fun resolve(saved: PlayerStyle?): PlayerStyle = saved ?: if (PlayerKeyBridge.desktop) PlayerStyle.FREBOY else PlayerStyle.OBOY
+    fun resolve(saved: PlayerStyle?): PlayerStyle = saved ?: if (PlayerKeyBridge.desktop) PlayerStyle.CLASSIC else PlayerStyle.MODERN
 
     private fun ensureLoaded() {
         if (loaded) return
         loaded = true
-        _style.value = runCatching { ServerStorage.read(KEY)?.let { PlayerStyle.valueOf(it) } }.getOrNull()
+        _style.value = runCatching { ServerStorage.read(KEY)?.let { saved ->
+            // 1.1.1 saved these as OBOY / FREBOY.
+            when (saved) {
+                "OBOY" -> PlayerStyle.MODERN
+                "FREBOY" -> PlayerStyle.CLASSIC
+                else -> PlayerStyle.valueOf(saved)
+            }
+        } }.getOrNull()
     }
 
     fun set(style: PlayerStyle) {
@@ -266,7 +275,7 @@ private fun ClassicButton(
     }
 }
 
-/** The classic Freboy TV controls: title and clock on top, a row of round buttons and a volume slider below. */
+/** The classic controls: title and clock on top, a row of round buttons and a volume slider below. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun PlayerScreenRuntime.ClassicPlayerControls(
@@ -394,6 +403,9 @@ internal fun PlayerScreenRuntime.ClassicPlayerControls(
                 })
                 if (!isLive) ClassicButton(Icons.Rounded.Speed, "Speed", act { cyclePlaybackSpeed() })
                 ClassicButton(Icons.Rounded.AspectRatio, "Picture size", act { cycleResizeMode() })
+                playerController?.playbackEngine?.switchTarget?.let { target ->
+                    ClassicButton(Icons.Rounded.SwapHoriz, "Switch player (${target.label})", act { showSwitchEngineConfirm = true })
+                }
                 if (isLive) {
                     val isRec = recording != null
                     ClassicButton(
@@ -405,8 +417,11 @@ internal fun PlayerScreenRuntime.ClassicPlayerControls(
                 }
                 if (!isLive && activeVideoId != null) ClassicButton(Icons.Rounded.VideoLibrary, "Sources", act { openSourcesPanel() })
                 if (nextEpisodeInfo?.hasAired == true) ClassicButton(Icons.Rounded.SkipNext, "Next episode", act { playNextEpisode() })
-                PlayerKeyBridge.togglePictureInPicture?.let { pip ->
+                (rememberPictureInPictureLauncher() ?: PlayerKeyBridge.togglePictureInPicture)?.let { pip ->
                     ClassicButton(Icons.Rounded.PictureInPictureAlt, "Picture in picture", act { pip() })
+                }
+                rememberCastLauncher()?.let { cast ->
+                    ClassicButton(Icons.Rounded.Cast, "Cast or mirror", act { cast() })
                 }
                 ClassicButton(Icons.Rounded.Info, "Stream info", act { openStreamInfo() })
                 if (PlayerKeyBridge.desktop) ClassicButton(Icons.Rounded.Keyboard, "Keyboard shortcuts", act { showShortcutsDialog = true })

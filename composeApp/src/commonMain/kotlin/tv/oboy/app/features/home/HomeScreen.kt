@@ -1036,7 +1036,15 @@ fun HomeScreen(
         }
     }
     val hasRenderableHomeRows = homeUiState.sections.isNotEmpty() || hasRenderableCollectionRows
-    val showHeroSlot = shouldShowHomeHeroSlot(
+    tv.oboy.app.core.tv.NavLayoutSettings.ensureLoaded()
+    val freboyLayoutForHero by tv.oboy.app.core.tv.NavLayoutSettings.layout.collectAsState()
+    val windowWidthDp = with(androidx.compose.ui.platform.LocalDensity.current) {
+        androidx.compose.ui.platform.LocalWindowInfo.current.containerSize.width.toDp()
+    }
+    // Freboy TV on phones: no big banner, its header and Live now row instead.
+    val freboyPhoneHome = freboyLayoutForHero == tv.oboy.app.core.tv.AppLayout.CLASSIC &&
+        !tv.oboy.app.core.tv.DeviceMode.isTv && windowWidthDp < 600.dp
+    val showHeroSlot = !freboyPhoneHome && shouldShowHomeHeroSlot(
         heroEnabled = homeSettingsUiState.heroEnabled,
         hasHeroItems = homeUiState.heroItems.isNotEmpty(),
         isResolvingHeroSources = isResolvingHeroSources,
@@ -1109,7 +1117,7 @@ fun HomeScreen(
         val homeStyle by tv.oboy.app.features.sports.SportsRepository.homeStyle.collectAsState()
         val sportsFirst = homeStyle == tv.oboy.app.features.sports.HomeStyle.SPORTS
         val appLayout by tv.oboy.app.core.tv.NavLayoutSettings.layout.collectAsState()
-        val freboyLayout = appLayout == tv.oboy.app.core.tv.AppLayout.FREBOY && !tv.oboy.app.core.tv.DeviceMode.isTv
+        val freboyLayout = appLayout == tv.oboy.app.core.tv.AppLayout.CLASSIC
         OboyScreen(
             modifier = Modifier.fillMaxSize().then(heroStretchModifier),
             horizontalPadding = 0.dp,
@@ -1156,6 +1164,9 @@ fun HomeScreen(
             }
 
             if (freboyLayout) {
+                if (!showHeroSlot) {
+                    item(key = "home_freboy_header", contentType = "freboy_header") { FreboyHomeHeader() }
+                }
                 item(key = "home_freboy_live", contentType = "freboy_live") { FreboyLiveNow() }
             }
             if (sportsFirst) {

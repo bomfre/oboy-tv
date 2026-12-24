@@ -19,7 +19,15 @@ internal fun PlayerScreenRuntime.toggleLiveRecording() {
         return
     }
     if (!controller.setStreamRecord(path)) {
-        OboyToastController.show("Recording needs the libmpv player. Switch player with the ⇄ button, then record.", 4000L)
+        val engine = controller.playbackEngine
+        if (engine != null && engine != AndroidPlaybackEngine.Libmpv && engine.switchTarget == AndroidPlaybackEngine.Libmpv) {
+            // Recording only works on libmpv: switch there and start recording once it plays.
+            recordAfterEngineSwitch = true
+            OboyToastController.show("Switching to the libmpv player to record…", 3000L)
+            switchPlaybackEngine()
+        } else {
+            OboyToastController.show("Recording needs the libmpv player. Use the Switch player button, then record.", 4000L)
+        }
         return
     }
     Recordings.started(title, path)
