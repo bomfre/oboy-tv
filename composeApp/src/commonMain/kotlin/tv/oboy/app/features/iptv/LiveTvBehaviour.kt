@@ -47,6 +47,8 @@ object LiveTvBehaviour {
         runCatching { iptvJson.decodeFromString(LiveBehaviour.serializer(), it) }.getOrNull()
     } ?: LiveBehaviour()
 
+    fun reload() { _settings.value = load() }
+
     fun update(transform: (LiveBehaviour) -> LiveBehaviour) {
         val next = transform(_settings.value)
         _settings.value = next

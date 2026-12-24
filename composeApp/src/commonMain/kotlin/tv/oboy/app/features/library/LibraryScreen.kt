@@ -87,6 +87,10 @@ import tv.oboy.app.features.cloud.CloudLibraryRepository
 import tv.oboy.app.features.cloud.CloudLibraryUiState
 import tv.oboy.app.features.debrid.DebridSettingsRepository
 import tv.oboy.app.features.home.HomeCatalogSection
+import tv.oboy.app.features.home.HomeFilter
+import tv.oboy.app.features.home.HomeRepository
+import tv.oboy.app.features.home.accepts
+import tv.oboy.app.features.home.components.HomeCatalogRowSection
 import tv.oboy.app.features.home.MetaPreview
 import tv.oboy.app.features.home.components.HomeEmptyStateCard
 import tv.oboy.app.features.servers.ServerRepository
@@ -101,7 +105,9 @@ import tv.oboy.app.core.poster.CustomPosterScreen
 import tv.oboy.app.core.poster.CustomPosterUrlRepository
 import tv.oboy.app.core.poster.withCustomPosterUrl
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import oboy.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.stringResource
@@ -326,6 +332,23 @@ fun LibraryScreen(
         emptyList()
     }
 
+    val musicLibrary by tv.oboy.app.features.music.MusicLibrary.state.collectAsStateWithLifecycle()
+    val playingTrackKey by remember {
+        tv.oboy.app.features.music.MusicPlayer.state.map { it.track?.key }.distinctUntilChanged()
+    }.collectAsStateWithLifecycle(null)
+    // The music, radio and podcast rows of film addons and playlists, as in Freboy TV.
+    val addonMusicRows by remember {
+        HomeRepository.uiState.map { home -> home.sections.filter { it.items.isNotEmpty() && HomeFilter.Music.accepts(it) } }.distinctUntilChanged()
+    }.collectAsStateWithLifecycle(emptyList())
+    var menuTrack by remember { mutableStateOf<tv.oboy.app.features.music.MusicTrack?>(null) }
+    var namingPlaylist by remember { mutableStateOf(false) }
+    menuTrack?.let { tv.oboy.app.features.music.MusicTrackSheet(it, onDismiss = { menuTrack = null }) }
+    if (namingPlaylist) {
+        tv.oboy.app.features.music.MusicNameDialog("New playlist", "", "Create", { namingPlaylist = false }) {
+            tv.oboy.app.features.music.MusicLibrary.createPlaylist(it)
+        }
+    }
+
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         val gridColumns = remember(maxWidth) { posterGridColumnCountForWidth(maxWidth) }
 
@@ -424,7 +447,17 @@ fun LibraryScreen(
                 }
             }
 
-            if (sourceMode == LibraryViewMode.LiveChannels) {
+            if (sourceMode == LibraryViewMode.Music) {
+                libraryMusic(musicLibrary, playingTrackKey, onTrackMenu = { menuTrack = it }, onNewPlaylist = { namingPlaylist = true })
+                items(addonMusicRows, key = { "music-addon:${it.key}" }) { section ->
+                    HomeCatalogRowSection(
+                        section = section,
+                        onViewAllClick = onCatalogClick?.takeIf { section.hasMore }?.let { open -> { open(section) } },
+                        onPosterClick = onPreviewClick,
+                        onPosterLongClick = onPreviewLongClick,
+                    )
+                }
+            } else if (sourceMode == LibraryViewMode.LiveChannels) {
                 liveChannelFolders(liveTvState)
             } else if (sourceMode == LibraryViewMode.Downloads) {
                 libraryDownloads(downloadsUiState.items, onDownloadsClick)
@@ -807,6 +840,11 @@ private fun LibrarySourceSwitch(
             label = "Watch later",
             selected = selectedMode == LibraryViewMode.WatchLater,
             onClick = { onModeSelected(LibraryViewMode.WatchLater) },
+        )
+        LibraryChip(
+            label = stringResource(Res.string.compose_nav_music),
+            selected = selectedMode == LibraryViewMode.Music,
+            onClick = { onModeSelected(LibraryViewMode.Music) },
         )
         LibraryChip(
             label = "Live channels",
@@ -1299,6 +1337,7 @@ private fun CloudLibrarySkeletonRow(
 private enum class LibraryViewMode {
     Saved,
     WatchLater,
+    Music,
     LiveChannels,
     Downloads,
     Recordings,

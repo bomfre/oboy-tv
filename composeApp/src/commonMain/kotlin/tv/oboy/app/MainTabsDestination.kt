@@ -33,6 +33,10 @@ import tv.oboy.app.core.ui.OboyClassicNavigationBar
 import tv.oboy.app.core.ui.FloatingNavigationBar
 import tv.oboy.app.core.ui.FloatingNavigationItem
 import tv.oboy.app.core.ui.PlatformBackHandler
+import tv.oboy.app.core.ui.oboySafeBottomPadding
+import tv.oboy.app.features.music.MusicMiniPlayer
+import tv.oboy.app.features.music.MusicMiniPlayerHeight
+import tv.oboy.app.features.music.MusicPlayer
 import tv.oboy.app.core.ui.rememberOboyNavBarScrollState
 import tv.oboy.app.features.profiles.OboyProfile
 import tv.oboy.app.features.profiles.ProfileSwitcherTab
@@ -43,9 +47,11 @@ import dev.chrisbanes.haze.rememberHazeState
 import oboy.composeapp.generated.resources.Res
 import oboy.composeapp.generated.resources.compose_nav_home
 import oboy.composeapp.generated.resources.compose_nav_library
+import oboy.composeapp.generated.resources.compose_nav_music
 import oboy.composeapp.generated.resources.compose_nav_profile
 import oboy.composeapp.generated.resources.compose_nav_search
 import oboy.composeapp.generated.resources.sidebar_library
+import oboy.composeapp.generated.resources.sidebar_music
 import oboy.composeapp.generated.resources.sidebar_search
 import org.jetbrains.compose.resources.stringResource
 
@@ -111,10 +117,10 @@ internal fun MainTabsDestination(
                 label = "Live TV",
             ),
             FloatingNavigationItem(
-                selected = selectedTab == AppScreenTab.Search,
-                onClick = { onTabSelected(AppScreenTab.Search) },
-                drawable = Res.drawable.sidebar_search,
-                label = stringResource(Res.string.compose_nav_search),
+                selected = selectedTab == AppScreenTab.Music,
+                onClick = { onTabSelected(AppScreenTab.Music) },
+                drawable = Res.drawable.sidebar_music,
+                label = stringResource(Res.string.compose_nav_music),
             ),
             FloatingNavigationItem(
                 selected = selectedTab == AppScreenTab.Library,
@@ -163,11 +169,11 @@ internal fun MainTabsDestination(
                             label = if (freboyPhone) "Live" else null,
                         )
                         NavItem(
-                            selected = selectedTab == AppScreenTab.Search,
-                            onClick = { onTabSelected(AppScreenTab.Search) },
-                            icon = Res.drawable.sidebar_search,
-                            contentDescription = stringResource(Res.string.compose_nav_search),
-                            label = if (freboyPhone) "Search" else null,
+                            selected = selectedTab == AppScreenTab.Music,
+                            onClick = { onTabSelected(AppScreenTab.Music) },
+                            icon = Res.drawable.sidebar_music,
+                            contentDescription = stringResource(Res.string.compose_nav_music),
+                            label = if (freboyPhone) stringResource(Res.string.compose_nav_music) else null,
                         )
                         NavItem(
                             selected = selectedTab == AppScreenTab.Library,
@@ -193,8 +199,11 @@ internal fun MainTabsDestination(
             },
         ) { innerPadding ->
             Box(modifier = Modifier.fillMaxSize()) {
+                val musicState by MusicPlayer.state.collectAsStateWithLifecycle()
+                val musicBarHeight = if (musicState.track != null) MusicMiniPlayerHeight else 0.dp
+                val tabBarOverlay = if (useNativeBottomTabs) 49.dp else if (!isTabletLayout && navStyle != NavBarStyle.CLASSIC) 72.dp else 0.dp
                 CompositionLocalProvider(
-                    LocalOboyBottomNavigationOverlayPadding provides if (useNativeBottomTabs) 49.dp else if (!isTabletLayout && navStyle != NavBarStyle.CLASSIC) 72.dp else 0.dp,
+                    LocalOboyBottomNavigationOverlayPadding provides tabBarOverlay + musicBarHeight,
                     LocalOboyNavBarScrollState provides navBarScrollState,
                     tv.oboy.app.core.ui.LocalVerticalBarWidth provides if (useSideMenu) tv.oboy.app.core.tv.SideMenuCollapsedWidth else 0.dp,
                 ) {
@@ -212,10 +221,22 @@ internal fun MainTabsDestination(
                     )
                 }
 
+                // Follows the tab bar's own spacing: the classic bar takes its space through innerPadding.
+                CompositionLocalProvider(LocalOboyBottomNavigationOverlayPadding provides tabBarOverlay) {
+                    MusicMiniPlayer(
+                        Modifier.align(Alignment.BottomCenter)
+                            .padding(innerPadding)
+                            .padding(start = if (useSideMenu) tv.oboy.app.core.tv.SideMenuCollapsedWidth else 0.dp)
+                            .padding(bottom = oboySafeBottomPadding(6.dp)),
+                    )
+                }
+
                 if (useSideMenu) {
                     val menuItems = listOf(
                         tv.oboy.app.core.tv.SideMenuItem(stringResource(Res.string.compose_nav_home), selectedTab == AppScreenTab.Home, { onTabSelected(AppScreenTab.Home) }, icon = Icons.Filled.Home),
                         tv.oboy.app.core.tv.SideMenuItem("Live TV", selectedTab == AppScreenTab.LiveTv, { onTabSelected(AppScreenTab.LiveTv) }, icon = Icons.Filled.LiveTv),
+                        tv.oboy.app.core.tv.SideMenuItem(stringResource(Res.string.compose_nav_music), selectedTab == AppScreenTab.Music, { onTabSelected(AppScreenTab.Music) }, drawable = Res.drawable.sidebar_music),
+                        // The side menu has room for both, and a remote reaches Search most easily here.
                         tv.oboy.app.core.tv.SideMenuItem(stringResource(Res.string.compose_nav_search), selectedTab == AppScreenTab.Search, { onTabSelected(AppScreenTab.Search) }, drawable = Res.drawable.sidebar_search),
                         tv.oboy.app.core.tv.SideMenuItem(stringResource(Res.string.compose_nav_library), selectedTab == AppScreenTab.Library, { onTabSelected(AppScreenTab.Library) }, drawable = Res.drawable.sidebar_library),
                     )

@@ -32,6 +32,8 @@ object StreamAutoPlayLimits {
         )
     }
 
+    fun reload() { _settings.value = load() }
+
     fun update(transform: (StreamAutoPlayLimitSettings) -> StreamAutoPlayLimitSettings) {
         val next = transform(_settings.value)
         _settings.value = next

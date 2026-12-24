@@ -154,7 +154,7 @@ private fun LiveNowCard(channel: LiveChannel) {
 
 /** Freboy TV's Home header: the app badge and name, with sports and search buttons. */
 @Composable
-internal fun FreboyHomeHeader(modifier: Modifier = Modifier) {
+internal fun FreboyHomeHeader(modifier: Modifier = Modifier, onSearchClick: (() -> Unit)? = null) {
     val tokens = MaterialTheme.oboy
     Row(
         modifier.fillMaxWidth().padding(start = 16.dp, end = 12.dp, top = 12.dp, bottom = 4.dp),
@@ -173,6 +173,10 @@ internal fun FreboyHomeHeader(modifier: Modifier = Modifier) {
         Spacer(Modifier.width(10.dp))
         HomeFilterPicker()
         Spacer(Modifier.weight(1f))
+        if (onSearchClick != null) {
+            HomeSearchButton(onSearchClick, floating = false)
+            Spacer(Modifier.width(8.dp))
+        }
         Box(
             Modifier.size(40.dp).clip(androidx.compose.foundation.shape.CircleShape).background(Color.White.copy(alpha = 0.08f))
                 .clickable { tv.oboy.app.features.sports.SportsOverlay.open() },

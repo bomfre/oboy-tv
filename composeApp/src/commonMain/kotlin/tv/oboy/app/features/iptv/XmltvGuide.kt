@@ -54,6 +54,9 @@ object XmltvGuide {
         } ?: XmltvSettings()
     }
 
+    /** Reads the saved links again, after they came from your account. */
+    fun reloadSettings() { settingsLoaded = false; ensureSettings() }
+
     fun update(transform: (XmltvSettings) -> XmltvSettings) {
         ensureSettings()
         _settings.value = transform(_settings.value)

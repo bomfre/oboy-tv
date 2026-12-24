@@ -2,6 +2,7 @@ package tv.oboy.app.features.plugins
 
 import co.touchlab.kermit.Logger
 import tv.oboy.app.core.network.SupabaseProvider
+import tv.oboy.app.core.sync.UnsentChanges
 import tv.oboy.app.features.addons.httpGetText
 import tv.oboy.app.features.profiles.OboyProfile
 import tv.oboy.app.features.profiles.ProfilePreload
@@ -130,9 +131,29 @@ actual object PluginRepository {
         _uiState.value = PluginsUiState()
     }
 
+    actual suspend fun copyIntoAccount(profileId: Int) {
+        if (resolveEffectiveProfileId(profileId) != profileId) return
+        ensureStateLoadedForProfile(profileId)
+        val remote = SupabaseProvider.client.postgrest.from("plugins").select {
+            filter { eq("profile_id", profileId) }
+            order("sort_order", Order.ASCENDING)
+        }.decodeList<PluginRow>().map { it.url }
+        val local = _uiState.value.repositories.filter { it.manifestUrl !in remote }
+        if (local.isEmpty()) return
+        val names = local.associate { it.manifestUrl to it.name }
+        val all = (remote + local.map { it.manifestUrl }).mapIndexed { index, url ->
+            PluginPushItem(url = url, name = names[url].orEmpty(), enabled = true, sortOrder = index)
+        }
+        SupabaseProvider.client.postgrest.rpc("sync_push_plugins", buildJsonObject {
+            put("p_profile_id", profileId)
+            put("p_plugins", json.encodeToJsonElement(all))
+        })
+    }
+
     actual suspend fun pullFromServer(profileId: Int) {
         val effectiveProfileId = resolveEffectiveProfileId(profileId)
         ensureStateLoadedForProfile(effectiveProfileId)
+        if (UnsentChanges.has("plugins", currentProfileId)) send(currentProfileId)
         runCatching {
             val rows = SupabaseProvider.client.postgrest
                 .from("plugins")
@@ -516,23 +537,27 @@ actual object PluginRepository {
         }
     }
 
+    private suspend fun send(profileId: Int) {
+        val repos = _uiState.value.repositories.mapIndexed { index, repo ->
+            PluginPushItem(
+                url = repo.manifestUrl,
+                name = repo.name,
+                enabled = true,
+                sortOrder = index,
+            )
+        }
+        UnsentChanges.sending("plugins", profileId) {
+            SupabaseProvider.client.postgrest.rpc("sync_push_plugins", buildJsonObject {
+                put("p_profile_id", profileId)
+                put("p_plugins", json.encodeToJsonElement(repos))
+            })
+        }
+    }
+
     private fun pushToServer() {
         scope.launch {
             runCatching {
-                val repos = _uiState.value.repositories.mapIndexed { index, repo ->
-                    PluginPushItem(
-                        url = repo.manifestUrl,
-                        name = repo.name,
-                        enabled = true,
-                        sortOrder = index,
-                    )
-                }
-
-                val params = buildJsonObject {
-                    put("p_profile_id", currentProfileId)
-                    put("p_plugins", json.encodeToJsonElement(repos))
-                }
-                SupabaseProvider.client.postgrest.rpc("sync_push_plugins", params)
+                send(currentProfileId)
             }.onFailure { error ->
                 log.e(error) { "pushToServer failed" }
             }

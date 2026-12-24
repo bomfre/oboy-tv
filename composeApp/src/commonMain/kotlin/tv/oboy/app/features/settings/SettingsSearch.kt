@@ -475,6 +475,12 @@ internal fun settingsSearchEntries(
         ),
     )
     addPage(
+        page = SettingsPage.Music,
+        key = "music",
+        title = stringResource(Res.string.compose_settings_page_music),
+        description = stringResource(Res.string.compose_settings_root_music_description),
+    )
+    addPage(
         page = SettingsPage.MediaServers,
         key = "media-servers",
         title = stringResource(Res.string.compose_settings_page_media_servers),

@@ -3,6 +3,7 @@ package tv.oboy.app.core.storage
 import tv.oboy.app.core.build.AppFeaturePolicy
 import tv.oboy.app.core.sync.SyncManager
 import tv.oboy.app.core.sync.ProfileSettingsSync
+import tv.oboy.app.core.sync.reloadAppState
 import tv.oboy.app.core.tracking.ensureTrackingProvidersRegistered
 import tv.oboy.app.features.addons.AddonRepository
 import tv.oboy.app.features.catalog.CatalogRepository
@@ -91,6 +92,8 @@ internal object LocalAccountDataCleaner {
         PlayerLaunchStore.clear()
         StreamLaunchStore.clear()
         StreamContextStore.clear()
+        // Storage is empty now, so this drops the choices still in memory before someone else signs in.
+        reloadAppState()
     }
 
     internal fun wipePlatformStorage(wipeStorage: () -> Unit = PlatformLocalAccountDataCleaner::wipe) {

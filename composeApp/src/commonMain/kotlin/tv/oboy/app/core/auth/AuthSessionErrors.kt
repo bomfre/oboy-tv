@@ -72,3 +72,13 @@ private fun Throwable.authMessages(): String = buildString {
         current = current.cause
     }
 }.lowercase()
+
+internal fun Throwable.isEmailNotConfirmed(): Boolean {
+    val messages = authMessages()
+    return "email_not_confirmed" in messages || "email not confirmed" in messages
+}
+
+internal fun Throwable.isWrongEmailCode(): Boolean {
+    val messages = authMessages()
+    return "otp_expired" in messages || "token has expired or is invalid" in messages
+}

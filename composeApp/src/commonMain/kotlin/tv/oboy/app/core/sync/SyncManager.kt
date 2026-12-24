@@ -17,6 +17,8 @@ import tv.oboy.app.features.tracking.TrackingSettingsRepository
 import tv.oboy.app.features.tracking.WatchProgressSource
 import tv.oboy.app.features.tracking.effectiveLibrarySourceMode
 import tv.oboy.app.features.tracking.effectiveWatchProgressSource
+import tv.oboy.app.features.watched.WatchedRepository
+import tv.oboy.app.features.watchprogress.WatchProgressRepository
 import tv.oboy.app.features.watchprogress.WatchProgressSourceCoordinator
 import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
@@ -30,10 +32,12 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 private const val FOREGROUND_PULL_DELAY_MS = 2500L
 private const val FOREGROUND_ACTIVITY_PULL_MIN_INTERVAL_MS = 2 * 60_000L
 private const val FULL_PULL_MIN_INTERVAL_MS = 10_000L
+private const val SYNC_NOW_TIMEOUT_MS = 60_000L
 private const val PERIODIC_OBOY_SYNC_PULL_INTERVAL_MS = 15 * 60_000L
 
 internal enum class ProfileSyncStep {
@@ -46,6 +50,7 @@ internal enum class ProfileSyncStep {
     Collections,
     HomeCatalogSettings,
     MediaServers,
+    AppState,
 }
 
 internal data class ProfileSyncOperations(
@@ -255,6 +260,11 @@ internal class ProfileSyncRequestGate {
         return result
     }
 
+    /** Waits for the sync that is running now, if any. */
+    suspend fun join() {
+        synchronized(lock) { activeJob }?.join()
+    }
+
     fun cancel() {
         val job = synchronized(lock) {
             activeJob.also {
@@ -286,32 +296,54 @@ object SyncManager {
         pullPlugins = { profileId -> PluginRepository.pullFromServer(profileId) },
         pullProfileSettings = { profileId -> ProfileSettingsSync.pull(profileId) },
         syncProviderCredentials = { profileId -> ProviderCredentialSync.syncFromRemote(profileId) },
-        pullLibrary = { profileId -> LibraryRepository.pullFromServer(profileId) },
+        pullLibrary = { profileId ->
+            LibraryRepository.pullFromServer(profileId)
+            LibraryRepository.sendUnsent(profileId)
+        },
         refreshActiveWatchSource = { profileId ->
             val result = WatchProgressSourceCoordinator.refreshActiveSource(profileId = profileId, force = true)
             check(result.succeeded) {
                 "Active watch source refresh was incomplete: " +
                     "progress=${result.progressRefreshed} watched=${result.watchedHistoryRefreshed}"
             }
+            WatchProgressRepository.sendUnsent(profileId)
+            WatchedRepository.sendUnsent(profileId)
         },
         pullCollections = { profileId -> CollectionSyncService.pullFromServer(profileId) },
         pullHomeCatalogSettings = { profileId -> HomeCatalogSettingsSyncService.pullFromServer(profileId) },
         syncMediaServers = { profileId -> MediaServerSync.syncFromRemote(profileId) },
     )
     private val profileActivitySyncOperations = ProfileActivitySyncOperations(
-        pullLibrary = { profileId -> LibraryRepository.pullFromServer(profileId) },
+        pullLibrary = { profileId ->
+            LibraryRepository.pullFromServer(profileId)
+            LibraryRepository.sendUnsent(profileId)
+        },
         pullWatchActivity = { profileId ->
             val result = WatchProgressSourceCoordinator.refreshActiveSource(profileId = profileId, force = false)
             check(result.succeeded) {
                 "Active watch source refresh was incomplete: " +
                     "progress=${result.progressRefreshed} watched=${result.watchedHistoryRefreshed}"
             }
+            WatchProgressRepository.sendUnsent(profileId)
+            WatchedRepository.sendUnsent(profileId)
         },
     )
 
     fun pullAllForProfile(profileId: Int) {
         startFullProfilePull(profileId = profileId, reason = "requested")
     }
+
+    fun canSync(): Boolean = (AuthRepository.state.value as? AuthState.Authenticated)?.isAnonymous == false
+
+    /** Syncs everything right away, however recent the last sync was. False when something couldn't be synced. */
+    suspend fun syncNow(): Boolean = withTimeoutOrNull(SYNC_NOW_TIMEOUT_MS) {
+        if (ProfileRepository.pullProfiles() == null) return@withTimeoutOrNull false
+        val profileId = ProfileRepository.activeProfileId
+        synchronized(pullStateLock) { fullPullFreshness = ProfilePullFreshness() }
+        startFullProfilePull(profileId = profileId, reason = "sync now")
+        syncRequestGate.join()
+        hasRecentFullPull(profileId)
+    } ?: false
 
     internal fun cancelAccountSync() {
         syncRequestGate.cancel()
@@ -410,7 +442,7 @@ object SyncManager {
 
             log.i { "Full profile sync started profile=$profileId reason=$reason" }
             WatchProgressSourceCoordinator.pauseAutomaticTransitions()
-            val syncResult = try {
+            val profileResult = try {
                 runOrderedProfileSync(
                     profileId = profileId,
                     pluginsEnabled = AppFeaturePolicy.pluginsEnabled,
@@ -421,6 +453,11 @@ object SyncManager {
                 )
             } finally {
                 WatchProgressSourceCoordinator.resumeAutomaticTransitions()
+            }
+            val syncResult = if (syncAppState()) {
+                profileResult
+            } else {
+                ProfileSyncResult(profileResult.failedSteps + ProfileSyncStep.AppState)
             }
             synchronized(pullStateLock) {
                 activityPullFreshness = activityPullFreshness.recordIfSuccessful(
@@ -453,6 +490,17 @@ object SyncManager {
             }
         }
     }
+
+    private suspend fun syncAppState(): Boolean =
+        try {
+            AppStateSync.sync()
+            true
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Throwable) {
+            log.e(error) { "Couldn't sync app choices" }
+            false
+        }
 
     private fun hasRecentFullPull(profileId: Int): Boolean =
         synchronized(pullStateLock) {
@@ -492,6 +540,7 @@ object SyncManager {
                     log.e(error) { "Activity sync step failed profile=$profileId step=$step" }
                 },
             )
+            syncAppState()
             synchronized(pullStateLock) {
                 activityPullFreshness = activityPullFreshness.recordIfSuccessful(
                     profileId = profileId,

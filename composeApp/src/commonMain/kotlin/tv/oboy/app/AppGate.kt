@@ -387,7 +387,8 @@ internal fun AppGate(
         ProfileRepository.ensureLoaded(authenticatedState.userId)
         val pulled = ProfileRepository.pullProfiles()
         // A fresh local install has no profiles yet: make one so the app opens straight away.
-        if (authenticatedState.isAnonymous && pulled.isNullOrEmpty()) {
+        // The same goes for a new account; null there means the server couldn't be reached.
+        if (pulled?.isEmpty() ?: authenticatedState.isAnonymous) {
             ProfileRepository.createProfile(name = "Me", avatarColorHex = "#1E88E5")
         }
     }

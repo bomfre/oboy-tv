@@ -22,6 +22,7 @@ import kotlinx.coroutines.launch
 
 internal enum class NativeNavigationTab {
     Home,
+    Music,
     Search,
     Library,
     Settings,

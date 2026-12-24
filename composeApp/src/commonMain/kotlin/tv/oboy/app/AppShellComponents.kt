@@ -61,6 +61,7 @@ internal data class AppTabState(
 internal data class AppTabRequests(
     val homeScrollToTopRequests: Flow<Unit>,
     val searchScrollToTopRequests: Flow<Unit>,
+    val musicScrollToTopRequests: Flow<Unit>,
     val libraryScrollToTopRequests: Flow<Unit>,
     val settingsRootActionRequests: Flow<Unit>,
 )
@@ -90,6 +91,9 @@ internal data class AppTabActions(
     val onSupportersContributorsSettingsClick: () -> Unit = {},
     val onLicensesAttributionsSettingsClick: () -> Unit = {},
     val onLiveTvAddSourceClick: () -> Unit = {},
+    val onSearchClick: () -> Unit = {},
+    val onSearchBack: () -> Unit = {},
+    val onMusicSettingsClick: () -> Unit = {},
     val onCheckForUpdatesClick: (() -> Unit)? = null,
     val onTestUpdateBannerClick: (() -> Unit)? = null,
     val onCollectionsSettingsClick: () -> Unit = {},
@@ -128,6 +132,7 @@ internal fun AppTabHost(
                         continueWatchingDisintegrationRequest = state.continueWatchingDisintegrationRequest,
                         onFolderClick = actions.onFolderClick,
                         onInitialContentRendered = actions.onInitialHomeContentRendered,
+                        onSearchClick = actions.onSearchClick,
                     )
                 }
             }
@@ -140,6 +145,15 @@ internal fun AppTabHost(
                 )
             }
 
+            AppScreenTab.Music -> {
+                tv.oboy.app.features.music.MusicScreen(
+                    modifier = Modifier.fillMaxSize(),
+                    scrollToTopRequests = requests.musicScrollToTopRequests,
+                    onAddonsClick = actions.onAddonsSettingsClick,
+                    onSettingsClick = actions.onMusicSettingsClick,
+                )
+            }
+
             AppScreenTab.Search -> {
                 SearchScreen(
                     modifier = Modifier.fillMaxSize(),
@@ -148,6 +162,7 @@ internal fun AppTabHost(
                     onPosterLongClick = actions.onPosterLongClick,
                     searchFocusRequestCount = state.searchFocusRequestCount,
                     scrollToTopRequests = requests.searchScrollToTopRequests,
+                    onBack = actions.onSearchBack,
                 )
             }
 

@@ -20,6 +20,8 @@ actual object PluginRepository {
 
     actual fun clearLocalState() = Unit
 
+    actual suspend fun copyIntoAccount(profileId: Int) = Unit
+
     actual suspend fun pullFromServer(profileId: Int) = Unit
 
     actual suspend fun addRepository(rawUrl: String): AddPluginRepositoryResult =
