@@ -1,6 +1,7 @@
 name: Oboy TV iPhone build
 
-# One Mac does everything: the simulator walk-through first, then the .ipa.
+# One Mac walks through the app in the simulator, another builds the .ipa.
+# "[walk only]" in the commit message repeats the walk-through with the app of the last run.
 on:
   workflow_call:
     inputs:
@@ -21,7 +22,13 @@ env:
 jobs:
   build:
     runs-on: ${{ inputs.runner }}
-    timeout-minutes: 240
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        kind: ${{ fromJSON(contains(github.event.head_commit.message, '[walk only]') && '["simulator"]' || '["simulator", "ipa"]') }}
+    env:
+      WALK_ONLY: ${{ contains(github.event.head_commit.message, '[walk only]') }}
     outputs:
       started: ${{ steps.start.outputs.started }}
     steps:
@@ -54,16 +61,28 @@ jobs:
           xcodebuild -version
           xcodebuild -version > out/xcode.txt
           sysctl hw.memsize >> out/xcode.txt
-      - run: ./scripts/prepare-ios-dependencies.sh
+      - if: env.WALK_ONLY != 'true'
+        run: ./scripts/prepare-ios-dependencies.sh
 
       - name: Build for the simulator
+        if: matrix.kind == 'simulator' && env.WALK_ONLY != 'true'
         run: |
           set -o pipefail
           xcodebuild -project iosApp/iosApp.xcodeproj -scheme iosApp -configuration Debug \
             -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build/ios-sim \
             ARCHS=arm64 CODE_SIGN_IDENTITY=- build 2>&1 | tee simulator.log
+          ditto -c -k --keepParent build/ios-sim/Build/Products/Debug-iphonesimulator/Oboy.app simulator-app.zip
+          gh release upload "$DRAFT_TAG" simulator-app.zip --repo "$GITHUB_REPOSITORY" --clobber || true
+
+      - name: Fetch the simulator app of the last run
+        if: matrix.kind == 'simulator' && env.WALK_ONLY == 'true'
+        run: |
+          gh release download "$DRAFT_TAG" --repo "$GITHUB_REPOSITORY" --pattern simulator-app.zip
+          mkdir -p build/ios-sim/Build/Products/Debug-iphonesimulator
+          ditto -x -k simulator-app.zip build/ios-sim/Build/Products/Debug-iphonesimulator
 
       - name: Walk through the app
+        if: matrix.kind == 'simulator'
         run: |
           exec > >(tee out/walk.log) 2>&1
           set -x
@@ -89,15 +108,13 @@ jobs:
           exit $status
 
       - name: Keep the simulator results
-        if: always()
+        if: always() && matrix.kind == 'simulator'
         run: ./scripts/keep-ios-results.sh simulator simulator.log
 
       - name: Build the .ipa
-        if: always()
+        if: matrix.kind == 'ipa'
         run: |
           set -o pipefail
-          xcrun simctl shutdown all || true
-          rm -rf build/ios-sim out/* && mkdir -p out
           export IOS_IPA_OUTPUT_DIR="$PWD/out"
           (while sleep 120; do date -u; sysctl vm.swapusage; ps -Ao rss,etime,comm -m | head -4; done > out/memory.txt 2>&1) &
           monitor=$!
@@ -111,5 +128,5 @@ jobs:
           fi
 
       - name: Keep the ipa results
-        if: always()
+        if: always() && matrix.kind == 'ipa'
         run: ./scripts/keep-ios-results.sh ipa ipa.log
