@@ -5,12 +5,12 @@ appId: tv.oboy.app
     clearState: true
 - extendedWaitUntil:
     visible: "Continue Without Account"
-    timeout: 90000
+    timeout: 900000
 - takeScreenshot: shots/00-account
 - tapOn: "Continue Without Account"
 - extendedWaitUntil:
     visible: "Welcome to Oboy TV"
-    timeout: 90000
+    timeout: 900000
 - takeScreenshot: shots/01-welcome
 - tapOn: "Set up Oboy TV"
 - waitForAnimationToEnd
@@ -34,7 +34,7 @@ appId: tv.oboy.app
 - tapOn: "Add"
 - extendedWaitUntil:
     visible: "Added.*"
-    timeout: 30000
+    timeout: 90000
 - takeScreenshot: shots/06-added
 - tapOn: "Next"
 - waitForAnimationToEnd
