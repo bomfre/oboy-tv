@@ -37,7 +37,7 @@ jobs:
       fail-fast: false
       max-parallel: 1 # Mac runners are scarce; a second job waiting next to the first gets cancelled.
       matrix:
-        kind: [ipa, simulator]
+        kind: [simulator, ipa]
     runs-on: xcode-27
     timeout-minutes: 150
     steps:
@@ -86,11 +86,12 @@ jobs:
           set -o pipefail
           xcodebuild -project iosApp/iosApp.xcodeproj -scheme iosApp -configuration Debug \
             -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build/ios-sim \
-            ARCHS=arm64 CODE_SIGNING_ALLOWED=NO build 2>&1 | tee build.log
+            ARCHS=arm64 CODE_SIGN_IDENTITY=- build 2>&1 | tee build.log
 
       - name: Walk through the app
         if: matrix.kind == 'simulator'
         run: |
+          exec > >(tee out/walk.log) 2>&1
           set -x
           (cd testFixtures/live && python3 -m http.server 8123 > /dev/null 2>&1 &)
           device=$(xcrun simctl list devices available -j | python3 -c "
@@ -100,17 +101,14 @@ jobs:
           print(names[-1][1]['udid'])")
           xcrun simctl boot "$device"
           xcrun simctl bootstatus "$device" -b
-          # The keychain needs a signature, even in the simulator.
-          codesign --force --deep --sign - build/ios-sim/Build/Products/Debug-iphonesimulator/Oboy.app
           xcrun simctl install "$device" build/ios-sim/Build/Products/Debug-iphonesimulator/Oboy.app
-          xcrun simctl launch --stdout="$PWD/out/app.log" --stderr="$PWD/out/app-err.log" "$device" tv.oboy.app
+          xcrun simctl launch --stdout="$PWD/out/app.log" --stderr="$PWD/out/app-err.log" "$device" tv.oboy.app || true
           sleep 25
-          xcrun simctl io "$device" screenshot out/00-launch.png
+          xcrun simctl io "$device" screenshot out/00-launch.png || true
           curl -fsSL https://get.maestro.mobile.dev | bash
           mkdir -p shots
-          MAESTRO_CLI_NO_ANALYTICS=1 MAESTRO_DRIVER_STARTUP_TIMEOUT=240000 ~/.maestro/bin/maestro --device "$device" test .maestro/iphone.yaml > out/maestro.log 2>&1
-          status=$?
-          xcrun simctl io "$device" screenshot out/99-end.png
+          MAESTRO_CLI_NO_ANALYTICS=1 MAESTRO_DRIVER_STARTUP_TIMEOUT=240000 ~/.maestro/bin/maestro --device "$device" test .maestro/iphone.yaml > out/maestro.log 2>&1 && status=0 || status=$?
+          xcrun simctl io "$device" screenshot out/99-end.png || true
           find . -path ./build -prune -o -path '*shots/*.png' -print -exec cp {} out/ \;
           cp ~/Library/Logs/DiagnosticReports/Oboy* out/ 2>/dev/null || true
           exit $status

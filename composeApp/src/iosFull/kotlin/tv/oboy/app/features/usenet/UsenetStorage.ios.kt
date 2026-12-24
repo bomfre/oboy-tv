@@ -1,56 +1,18 @@
-@file:OptIn(ExperimentalForeignApi::class)
-
 package tv.oboy.app.features.usenet
 
 import kotlin.concurrent.Volatile
 import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
-import kotlinx.cinterop.ExperimentalForeignApi
-import kotlinx.cinterop.alloc
-import kotlinx.cinterop.get
-import kotlinx.cinterop.memScoped
-import kotlinx.cinterop.ptr
-import kotlinx.cinterop.refTo
-import kotlinx.cinterop.reinterpret
-import kotlinx.cinterop.value
 import kotlinx.serialization.json.Json
-import platform.CoreFoundation.CFDataCreate
-import platform.CoreFoundation.CFDataGetBytePtr
-import platform.CoreFoundation.CFDataGetLength
-import platform.CoreFoundation.CFDataRef
-import platform.CoreFoundation.CFDictionaryCreateMutable
-import platform.CoreFoundation.CFDictionarySetValue
-import platform.CoreFoundation.CFMutableDictionaryRef
-import platform.CoreFoundation.CFRelease
-import platform.CoreFoundation.CFStringCreateWithCString
-import platform.CoreFoundation.CFTypeRefVar
-import platform.CoreFoundation.kCFBooleanTrue
-import platform.CoreFoundation.kCFStringEncodingUTF8
-import platform.CoreFoundation.kCFTypeDictionaryKeyCallBacks
-import platform.CoreFoundation.kCFTypeDictionaryValueCallBacks
 import platform.Foundation.NSUserDefaults
-import platform.Security.SecItemAdd
-import platform.Security.SecItemCopyMatching
-import platform.Security.SecItemDelete
-import platform.Security.SecItemUpdate
-import platform.Security.errSecItemNotFound
-import platform.Security.errSecSuccess
-import platform.Security.kSecAttrAccessible
-import platform.Security.kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
-import platform.Security.kSecAttrAccount
-import platform.Security.kSecAttrService
-import platform.Security.kSecClass
-import platform.Security.kSecClassGenericPassword
-import platform.Security.kSecMatchLimit
-import platform.Security.kSecMatchLimitOne
-import platform.Security.kSecReturnData
-import platform.Security.kSecValueData
+import tv.oboy.app.core.storage.KeychainStore
 
 /**
  * Profile-local sources in the Keychain, readable on this device only after its first unlock; never
  * part of profile or cloud sync, nor of device backups.
  */
 internal class KeychainUsenetSourceStorage {
+    private val keychain = KeychainStore("tv.oboy.media.usenet")
     private val lock = SynchronizedObject()
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = false }
 
@@ -60,103 +22,28 @@ internal class KeychainUsenetSourceStorage {
     fun read(profileId: Int): UsenetSourceConfiguration = synchronized(lock) {
         decoded[profileId]?.let { return@synchronized it }
         // Do not silently overwrite credentials if the Keychain cannot be read.
-        val stored = Keychain.read(key(profileId)) ?: return@synchronized UsenetSourceConfiguration()
+        val stored = keychain.read(key(profileId)) ?: return@synchronized UsenetSourceConfiguration()
         json.decodeFromString(UsenetSourceConfiguration.serializer(), stored).also { decoded[profileId] = it }
     }
 
     fun update(profileId: Int, value: UsenetSourceConfiguration): Unit = synchronized(lock) {
         value.validate()
-        Keychain.write(key(profileId), json.encodeToString(UsenetSourceConfiguration.serializer(), value))
+        keychain.write(key(profileId), json.encodeToString(UsenetSourceConfiguration.serializer(), value))
         decoded[profileId] = value
     }
 
     fun removeProfile(profileId: Int): Unit = synchronized(lock) {
         // Dropped first: a failed delete must not leave removed credentials readable.
         decoded.remove(profileId)
-        Keychain.write(key(profileId), null)
+        keychain.write(key(profileId), null)
     }
 
     fun clear(): Unit = synchronized(lock) {
         decoded.clear()
-        Keychain.clear()
+        keychain.clear()
     }
 
     private fun key(profileId: Int) = "profile_$profileId"
-}
-
-/** Generic-password items of the Usenet service. */
-private object Keychain {
-    private const val SERVICE = "tv.oboy.media.usenet"
-
-    fun read(key: String): String? = query(key) { query ->
-        CFDictionarySetValue(query, kSecReturnData, kCFBooleanTrue)
-        CFDictionarySetValue(query, kSecMatchLimit, kSecMatchLimitOne)
-        memScoped {
-            val result = alloc<CFTypeRefVar>()
-            val status = SecItemCopyMatching(query, result.ptr)
-            if (status == errSecItemNotFound) return@memScoped null
-            check(status == errSecSuccess) { "Unable to read Usenet sources (OSStatus $status)" }
-            val data: CFDataRef = result.value?.reinterpret() ?: return@memScoped null
-            try {
-                val bytes = CFDataGetBytePtr(data) ?: return@memScoped null
-                ByteArray(CFDataGetLength(data).toInt()) { bytes[it].toByte() }.decodeToString()
-            } finally {
-                CFRelease(data)
-            }
-        }
-    }
-
-    fun write(key: String, value: String?) = query(key) { query ->
-        if (value == null) {
-            checkDelete(SecItemDelete(query))
-        } else {
-            val bytes = value.encodeToByteArray().toUByteArray()
-            require(bytes.isNotEmpty())
-            val data = CFDataCreate(null, bytes.refTo(0), bytes.size.toLong()) ?: error("Unable to encode Usenet sources")
-            val attributes = dictionary()
-            try {
-                CFDictionarySetValue(attributes, kSecValueData, data)
-                val update = SecItemUpdate(query, attributes)
-                if (update == errSecItemNotFound) {
-                    CFDictionarySetValue(query, kSecValueData, data)
-                    CFDictionarySetValue(query, kSecAttrAccessible, kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly)
-                    val added = SecItemAdd(query, null)
-                    check(added == errSecSuccess) { "Could not save Usenet sources (OSStatus $added)" }
-                } else {
-                    check(update == errSecSuccess) { "Could not save Usenet sources (OSStatus $update)" }
-                }
-            } finally {
-                CFRelease(attributes)
-                CFRelease(data)
-            }
-        }
-    }
-
-    fun clear() = query(null) { checkDelete(SecItemDelete(it)) }
-
-    private fun checkDelete(status: Int) {
-        check(status == errSecSuccess || status == errSecItemNotFound) { "Unable to remove Usenet sources (OSStatus $status)" }
-    }
-
-    private fun dictionary(): CFMutableDictionaryRef =
-        CFDictionaryCreateMutable(null, 0L, kCFTypeDictionaryKeyCallBacks.ptr, kCFTypeDictionaryValueCallBacks.ptr)
-            ?: error("Unable to create a Keychain query")
-
-    private inline fun <T> query(key: String?, block: (CFMutableDictionaryRef) -> T): T {
-        val service = CFStringCreateWithCString(null, SERVICE, kCFStringEncodingUTF8) ?: error("Unable to encode the Keychain service")
-        val account = key?.let { CFStringCreateWithCString(null, it, kCFStringEncodingUTF8) }
-        val query = dictionary()
-        try {
-            CFDictionarySetValue(query, kSecClass, kSecClassGenericPassword)
-            CFDictionarySetValue(query, kSecAttrService, service)
-            account?.let { CFDictionarySetValue(query, kSecAttrAccount, it) }
-            return block(query)
-        } finally {
-            CFRelease(query)
-            account?.let { CFRelease(it) }
-            CFRelease(service)
-        }
-    }
 }
 
 /** One group of keys in the app's user defaults, named "[prefix].key". */
