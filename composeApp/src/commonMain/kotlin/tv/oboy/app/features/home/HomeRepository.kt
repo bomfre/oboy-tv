@@ -30,10 +30,13 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.sync.withLock
 import kotlin.math.absoluteValue
 import kotlin.random.Random
 
 object HomeRepository {
+    private val earlyHeroLock = kotlinx.coroutines.sync.Mutex()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val _uiState = MutableStateFlow(HomeUiState())
     val uiState: StateFlow<HomeUiState> = _uiState.asStateFlow()
@@ -110,9 +113,22 @@ object HomeRepository {
                 if (activeRequestKey != requestKey) return@launch
                 val results = batch.map { request ->
                     async {
-                        request to runCatching {
-                            request.toSection(forceRefresh = force)
+                        val result = runCatching {
+                            withTimeout(HOME_CATALOG_REQUEST_TIMEOUT_MS) {
+                                request.toSection(forceRefresh = force)
+                            }
                         }
+                        // Show the banner as soon as the first catalog answers, not after the slowest one in the batch.
+                        val section = result.getOrNull()
+                        if (section != null && section.items.isNotEmpty() && request.cacheKey in heroSourceKeys) {
+                            earlyHeroLock.withLock {
+                                if (activeRequestKey == requestKey && _uiState.value.heroItems.isEmpty()) {
+                                    cachedSections = cachedSections + (request.cacheKey to section)
+                                    publishCurrentState(isLoading = true, requestKey = requestKey, heroSourcesResolved = false)
+                                }
+                            }
+                        }
+                        request to result
                     }
                 }.awaitAll()
 
@@ -226,7 +242,14 @@ object HomeRepository {
                 )
             }
 
-        if (snapshot.heroEnabled && !heroSourcesResolved) {
+        // Hold the banner back only until the first hero items arrive; a slow source (a big IPTV
+        // library, an addon that doesn't answer) must not leave it blank for the whole load.
+        val haveHeroCandidates = currentDefinitions.any { definition ->
+            preferences[definition.key]?.heroSourceEnabled != false &&
+                cachedSections[definition.cacheKey]?.items?.isNotEmpty() == true
+        }
+        val waitForHero = !heroSourcesResolved && (_uiState.value.heroItems.isNotEmpty() || !haveHeroCandidates)
+        if (snapshot.heroEnabled && waitForHero) {
             _uiState.value = HomeUiState(
                 isLoading = isLoading,
                 heroItems = _uiState.value.heroItems,
@@ -501,6 +524,7 @@ private const val HOME_HERO_ITEM_LIMIT = 8
 private const val HOME_COLLECTION_HERO_SOURCE_LIMIT = 6
 private const val HOME_COLLECTION_HERO_SOURCE_ITEM_LIMIT = 8
 private const val HOME_CATALOG_FETCH_BATCH_SIZE = 4
+private const val HOME_CATALOG_REQUEST_TIMEOUT_MS = 25_000L
 private const val HOME_CATALOG_PREVIEW_FETCH_LIMIT = 18
 private const val HOME_CATALOG_PUBLISH_INTERVAL = 2
 
