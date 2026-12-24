@@ -92,7 +92,12 @@ private fun LoadingContent(playIntro: Boolean, onIntroFinished: () -> Unit) {
     indicatorState.targetState = !playIntro
     Box(
         modifier = Modifier.fillMaxSize().then(
-            if (initialLaunch) Modifier.background(MaterialTheme.oboy.colors.background) else Modifier,
+            // Glass themes have a see-through background; the opening needs a solid one or Home shows through it.
+            if (initialLaunch) {
+                Modifier.background(
+                    MaterialTheme.oboy.colors.background.let { if (it.alpha < 1f) androidx.compose.ui.graphics.Color(0xFF0E1117) else it },
+                )
+            } else Modifier,
         ),
         contentAlignment = Alignment.Center,
     ) {

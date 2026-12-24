@@ -2,6 +2,7 @@ package tv.oboy.app.core.network
 
 import androidx.compose.runtime.Composable
 import tv.oboy.app.features.addons.httpRequestRaw
+import tv.oboy.app.core.auth.isAnonymous
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -136,7 +137,13 @@ object NetworkStatusRepository {
             return NetworkCondition.NoInternet
         }
 
-        val supabaseReachable = SupabaseEndpointConfig.restEndpointUrls().any { url ->
+        // Without an account server (local mode), or for a guest, only the internet check counts.
+        val backend = ServerConfigurationRepository.active.value.backendUrl.trim().trimEnd('/')
+        val noAccountServer = backend.isBlank() || backend.equals(OFFLINE_BACKEND_URL, ignoreCase = true)
+        if (noAccountServer || tv.oboy.app.core.auth.AuthRepository.state.value.isAnonymous) return NetworkCondition.Online
+        val endpoints = SupabaseEndpointConfig.restEndpointUrls()
+
+        val supabaseReachable = endpoints.any { url ->
             probeReachable(
                 url = url,
                 headers = mapOf("apikey" to ServerConfigurationRepository.active.value.publishableKey),
