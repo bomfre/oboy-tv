@@ -508,7 +508,7 @@ struct SystemTabBar: UIViewRepresentable {
         if store.selectedTab == nil { bar.selectedItem = nil }
         for (index, tab) in OboyAppTab.allCases.enumerated() {
             guard let item = bar.items?[index] else { continue }
-            item.title = tab.title
+            if item.title != tab.title { item.title = tab.title }
             item.image = store.image(for: tab, selected: false)
             item.selectedImage = store.image(for: tab, selected: true)
             if store.selectedTab == tab, bar.selectedItem !== item { bar.selectedItem = item }
@@ -531,12 +531,14 @@ struct ContentView: View {
         ZStack(alignment: .bottom) {
             ComposeView()
                 .ignoresSafeArea(.all)
-            if tabIcons.isTabBarVisible {
-                SystemTabBar(store: tabIcons)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .ignoresSafeArea(.keyboard)
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
-            }
+            // Hidden rather than removed: a new bar measures its labels before it has a width and cuts "Live TV" short.
+            SystemTabBar(store: tabIcons)
+                .fixedSize(horizontal: false, vertical: true)
+                .ignoresSafeArea(.keyboard)
+                .offset(y: tabIcons.isTabBarVisible ? 0 : 120)
+                .opacity(tabIcons.isTabBarVisible ? 1 : 0)
+                .allowsHitTesting(tabIcons.isTabBarVisible)
+                .accessibilityHidden(!tabIcons.isTabBarVisible)
         }
         .animation(.easeInOut(duration: 0.25), value: tabIcons.isTabBarVisible)
         .accessibilityHidden(systemUI.pictureInPictureMessage != nil)
