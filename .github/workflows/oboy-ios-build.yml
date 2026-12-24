@@ -1,13 +1,10 @@
 name: Oboy TV iPhone build
 
 # One Mac walks through the app in the simulator, another builds the .ipa.
-# "[walk only]" in the commit message repeats the walk-through with the app of the last run.
+# "[walk only]" in the commit message repeats the walk-through with the app of the last run,
+# "[ipa only]" leaves the simulator out.
 on:
   workflow_call:
-    inputs:
-      runner:
-        type: string
-        required: true
     outputs:
       started:
         value: ${{ jobs.build.outputs.started }}
@@ -21,12 +18,14 @@ env:
 
 jobs:
   build:
-    runs-on: ${{ inputs.runner }}
-    timeout-minutes: 150
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 240
     strategy:
       fail-fast: false
       matrix:
-        kind: ${{ fromJSON(contains(github.event.head_commit.message, '[walk only]') && '["simulator"]' || '["simulator", "ipa"]') }}
+        # The optimised .ipa needs more memory than GitHub's Apple silicon Macs have; the Intel ones have 14 GB.
+        # ipa-fast skips the optimisations: it is ready sooner, but the app runs slower.
+        include: ${{ fromJSON(contains(github.event.head_commit.message, '[walk only]') && '[{"kind":"simulator","runner":"macos-26"}]' || contains(github.event.head_commit.message, '[ipa only]') && '[{"kind":"ipa","runner":"macos-26-intel"},{"kind":"ipa-fast","runner":"macos-26"}]' || '[{"kind":"simulator","runner":"macos-26"},{"kind":"ipa","runner":"macos-26-intel"},{"kind":"ipa-fast","runner":"macos-26"}]') }}
     env:
       WALK_ONLY: ${{ contains(github.event.head_commit.message, '[walk only]') }}
     outputs:
@@ -47,12 +46,12 @@ jobs:
       - uses: actions/cache@v4
         with:
           path: ~/.konan
-          key: konan-${{ runner.os }}-${{ hashFiles('gradle/libs.versions.toml') }}
+          key: konan-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('gradle/libs.versions.toml') }}
       - name: Fit the build into the machine's memory
         run: |
           mkdir -p ~/.gradle
           {
-            echo "org.gradle.jvmargs=-Xmx5120M -Dfile.encoding=UTF-8 -XX:MaxMetaspaceSize=768M"
+            echo "org.gradle.jvmargs=-Xmx${{ matrix.kind == 'ipa' && 10240 || 4608 }}M -Dfile.encoding=UTF-8 -XX:MaxMetaspaceSize=768M"
             echo "kotlin.native.jvmArgs=-Xmx4608M"
             echo "org.gradle.configuration-cache=false"
           } >> ~/.gradle/gradle.properties
@@ -112,16 +111,18 @@ jobs:
         run: ./scripts/keep-ios-results.sh simulator simulator.log
 
       - name: Build the .ipa
-        if: matrix.kind == 'ipa'
+        if: startsWith(matrix.kind, 'ipa')
         run: |
           set -o pipefail
           export IOS_IPA_OUTPUT_DIR="$PWD/out"
-          (while sleep 120; do date -u; sysctl vm.swapusage; ps -Ao rss,etime,comm -m | head -4; done > out/memory.txt 2>&1) &
+          if [ "${{ matrix.kind }}" = ipa-fast ]; then export KOTLIN_FRAMEWORK_BUILD_TYPE=debug; fi
+          (set +eo pipefail; while sleep 120; do date -u; sysctl vm.swapusage; ps -Ao rss,etime,comm -m 2>/dev/null | head -4; done > out/memory.txt 2>&1) &
           monitor=$!
           trap 'kill $monitor' EXIT
-          # These Macs have 7 GB of memory, too little for the whole-program optimisations.
-          OBOY_IOS_LIGHT_LINK=true ./scripts/build-ios-ipa.sh 2>&1 | tee ipa.log
+          ./scripts/build-ios-ipa.sh 2>&1 | tee ipa.log
 
-      - name: Keep the ipa results
-        if: always() && matrix.kind == 'ipa'
-        run: ./scripts/keep-ios-results.sh ipa ipa.log
+      - name: Keep the .ipa and its log
+        if: always() && startsWith(matrix.kind, 'ipa')
+        run: |
+          if [ "${{ matrix.kind }}" = ipa-fast ] && [ -f out/OboyTV-iPhone.ipa ]; then mv out/OboyTV-iPhone.ipa out/OboyTV-iPhone-fast.ipa; fi
+          ./scripts/keep-ios-results.sh ${{ matrix.kind }} ipa.log

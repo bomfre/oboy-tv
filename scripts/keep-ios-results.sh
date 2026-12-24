@@ -10,6 +10,6 @@ touch "$log"
 rm -f "results-$kind.zip"
 zip -qr "results-$kind.zip" out -x '*.ipa'
 gh release upload "$DRAFT_TAG" "results-$kind.zip" --repo "$GITHUB_REPOSITORY" --clobber
-if [ -f out/OboyTV-iPhone.ipa ]; then
-    gh release upload "$DRAFT_TAG" out/OboyTV-iPhone.ipa --repo "$GITHUB_REPOSITORY" --clobber
-fi
+for ipa in out/*.ipa; do
+    [ ! -f "$ipa" ] || gh release upload "$DRAFT_TAG" "$ipa" --repo "$GITHUB_REPOSITORY" --clobber
+done
