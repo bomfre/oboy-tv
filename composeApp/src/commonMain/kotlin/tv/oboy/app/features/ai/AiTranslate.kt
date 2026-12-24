@@ -82,12 +82,12 @@ object AiTranslate {
         translateLines(listOf("Good evening, and welcome to the match."), s).first()
 
     /** Translates [lines] into the target language, keeping their order and count. */
-    suspend fun translateLines(lines: List<String>, s: AiSettings = _settings.value): List<String> {
+    suspend fun translateLines(lines: List<String>, s: AiSettings = _settings.value, kind: String = "subtitle line"): List<String> {
         if (lines.isEmpty()) return emptyList()
         check(s.ready) { "Set up AI translation in Settings > Integrations first." }
         if (s.service == AiService.LIBRE) return lines.map { libre(it, s) }
         val input = buildJsonArray { lines.forEach { add(it) } }.toString()
-        val prompt = "Translate each subtitle line in this JSON array into ${s.targetLanguage}. Keep line breaks (\\n), " +
+        val prompt = "Translate each $kind in this JSON array into ${s.targetLanguage}. Keep line breaks (\\n), " +
             "names, numbers and tags such as <i> as they are. Answer with only a JSON array of ${lines.size} strings, " +
             "in the same order, one for each line.\n$input"
         val answer = ask(prompt, s)

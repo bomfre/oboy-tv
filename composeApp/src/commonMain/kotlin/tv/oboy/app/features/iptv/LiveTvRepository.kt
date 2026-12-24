@@ -61,7 +61,7 @@ sealed interface LiveView {
             LiveSports -> "Live sports now"
             is Genre -> genre.label
             is Folder -> name
-            is Category -> IptvNames.cleanCategory(group)
+            is Category -> LiveTvRepository.groupLabel(group)
         }
 }
 
@@ -108,6 +108,69 @@ object LiveTvRepository {
 
     private const val PREFS_FAVOURITES = "iptv.live.favourites"
     private const val PREFS_PINNED = "iptv.live.pinned"
+    private const val PREFS_CUSTOM = "iptv.live.custom"
+
+    private val _custom = MutableStateFlow(LiveCustom())
+    /** Your changes to the playlists: hidden or renamed categories, their order, and hidden channels. */
+    val custom: StateFlow<LiveCustom> = _custom.asStateFlow()
+    private var customLoaded = false
+
+    private fun customNow(): LiveCustom {
+        if (!customLoaded) {
+            customLoaded = true
+            _custom.value = ServerStorage.read(PREFS_CUSTOM)?.let {
+                runCatching { iptvJson.decodeFromString(LiveCustom.serializer(), it) }.getOrNull()
+            } ?: LiveCustom()
+        }
+        return _custom.value
+    }
+
+    fun updateCustom(transform: (LiveCustom) -> LiveCustom) {
+        val next = transform(customNow())
+        _custom.value = next
+        ServerStorage.write(PREFS_CUSTOM, iptvJson.encodeToString(LiveCustom.serializer(), next))
+        recompute()
+    }
+
+    /** A category's name as shown: your name for it, or the cleaned-up one. */
+    fun groupLabel(group: String): String =
+        customNow().renamed[group] ?: NameTranslations.group(group) ?: IptvNames.cleanCategory(group)
+
+    /** Every loaded channel, before hiding and translating. */
+    fun allChannelsUnfiltered(): List<LiveChannel> = combine(_state.value.sources.mapNotNull { loaded[it.connectionId] })
+
+    fun hideGroup(group: String) = updateCustom { it.copy(hiddenGroups = it.hiddenGroups + group) }
+    fun unhideGroup(group: String) = updateCustom { it.copy(hiddenGroups = it.hiddenGroups - group) }
+    fun renameGroup(group: String, name: String) = updateCustom {
+        it.copy(renamed = if (name.isBlank()) it.renamed - group else it.renamed + (group to name.trim()))
+    }
+    fun hideChannel(channel: LiveChannel) = updateCustom { it.copy(hiddenChannels = it.hiddenChannels + favouriteKey(channel)) }
+    fun unhideChannel(key: String) = updateCustom { it.copy(hiddenChannels = it.hiddenChannels - key) }
+
+    /** Moves a category up (-1) or down (+1) in the list. */
+    fun moveGroup(group: String, delta: Int) {
+        val current = orderedGroups(_state.value.categories.map { it.first })
+        val i = current.indexOf(group).takeIf { it >= 0 } ?: return
+        val j = (i + delta).coerceIn(0, current.lastIndex)
+        if (i == j) return
+        val list = current.toMutableList().apply { add(j, removeAt(i)) }
+        updateCustom { it.copy(order = list) }
+    }
+
+    private fun orderedGroups(groups: List<String>): List<String> {
+        val order = customNow().order
+        if (order.isEmpty()) return groups
+        val rank = order.withIndex().associate { it.value to it.index }
+        return groups.sortedBy { rank[it] ?: (order.size + groups.indexOf(it)) }
+    }
+
+    private fun visible(list: List<LiveChannel>): List<LiveChannel> {
+        val c = customNow()
+        val shown = if (c.hiddenGroups.isEmpty() && c.hiddenChannels.isEmpty()) list
+        else list.filter { it.group !in c.hiddenGroups && favouriteKey(it) !in c.hiddenChannels }
+        if (!NameTranslations.channelsOn) return shown
+        return shown.map { ch -> NameTranslations.channel(ch.name)?.let { ch.copy(name = it) } ?: ch }
+    }
 
     private fun loadPinned(): List<String> =
         ServerStorage.read(PREFS_PINNED)?.split('\n')?.filter { it.isNotBlank() }.orEmpty()
@@ -140,7 +203,6 @@ object LiveTvRepository {
         saveFolders(current + (clean to keys))
     }
 
-    private const val CACHE_MAX_AGE_SEC = 12 * 3600L
     private const val PREFS_LAYOUT = "iptv.live.layout"
     private const val PREFS_FOLDERS = "iptv.live.folders"
     private val foldersSerializer = kotlinx.serialization.builtins.MapSerializer(
@@ -200,7 +262,7 @@ object LiveTvRepository {
 
     /**
      * Loads channels for every IPTV source not loaded yet (or all of them when [force]).
-     * Saved channel lists are shown straight away; lists older than [CACHE_MAX_AGE_SEC] are refreshed quietly behind them.
+     * Saved channel lists are shown straight away; lists older than the chosen refresh interval are refreshed quietly behind them.
      */
     fun refresh(force: Boolean = false) {
         if (loadJob?.isActive == true && !force) return
@@ -225,7 +287,9 @@ object LiveTvRepository {
                 connections.filter { it.id !in loaded }.forEach { c ->
                     val cached = LiveChannelCache.read(c) ?: return@forEach
                     loaded = loaded + (c.id to cached.second)
-                    if (cached.first > CACHE_MAX_AGE_SEC) stale += c
+                    loadedAt[c.id] = kotlin.time.Clock.System.now().epochSeconds - cached.first
+                    val maxAge = LiveTvBehaviour.maxAgeSec()
+                    if (maxAge != null && cached.first > maxAge) stale += c
                 }
             }
             val toLoad = connections.filter { force || it.id !in loaded }
@@ -241,6 +305,17 @@ object LiveTvRepository {
             recompute()
             if (stale.isNotEmpty()) quietReload(stale)
         }
+    }
+
+    /** Reloads, in the background, any list older than the refresh interval (the timer in [LiveTvBehaviour]). */
+    private val loadedAt = mutableMapOf<String, Long>()
+
+    fun refreshStale() {
+        val maxAge = LiveTvBehaviour.maxAgeSec() ?: return
+        if (loadJob?.isActive == true || backgroundJob?.isActive == true) return
+        val now = kotlin.time.Clock.System.now().epochSeconds
+        val stale = iptvConnections().filter { c -> c.id in loaded && now - (loadedAt[c.id] ?: 0L) > maxAge }
+        if (stale.isNotEmpty()) quietReload(stale)
     }
 
     private fun quietReload(connections: List<ServerConnection>) {
@@ -260,6 +335,7 @@ object LiveTvRepository {
         results.forEach { (c, result) ->
             result.onSuccess {
                 loaded = loaded + (c.id to it)
+                loadedAt[c.id] = kotlin.time.Clock.System.now().epochSeconds
                 runCatching { LiveChannelCache.write(c, it) }
             }.onFailure { e -> errors[c.id] = e.message ?: "Couldn't load channels" }
         }
@@ -359,7 +435,13 @@ object LiveTvRepository {
     /** Every channel of every source, combined (empty until the lists load). */
     fun allChannels(): List<LiveChannel> {
         if (loaded.isEmpty() && iptvConnections().isNotEmpty()) refresh()
-        return combine(_state.value.sources.mapNotNull { loaded[it.connectionId] })
+        return visible(combine(_state.value.sources.mapNotNull { loaded[it.connectionId] }))
+    }
+
+    /** Hidden channels, so they can be shown again. */
+    fun hiddenChannels(): List<LiveChannel> {
+        val keys = customNow().hiddenChannels
+        return combine(_state.value.sources.mapNotNull { loaded[it.connectionId] }).filter { favouriteKey(it) in keys }
     }
 
     fun searchAll(query: String, limit: Int = 30): List<LiveChannel> {
@@ -379,7 +461,7 @@ object LiveTvRepository {
             loaded[s.selectedSource].orEmpty()
         }
         val pc = tv.oboy.app.features.parental.ParentalControls
-        val base = rawBase.filter { !pc.isSourceLocked(it.connectionId) && !pc.isCategoryLocked(it.connectionId, it.group) && !pc.isChannelLocked(favouriteKey(it)) }
+        val base = visible(rawBase).filter { !pc.isSourceLocked(it.connectionId) && !pc.isCategoryLocked(it.connectionId, it.group) && !pc.isChannelLocked(favouriteKey(it)) }
         val allGroups = base.groupingBy { it.group }.eachCount()
         val genreOfGroup = allGroups.keys.associateWith { LiveGenre.of(it) }
         val genreCounts = allGroups.entries
@@ -416,7 +498,7 @@ object LiveTvRepository {
             it.copy(
                 groups = groups, channels = shown, totalChannels = base.size,
                 categoryCount = allGroups.size, genreCounts = genreCounts,
-                categories = allGroups.toList(),
+                categories = orderedGroups(allGroups.keys.toList()).map { g -> g to allGroups.getValue(g) },
             )
         }
     }
@@ -455,3 +537,11 @@ object LiveTvRepository {
         }
     }
 }
+
+@kotlinx.serialization.Serializable
+data class LiveCustom(
+    val hiddenGroups: Set<String> = emptySet(),
+    val renamed: Map<String, String> = emptyMap(),
+    val order: List<String> = emptyList(),
+    val hiddenChannels: Set<String> = emptySet(),
+)

@@ -7,6 +7,7 @@ import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material.icons.outlined.Layers
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -71,6 +72,13 @@ import kotlinx.datetime.toLocalDateTime
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.runtime.produceState
 import androidx.compose.material.icons.outlined.Replay
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.VisibilityOff
+import androidx.compose.material.icons.outlined.CalendarViewDay
+import androidx.compose.material.icons.outlined.NotificationAdd
+import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -103,8 +111,13 @@ object LiveTvPlayback {
     /** True while a channel up/down replaces the open player instead of stacking a new one. */
     var replacePlayer: Boolean = false
 
-    fun play(channel: LiveChannel) {
+    /** True when the person picked this copy themselves (from the "won't play" question). */
+    var userChose: Boolean = false
+        private set
+
+    fun play(channel: LiveChannel, userChose: Boolean = false) {
         current = channel
+        this.userChose = userChose
         _requests.tryEmit(channel)
     }
 
@@ -365,6 +378,16 @@ private fun LiveHomePage(
     ) {
         item { HomeEntry(Icons.Outlined.Apps, "All channels", "${state.totalChannels}") { LiveTvRepository.open(LiveView.All) } }
         item { HomeEntry(Icons.Filled.Favorite, "Favourites", state.favourites.size.takeIf { it > 0 }?.toString()) { LiveTvRepository.open(LiveView.Favourites) } }
+        item { HomeEntry(Icons.Outlined.CalendarViewDay, "TV guide", null) { TvGuide.show() } }
+        item {
+            val custom by LiveTvRepository.custom.collectAsState()
+            val hiddenCount = custom.hiddenGroups.size + custom.hiddenChannels.size
+            if (hiddenCount > 0) {
+                var showHidden by remember { mutableStateOf(false) }
+                HomeEntry(Icons.Outlined.VisibilityOff, "Hidden", "$hiddenCount") { showHidden = true }
+                if (showHidden) HiddenSheet(onDismiss = { showHidden = false })
+            }
+        }
         if (sportsCount > 0) {
             item { HomeEntry(Icons.Outlined.SportsSoccer, "Live sports now", null, highlight = true) { LiveTvRepository.open(LiveView.LiveSports) } }
         }
@@ -419,7 +442,7 @@ private fun LiveHomePage(
             item {
                 Text("CATEGORIES", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 14.dp))
-                Text("Long-press a category to pin it to your Library or add all its channels to Favourites or a folder.",
+                Text("Long-press a category to pin, rename, move or hide it, or add all its channels to Favourites or a folder.",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             if (state.layout == LiveLayout.GRID) {
@@ -460,7 +483,7 @@ private fun CategoryEntry(
     ) {
         Icon(icon, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
         Spacer(Modifier.width(if (compact) 10.dp else 16.dp))
-        Text(IptvNames.cleanCategory(group), style = if (compact) MaterialTheme.typography.bodyLarge else MaterialTheme.typography.titleMedium,
+        Text(LiveTvRepository.groupLabel(group), style = if (compact) MaterialTheme.typography.bodyLarge else MaterialTheme.typography.titleMedium,
             modifier = Modifier.weight(1f), maxLines = if (compact) 2 else 1, overflow = TextOverflow.Ellipsis)
         count?.let { Text("$it", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         if (!compact) Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -473,9 +496,13 @@ private fun CategoryEntry(
 private fun CategorySheet(group: String, state: LiveTvUiState, onDismiss: () -> Unit) {
     val count = state.categories.firstOrNull { it.first == group }?.second ?: LiveTvRepository.channelsInCategory(group).size
     var done by remember { mutableStateOf<String?>(null) }
-    androidx.compose.material3.ModalBottomSheet(onDismissRequest = onDismiss, containerColor = tv.oboy.app.core.ui.oboySheetColor()) {
-        Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 32.dp)) {
-            Text(IptvNames.cleanCategory(group), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+    androidx.compose.material3.ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = tv.oboy.app.core.ui.oboySheetColor(),
+    ) {
+        Column(Modifier.fillMaxWidth().verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(start = 20.dp, end = 20.dp, bottom = 32.dp)) {
+            Text(LiveTvRepository.groupLabel(group), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
             Text("$count channels", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.height(16.dp))
             val pinned = group in state.pinned
@@ -486,6 +513,37 @@ private fun CategorySheet(group: String, state: LiveTvUiState, onDismiss: () -> 
             }
             SheetAction(Icons.Filled.Favorite, "Add all to Favourites", "Every channel of this category goes into Favourites.") {
                 LiveTvRepository.favouriteCategory(group); done = "Added $count channels to Favourites."
+            }
+            var renaming by remember { mutableStateOf(false) }
+            SheetAction(Icons.Outlined.Edit, "Rename", "Give this category your own name. Leave it empty to go back to the original.") {
+                renaming = true
+            }
+            if (renaming) {
+                var name by remember { mutableStateOf(LiveTvRepository.groupLabel(group)) }
+                androidx.compose.material3.AlertDialog(
+                    onDismissRequest = { renaming = false },
+                    title = { Text("Rename category") },
+                    text = {
+                        androidx.compose.material3.OutlinedTextField(value = name, onValueChange = { name = it }, singleLine = true)
+                    },
+                    confirmButton = {
+                        androidx.compose.material3.TextButton(onClick = {
+                            LiveTvRepository.renameGroup(group, name); renaming = false; done = "Renamed."
+                        }) { Text("Save") }
+                    },
+                    dismissButton = { androidx.compose.material3.TextButton(onClick = { renaming = false }) { Text("Cancel") } },
+                )
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(vertical = 4.dp)) {
+                androidx.compose.material3.OutlinedButton(onClick = { LiveTvRepository.moveGroup(group, -1); done = "Moved up." }) {
+                    Icon(Icons.Filled.KeyboardArrowUp, null); Spacer(Modifier.width(4.dp)); Text("Move up")
+                }
+                androidx.compose.material3.OutlinedButton(onClick = { LiveTvRepository.moveGroup(group, 1); done = "Moved down." }) {
+                    Icon(Icons.Filled.KeyboardArrowDown, null); Spacer(Modifier.width(4.dp)); Text("Move down")
+                }
+            }
+            SheetAction(Icons.Outlined.VisibilityOff, "Hide category", "It disappears from Live TV, Home and the guide. Show it again from Live TV > Hidden.") {
+                LiveTvRepository.hideGroup(group); onDismiss()
             }
             Text("ADD ALL TO A FOLDER", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 14.dp, bottom = 4.dp))
@@ -788,7 +846,12 @@ private fun GuideSheet(ch: LiveChannel, onDismiss: () -> Unit) {
                     Text("Add to multiview")
                 }
             }
-            Spacer(Modifier.height(10.dp))
+            androidx.compose.material3.TextButton(onClick = { LiveTvRepository.hideChannel(ch); onDismiss() }) {
+                Icon(Icons.Outlined.VisibilityOff, null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(6.dp))
+                Text("Hide this channel")
+            }
+            Spacer(Modifier.height(4.dp))
             Text("Add to folder", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
             val key = LiveTvRepository.favouriteKey(ch)
             tv.oboy.app.core.ui.OboyLazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -843,8 +906,56 @@ private fun GuideSheet(ch: LiveChannel, onDismiss: () -> Unit) {
                             when {
                                 live -> Text("LIVE", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
                                 replayable -> Icon(Icons.Outlined.Replay, contentDescription = "Replay", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                                !past -> {
+                                    val reminders by ProgrammeReminders.list.collectAsState()
+                                    val on = reminders.any { it.channelKey == ch.key && it.startSec == p.startSec }
+                                    IconButton(onClick = {
+                                        val set = ProgrammeReminders.toggle(ch, p)
+                                        tv.oboy.app.core.ui.OboyToastController.show(
+                                            if (set) "Reminder set for ${clock(p.startSec)}" else "Reminder removed", 2000L,
+                                        )
+                                    }) {
+                                        Icon(
+                                            if (on) Icons.Filled.NotificationsActive else Icons.Outlined.NotificationAdd,
+                                            contentDescription = if (on) "Remove reminder" else "Remind me",
+                                            tint = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                }
                             }
                         }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Hidden categories and channels, each with a Show button. */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+private fun HiddenSheet(onDismiss: () -> Unit) {
+    val custom by LiveTvRepository.custom.collectAsState()
+    val channels = remember(custom) { LiveTvRepository.hiddenChannels() }
+    androidx.compose.material3.ModalBottomSheet(onDismissRequest = onDismiss, containerColor = tv.oboy.app.core.ui.oboySheetColor()) {
+        LazyColumn(Modifier.fillMaxWidth().heightIn(max = 560.dp), contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 32.dp)) {
+            item { Text("Hidden", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold) }
+            if (custom.hiddenGroups.isNotEmpty()) {
+                item { Text("CATEGORIES", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 12.dp)) }
+                items(custom.hiddenGroups.toList()) { g ->
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text(LiveTvRepository.groupLabel(g), modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        androidx.compose.material3.TextButton(onClick = { LiveTvRepository.unhideGroup(g) }) { Text("Show") }
+                    }
+                }
+            }
+            if (custom.hiddenChannels.isNotEmpty()) {
+                item { Text("CHANNELS", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 12.dp)) }
+                items(custom.hiddenChannels.toList()) { key ->
+                    val name = channels.firstOrNull { LiveTvRepository.favouriteKey(it) == key }?.name ?: key
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text(name, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        androidx.compose.material3.TextButton(onClick = { LiveTvRepository.unhideChannel(key) }) { Text("Show") }
                     }
                 }
             }

@@ -260,13 +260,18 @@ internal fun MainAppContent(
             )
         }
         val appUpdaterController = rememberAppUpdaterController()
+        androidx.compose.runtime.LaunchedEffect(Unit) { tv.oboy.app.features.iptv.LiveTvBehaviour.startAutoRefresh() }
         androidx.compose.runtime.LaunchedEffect(navController) {
             tv.oboy.app.features.iptv.LiveTvPlayback.requests.collectLatest { channel ->
                 tv.oboy.app.core.ui.OboyToastController.show(
                     if (channel.catchup != null) "Opening ${channel.catchup.title}…" else "Opening ${channel.name}…",
                     durationMillis = 1500L,
                 )
-                val tries = listOf(channel) + channel.alternatives
+                val choice = tv.oboy.app.features.iptv.LiveTvBehaviour.settings.value.failoverChoice
+                val chosenByUser = tv.oboy.app.features.iptv.LiveTvPlayback.userChose
+                val tries = if (choice == tv.oboy.app.features.iptv.FailoverChoice.SWITCH && !chosenByUser) {
+                    listOf(channel) + channel.alternatives
+                } else listOf(channel)
                 var lastError: Throwable? = null
                 for (candidate in tries) {
                     val resolved = try {
@@ -303,6 +308,12 @@ internal fun MainAppContent(
                     return@collectLatest
                 }
                 tv.oboy.app.features.iptv.LiveTvPlayback.replacePlayer = false
+                if (choice == tv.oboy.app.features.iptv.FailoverChoice.ASK && channel.alternatives.isNotEmpty()) {
+                    tv.oboy.app.features.iptv.LiveTvBehaviour.ask(
+                        tv.oboy.app.features.iptv.LiveTvBehaviour.Pending(channel, channel.alternatives, lastError?.message),
+                    )
+                    return@collectLatest
+                }
                 tv.oboy.app.core.ui.OboyToastController.show(
                     "Couldn't open ${channel.name}" + (lastError?.message?.let { ": $it" } ?: "."),
                     durationMillis = 4000L,
@@ -328,6 +339,8 @@ internal fun MainAppContent(
         }
         RewatchPromptHost()
         tv.oboy.app.features.sports.SportsPopupHost()
+        tv.oboy.app.features.iptv.ProgrammeReminderHost()
+        tv.oboy.app.features.iptv.LiveFailoverHost()
         tv.oboy.app.features.setup.SetupWizardHost()
         tv.oboy.app.features.multiview.MultiviewHost()
         if (ownsAppRuntime) {
@@ -2294,6 +2307,7 @@ internal fun MainAppContent(
 
             Box(Modifier.fillMaxSize().zIndex(12f)) {
                 tv.oboy.app.features.sports.SportsOverlayHost()
+                tv.oboy.app.features.iptv.TvGuideHost()
             }
 
             OboyToastHost(

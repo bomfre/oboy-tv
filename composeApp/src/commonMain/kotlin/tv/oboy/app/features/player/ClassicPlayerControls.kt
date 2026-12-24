@@ -31,6 +31,7 @@ import androidx.compose.material.icons.rounded.Forward10
 import androidx.compose.material.icons.rounded.Fullscreen
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Keyboard
+import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.Pause
@@ -70,6 +71,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.material3.MaterialTheme
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -210,6 +212,7 @@ private val shortcutList = listOf(
     "[ / ]" to "Playback speed",
     "N" to "Next episode",
     "I" to "Stream info",
+    "T" to "Sleep timer (Off, 15, 30, 60, 90, 120 min)",
     "H or ?" to "This list",
     "Esc" to "Leave full screen, then go back",
 )
@@ -423,6 +426,13 @@ internal fun PlayerScreenRuntime.ClassicPlayerControls(
                 rememberCastLauncher()?.let { cast ->
                     ClassicButton(Icons.Rounded.Cast, "Cast or mirror", act { cast() })
                 }
+                val sleepEnds = SleepTimer.endsAtSec.collectAsStateWithLifecycle().value
+                ClassicButton(
+                    Icons.Rounded.Bedtime,
+                    if (sleepEnds != null) "Sleep timer: ${SleepTimer.minutesLeft()} min left" else "Sleep timer",
+                    act { SleepTimer.cycle() },
+                    tint = if (sleepEnds != null) MaterialTheme.colorScheme.primary else Color.White,
+                )
                 ClassicButton(Icons.Rounded.Info, "Stream info", act { openStreamInfo() })
                 if (PlayerKeyBridge.desktop) ClassicButton(Icons.Rounded.Keyboard, "Keyboard shortcuts", act { showShortcutsDialog = true })
                 PlayerKeyBridge.toggleFullscreen?.let { full ->

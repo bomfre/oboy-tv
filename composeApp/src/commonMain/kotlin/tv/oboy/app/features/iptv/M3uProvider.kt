@@ -117,7 +117,7 @@ internal object M3uPlaylists {
     suspend fun get(connectionId: String, url: String, userAgent: String?): M3uPlaylist =
         cache.get("$connectionId|$url") {
             val text = IptvHttp.getText(url, userAgent?.takeIf { it.isNotBlank() }?.let { mapOf("User-Agent" to it) } ?: emptyMap())
-            M3uParser.parse(text)
+            M3uParser.parse(text).also { XmltvGuide.rememberPlaylistGuides(connectionId, it.guides) }
         }
 
     suspend fun refresh(connectionId: String) = cache.clear("$connectionId|")
