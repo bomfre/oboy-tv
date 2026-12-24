@@ -84,7 +84,7 @@ fun SportsHomeSection(modifier: Modifier = Modifier) {
             val one = myLive.firstOrNull() ?: myNext.firstOrNull() ?: featured.firstOrNull()
             if (one != null) {
                 Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    EventCard(one, settings.hideScores) { opened = one }
+                    SportsCardFor(settings, one) { opened = one }
                     Spacer(Modifier.width(12.dp))
                     TextButton(onClick = ::toggleExpanded) { Text("More games") }
                 }
@@ -114,14 +114,14 @@ fun SportsHomeSection(modifier: Modifier = Modifier) {
             }
             if (next.isNotEmpty()) {
                 tv.oboy.app.core.ui.OboyLazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    items(next, key = { "n" + it.key }) { e -> EventCard(e, settings.hideScores) { opened = e } }
+                    items(next, key = { "n" + it.key }) { e -> SportsCardFor(settings, e) { opened = e } }
                 }
             }
             if (myResults.isNotEmpty()) {
                 Text("Your teams · results", style = MaterialTheme.typography.titleSmall,
                     modifier = Modifier.padding(start = 16.dp, top = 12.dp, bottom = 6.dp))
                 tv.oboy.app.core.ui.OboyLazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    items(myResults, key = { "r" + it.key }) { e -> EventCard(e, settings.hideScores) { opened = e } }
+                    items(myResults, key = { "r" + it.key }) { e -> SportsCardFor(settings, e) { opened = e } }
                 }
             }
         }
@@ -129,9 +129,15 @@ fun SportsHomeSection(modifier: Modifier = Modifier) {
             Text(if (today.all { it.state == MatchState.POST }) "Today's results" else if (liveCount > featured.size) "More live and today" else "Today's games", style = MaterialTheme.typography.titleSmall,
                 modifier = Modifier.padding(start = 16.dp, top = 12.dp, bottom = 6.dp))
             tv.oboy.app.core.ui.OboyLazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                items(today, key = { "t" + it.key }) { e -> EventCard(e, settings.hideScores) { opened = e } }
+                items(today, key = { "t" + it.key }) { e -> SportsCardFor(settings, e) { opened = e } }
             }
         }
     }
     opened?.let { e -> EventSheet(e, settings.hideScores, onDismiss = { opened = null }) }
+}
+
+/** The card for a game in the user's chosen style (Settings > Sports > Event cards). */
+@androidx.compose.runtime.Composable
+internal fun SportsCardFor(settings: SportsSettings, e: SportEvent, onClick: () -> Unit) {
+    if (settings.bigCards) GameCard(e, settings.hideScores, 0, onClick) else EventCard(e, settings.hideScores, onClick)
 }

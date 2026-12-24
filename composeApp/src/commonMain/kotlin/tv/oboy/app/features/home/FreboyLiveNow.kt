@@ -47,11 +47,14 @@ import tv.oboy.app.features.iptv.LiveTvRepository
 
 /** Freboy TV layout: "Live now" with your favourite channels (or the first ones) and a clock. */
 @Composable
-internal fun FreboyLiveNow(modifier: Modifier = Modifier) {
+internal fun FreboyLiveNow(modifier: Modifier = Modifier, connectionId: String? = null) {
     val state by LiveTvRepository.state.collectAsState()
     LaunchedEffect(Unit) { LiveTvRepository.refresh() }
-    val channels = remember(state.favourites, state.sources, state.loading) {
-        LiveTvRepository.channelsFor(state.favourites).ifEmpty { LiveTvRepository.allChannels().take(20) }.take(30)
+    val channels = remember(state.favourites, state.sources, state.loading, connectionId) {
+        val mine = { list: List<tv.oboy.app.features.iptv.LiveChannel> ->
+            if (connectionId == null) list else list.filter { it.connectionId == connectionId }
+        }
+        mine(LiveTvRepository.channelsFor(state.favourites)).ifEmpty { mine(LiveTvRepository.allChannels()).take(20) }.take(30)
     }
     Column(modifier.fillMaxWidth().padding(top = 16.dp)) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -168,7 +171,8 @@ internal fun FreboyHomeHeader(modifier: Modifier = Modifier) {
             )
         }
         Spacer(Modifier.width(10.dp))
-        Text("Oboy TV", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = tokens.colors.textPrimary, modifier = Modifier.weight(1f))
+        HomeFilterPicker()
+        Spacer(Modifier.weight(1f))
         Box(
             Modifier.size(40.dp).clip(androidx.compose.foundation.shape.CircleShape).background(Color.White.copy(alpha = 0.08f))
                 .clickable { tv.oboy.app.features.sports.SportsOverlay.open() },

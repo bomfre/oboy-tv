@@ -83,7 +83,10 @@ fun OboySideMenu(
             .width(width)
             .background(
                 Brush.horizontalGradient(
-                    if (pinned) {
+                    if (pinned && tv.oboy.app.core.ui.LocalThemeStyle.current != tv.oboy.app.core.ui.ThemeStyle.STANDARD) {
+                        // Glass themes: a frosted pane rather than a solid strip.
+                        listOf(Color.White.copy(alpha = 0.10f), Color.White.copy(alpha = 0.06f))
+                    } else if (pinned) {
                         listOf(background, background)
                     } else if (expanded) {
                         listOf(background.copy(alpha = 0.98f), background.copy(alpha = 0.92f))

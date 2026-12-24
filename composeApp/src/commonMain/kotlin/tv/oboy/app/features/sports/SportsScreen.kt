@@ -205,14 +205,27 @@ fun SportsScreen(onBack: () -> Unit) {
                 }
             }
             item(key = "tabs") {
-                Row(Modifier.padding(horizontal = 16.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    SportsTab.entries.forEach { t ->
+                // Scrolls sideways when the tabs don't fit, so none gets squeezed.
+                tv.oboy.app.core.ui.OboyLazyRow(
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    items(SportsTab.entries.size) { i ->
+                        val t = SportsTab.entries[i]
                         val on = t == tab
                         Box(
                             Modifier.clip(RoundedCornerShape(50))
                                 .background(if (on) Color.White else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
                                 .clickable { tab = t }.padding(horizontal = 20.dp, vertical = 10.dp),
-                        ) { Text(t.label, color = if (on) Color.Black else MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold) }
+                        ) {
+                            Text(
+                                t.label,
+                                color = if (on) Color.Black else MaterialTheme.colorScheme.onSurface,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                softWrap = false,
+                            )
+                        }
                     }
                 }
             }

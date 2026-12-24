@@ -1,5 +1,6 @@
 package tv.oboy.app.features.sports
 
+import androidx.compose.runtime.collectAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -114,7 +115,11 @@ private fun LazyListScope.gameRow(
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             items(list.take(60), key = { key + "_" + it.key }) { e ->
-                GameCard(e, settings.hideScores, channelsOf(e).size) { onOpen(e) }
+                if (settings.bigCards) {
+                    GameCard(e, settings.hideScores, channelsOf(e).size) { onOpen(e) }
+                } else {
+                    EventCard(e, settings.hideScores) { onOpen(e) }
+                }
             }
         }
     }
@@ -151,8 +156,10 @@ internal fun startBadge(e: SportEvent): String {
 /** Picture for a game: the two teams' colours split across the card, crests and the score or "vs". */
 @Composable
 private fun MatchArt(e: SportEvent, hideScores: Boolean, big: Boolean, modifier: Modifier = Modifier) {
-    val left = sideColor(e.home, Color(0xFF2B3446))
-    val right = sideColor(e.away, Color(0xFF3A2430))
+    val colours = SportsRepository.settings.collectAsState().value.teamColours
+    val left = if (colours == "off") Color(0xFF2B3446) else sideColor(e.home, Color(0xFF2B3446))
+    val right = if (colours == "off") Color(0xFF3A2430) else sideColor(e.away, Color(0xFF3A2430))
+    val shade = when (colours) { "full" -> 0f; "off" -> 0.22f; else -> 0.38f }
     Box(modifier.clip(RoundedCornerShape(if (big) 18.dp else 12.dp))) {
         Canvas(Modifier.fillMaxSize()) {
             drawRect(right)
@@ -160,7 +167,7 @@ private fun MatchArt(e: SportEvent, hideScores: Boolean, big: Boolean, modifier:
                 moveTo(0f, 0f); lineTo(size.width * 0.58f, 0f); lineTo(size.width * 0.42f, size.height); lineTo(0f, size.height); close()
             }
             drawPath(p, left)
-            drawRect(Color.Black.copy(alpha = 0.22f))
+            drawRect(Color.Black.copy(alpha = shade))
             drawLine(Color.White.copy(alpha = 0.18f), Offset(size.width * 0.58f, 0f), Offset(size.width * 0.42f, size.height), strokeWidth = 3f)
         }
         val crest = if (big) 74.dp else 44.dp
@@ -211,7 +218,7 @@ private fun TeamMark(side: Side, size: androidx.compose.ui.unit.Dp) {
 }
 
 @Composable
-private fun GameCard(e: SportEvent, hideScores: Boolean, channels: Int, onClick: () -> Unit) {
+internal fun GameCard(e: SportEvent, hideScores: Boolean, channels: Int, onClick: () -> Unit) {
     Column(Modifier.width(190.dp).clip(RoundedCornerShape(12.dp)).clickable(onClick = onClick)) {
         MatchArt(e, hideScores, big = false, modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f))
         Spacer(Modifier.height(6.dp))

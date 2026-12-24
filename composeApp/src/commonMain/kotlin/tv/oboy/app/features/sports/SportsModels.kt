@@ -119,7 +119,12 @@ data class SportsSettings(
     val scoresOverPlayer: Boolean = true,
     /** Sports channels: null finds them by category name; otherwise only these channel keys count. */
     val sportsChannelKeys: List<String>? = null,
+    /** Event cards: "big" (both teams in their colours with crests) or "classic" (the smaller card). */
+    val cardStyle: String = "big",
+    /** How strongly big cards are painted in the teams' colours: "off", "subtle" or "full". */
+    val teamColours: String = "subtle",
 ) {
+    val bigCards: Boolean get() = cardStyle != "classic"
     val enabledLeagues: Set<String> get() = leagues ?: Leagues.filter { it.defaultOn }.map { it.id }.toSet()
     fun follows(league: String, teamId: String) = teams.any { it.league == league && it.id == teamId }
     fun followsEvent(e: SportEvent) = teams.any { it.league == e.league.id && e.involves(it.id) }

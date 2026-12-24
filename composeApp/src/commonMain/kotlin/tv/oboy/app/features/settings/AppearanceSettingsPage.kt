@@ -65,6 +65,16 @@ internal fun LazyListScope.appearanceSettingsContent(
             isTablet = isTablet,
         ) {
             SettingsGroup(isTablet = isTablet) {
+                AppearanceThemeStylePicker(isTablet = isTablet)
+            }
+        }
+    }
+    item(key = "appearance_colours") {
+        SettingsSection(
+            title = "Colour",
+            isTablet = isTablet,
+        ) {
+            SettingsGroup(isTablet = isTablet) {
                 AppearanceThemePicker(
                     isTablet = isTablet,
                     selectedTheme = selectedTheme,

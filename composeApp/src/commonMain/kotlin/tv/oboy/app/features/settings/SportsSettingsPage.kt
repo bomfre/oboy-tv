@@ -1,6 +1,19 @@
 package tv.oboy.app.features.settings
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Shield
+import androidx.compose.material3.Icon
+import androidx.compose.material3.RadioButton
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -104,6 +117,31 @@ private fun SportsSettingsBody() {
         ToggleRow("Hide scores", "No spoilers: results stay hidden until you choose to see them", settings.hideScores) { on ->
             SportsRepository.updateSettings { it.copy(hideScores = on) }
         }
+        SectionLabel("Event cards")
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            CardStyleOption(
+                title = "Classic", text = "Classic is the smaller card.", big = false,
+                selected = !settings.bigCards, modifier = Modifier.weight(1f),
+            ) { SportsRepository.updateSettings { it.copy(cardStyle = "classic") } }
+            CardStyleOption(
+                title = "Big", text = "Big cards show both teams in their colours with their crests.", big = true,
+                selected = settings.bigCards, modifier = Modifier.weight(1f),
+            ) { SportsRepository.updateSettings { it.copy(cardStyle = "big") } }
+        }
+        SectionLabel("Team colours")
+        Text(
+            "How strongly big cards are painted in the teams' colours.",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf("off" to "Off", "subtle" to "Subtle", "full" to "Full").forEach { (key, label) ->
+                FilterChip(
+                    selected = settings.teamColours == key,
+                    onClick = { SportsRepository.updateSettings { it.copy(teamColours = key) } },
+                    label = { Text(label) },
+                )
+            }
+        }
         Text(
             "Alerts and pop-ups follow the teams under Following. Home layout (sports first or films first) is in Settings > Layout > Home.",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -167,5 +205,58 @@ private fun ChannelPicker(chosen: List<String>) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
             }
         }
+    }
+}
+
+@Composable
+private fun CardStyleOption(
+    title: String,
+    text: String,
+    big: Boolean,
+    selected: Boolean,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
+    val accent = MaterialTheme.colorScheme.primary
+    Column(
+        modifier.clip(RoundedCornerShape(16.dp))
+            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f))
+            .border(2.dp, if (selected) accent else androidx.compose.ui.graphics.Color.Transparent, RoundedCornerShape(16.dp))
+            .clickable(onClick = onClick)
+            .padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        // A small picture of the card style.
+        Row(
+            Modifier.fillMaxWidth().height(64.dp).clip(RoundedCornerShape(10.dp)),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (big) {
+                Box(Modifier.weight(1f).fillMaxHeight().background(androidx.compose.ui.graphics.Color(0xFFB71C1C)), contentAlignment = Alignment.Center) {
+                    Icon(Icons.Filled.Shield, null, tint = androidx.compose.ui.graphics.Color.White)
+                }
+                Box(Modifier.weight(1f).fillMaxHeight().background(androidx.compose.ui.graphics.Color(0xFF1A4FD8)), contentAlignment = Alignment.Center) {
+                    Icon(Icons.Filled.Shield, null, tint = androidx.compose.ui.graphics.Color.White)
+                }
+            } else {
+                Column(
+                    Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.White.copy(alpha = 0.10f)).padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
+                ) {
+                    repeat(2) { i ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.size(12.dp).clip(CircleShape).background(androidx.compose.ui.graphics.Color.White.copy(alpha = 0.5f)))
+                            Spacer(Modifier.width(6.dp))
+                            Box(Modifier.width(if (i == 0) 70.dp else 52.dp).height(8.dp).clip(RoundedCornerShape(4.dp)).background(androidx.compose.ui.graphics.Color.White.copy(alpha = 0.5f)))
+                        }
+                    }
+                }
+            }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            RadioButton(selected = selected, onClick = onClick)
+            Text(title, style = MaterialTheme.typography.titleSmall)
+        }
+        Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
