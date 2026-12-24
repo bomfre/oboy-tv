@@ -2,6 +2,7 @@ package tv.oboy.app.features.watched
 
 import co.touchlab.kermit.Logger
 import tv.oboy.app.core.auth.AuthRepository
+import tv.oboy.app.core.sync.SyncManager
 import tv.oboy.app.core.auth.AuthState
 import tv.oboy.app.core.media.isEpisodicType
 import tv.oboy.app.core.tracking.ensureTrackingProvidersRegistered
@@ -1299,6 +1300,18 @@ object WatchedRepository {
             currentProfileId,
             json.encodeToString(storedPayload),
         )
+    }
+
+    /** Sends the marks whose own push failed, for example while offline. */
+    suspend fun sendUnsent(profileId: Int) {
+        if (!SyncManager.canSync() || activeSource.providerId != null || profileId != currentProfileId) return
+        val operationGeneration = profileGeneration
+        val items = itemsStore.read { oboyItems, _, dirtyOboyKeys, _ -> dirtyOboyKeys.mapNotNull(oboyItems::get) }
+            .filterNot(ServerWatched::isServerItem)
+        items.chunked(watchedItemsPageSize).forEach { page ->
+            syncAdapter.push(profileId = profileId, items = page)
+            recordSuccessfulPush(profileId = profileId, operationGeneration = operationGeneration, items = page)
+        }
     }
 
     private fun recordSuccessfulPush(

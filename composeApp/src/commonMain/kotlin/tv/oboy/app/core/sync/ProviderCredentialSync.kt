@@ -92,6 +92,7 @@ object ProviderCredentialSync {
         val credentialScope = currentScope(profileId) ?: return@withLock false
         try {
             val localSnapshot = currentSnapshot(profileId)
+            if (UnsentChanges.has("keys", profileId)) pushSnapshot(localSnapshot)
             val rows = pullRows(profileId)
             requireCurrentScope(credentialScope)
             val remoteSnapshot = localSnapshot.mergeRemote(rows)
@@ -132,10 +133,12 @@ object ProviderCredentialSync {
     }
 
     private suspend fun pushSnapshot(snapshot: ProviderCredentialSnapshot) {
-        SupabaseProvider.client.postgrest.rpc(
-            function = "sync_push_provider_credentials",
-            parameters = credentialParams(snapshot),
-        )
+        UnsentChanges.sending("keys", snapshot.profileId) {
+            SupabaseProvider.client.postgrest.rpc(
+                function = "sync_push_provider_credentials",
+                parameters = credentialParams(snapshot),
+            )
+        }
         log.d { "Pushed ${snapshot.values.size} credentials for profile ${snapshot.profileId}" }
     }
 

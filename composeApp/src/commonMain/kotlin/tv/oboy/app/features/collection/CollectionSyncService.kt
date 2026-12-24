@@ -2,6 +2,7 @@ package tv.oboy.app.features.collection
 
 import co.touchlab.kermit.Logger
 import tv.oboy.app.core.auth.AuthRepository
+import tv.oboy.app.core.sync.UnsentChanges
 import tv.oboy.app.core.auth.AuthState
 import tv.oboy.app.core.network.SupabaseProvider
 import tv.oboy.app.core.sync.putSyncOriginClientId
@@ -48,6 +49,10 @@ object CollectionSyncService {
 
     suspend fun pullFromServer(profileId: Int) {
         if (ProfileRepository.activeProfileId != profileId) return
+        if (UnsentChanges.has("collections", profileId)) {
+            send(profileId)
+            return
+        }
         runCatching {
             val params = buildJsonObject {
                 put("p_profile_id", profileId)
@@ -125,21 +130,25 @@ object CollectionSyncService {
         }
     }
 
-    private suspend fun pushToRemote(profileId: Int) {
-        runCatching {
-            if (ProfileRepository.activeProfileId != profileId) return@runCatching
-            val collectionsJson = CollectionRepository.exportToJson()
-            if (ProfileRepository.activeProfileId != profileId) return@runCatching
-            val jsonElement = runCatching {
-                json.parseToJsonElement(collectionsJson)
-            }.getOrDefault(JsonArray(emptyList()))
-
-            val params = buildJsonObject {
+    private suspend fun send(profileId: Int) {
+        if (ProfileRepository.activeProfileId != profileId) return
+        val collectionsJson = CollectionRepository.exportToJson()
+        if (ProfileRepository.activeProfileId != profileId) return
+        val jsonElement = runCatching {
+            json.parseToJsonElement(collectionsJson)
+        }.getOrDefault(JsonArray(emptyList()))
+        UnsentChanges.sending("collections", profileId) {
+            SupabaseProvider.client.postgrest.rpc("sync_push_collections", buildJsonObject {
                 put("p_profile_id", profileId)
                 put("p_collections_json", jsonElement)
                 putSyncOriginClientId()
-            }
-            SupabaseProvider.client.postgrest.rpc("sync_push_collections", params)
+            })
+        }
+    }
+
+    private suspend fun pushToRemote(profileId: Int) {
+        runCatching {
+            send(profileId)
             log.d { "pushToRemote — success" }
         }.onFailure { e ->
             log.e(e) { "pushToRemote — FAILED" }

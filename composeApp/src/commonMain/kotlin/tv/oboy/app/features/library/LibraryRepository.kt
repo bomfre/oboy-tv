@@ -2,6 +2,7 @@ package tv.oboy.app.features.library
 
 import co.touchlab.kermit.Logger
 import tv.oboy.app.core.auth.AuthRepository
+import tv.oboy.app.core.sync.SyncManager
 import tv.oboy.app.core.auth.AuthState
 import tv.oboy.app.core.tracking.ensureTrackingProvidersRegistered
 import tv.oboy.app.features.addons.ADDON_LIBRARY_RESOURCE
@@ -263,6 +264,33 @@ object LibraryRepository {
             } catch (error: Throwable) {
                 log.e(error) { "Failed to pull library from server" }
             }
+        }
+    }
+
+    /** Sends the changes whose own push failed, for example while offline. */
+    suspend fun sendUnsent(profileId: Int) {
+        if (!SyncManager.canSync()) return
+        oboySyncMutex.withLock {
+            activeOperationToken(profileId) ?: return@withLock
+            val snapshot = localState.snapshot()
+            if (snapshot.hasPendingPush) sendPending(snapshot)
+        }
+    }
+
+    private suspend fun sendPending(snapshot: LibraryLocalSnapshot) {
+        val profileId = snapshot.token.profileId
+        val itemsByKey = snapshot.items.associateBy { item ->
+            libraryItemKey(item.id, item.type)
+        }
+        val upsertItems = snapshot.pendingUpsertKeys.mapNotNull { key ->
+            itemsByKey[libraryItemKey(key.contentId, key.contentType)]
+        }.filterNot { ServerItemRef.isServerId(it.id) }
+        syncAdapter.pushItems(profileId, upsertItems)
+        syncAdapter.deleteItems(profileId, snapshot.pendingDeleteKeys.filterNot { ServerItemRef.isServerId(it.contentId) })
+        localState.markPushCompleted(snapshot)?.let(::persist)
+        log.i {
+            "Library delta push completed profile=$profileId " +
+                "upserts=${upsertItems.size} deletes=${snapshot.pendingDeleteKeys.size}"
         }
     }
 
@@ -672,19 +700,7 @@ object LibraryRepository {
                     return@withLock
                 }
                 runCatching {
-                    val itemsByKey = snapshot.items.associateBy { item ->
-                        libraryItemKey(item.id, item.type)
-                    }
-                    val upsertItems = snapshot.pendingUpsertKeys.mapNotNull { key ->
-                        itemsByKey[libraryItemKey(key.contentId, key.contentType)]
-                    }.filterNot { ServerItemRef.isServerId(it.id) }
-                    syncAdapter.pushItems(profileId, upsertItems)
-                    syncAdapter.deleteItems(profileId, snapshot.pendingDeleteKeys.filterNot { ServerItemRef.isServerId(it.contentId) })
-                    localState.markPushCompleted(snapshot)?.let(::persist)
-                    log.i {
-                        "Library delta push completed profile=$profileId " +
-                            "upserts=${upsertItems.size} deletes=${snapshot.pendingDeleteKeys.size}"
-                    }
+                    sendPending(snapshot)
                 }.onFailure { error ->
                     if (error is CancellationException) throw error
                     log.e(error) {

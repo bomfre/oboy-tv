@@ -115,6 +115,10 @@ object ProfileSettingsSync {
                 log.d { "pull(profileId=$profileId) — skipped because profile is no longer active" }
                 return@withLock false
             }
+            if (UnsentChanges.has("settings", profileId)) {
+                pushToRemoteLocked(profileId, exportSettingsBlob())
+                return@withLock false
+            }
             isServerSyncInFlight = true
             try {
                 val localBlob = exportSettingsBlob()
@@ -246,7 +250,9 @@ object ProfileSettingsSync {
             put("p_settings_json", json.encodeToJsonElement(MobileProfileSettingsBlob.serializer(), blob))
             putSyncOriginClientId()
         }
-        SupabaseProvider.client.postgrest.rpc("sync_push_profile_settings_blob", params)
+        UnsentChanges.sending("settings", profileId) {
+            SupabaseProvider.client.postgrest.rpc("sync_push_profile_settings_blob", params)
+        }
         log.d { "pushToRemoteLocked(profileId=$profileId) — success" }
     }
 

@@ -2721,6 +2721,11 @@
     <string name="settings_account_change_password">Change password</string>
     <string name="settings_account_password_changed">Password changed.</string>
     <string name="settings_account_sign_in_or_create">Sign in or create an account</string>
+    <string name="settings_account_sync_now">Sync now</string>
+    <string name="settings_account_sync_description">Your devices sync by themselves. Tap to get the latest changes right away.</string>
+    <string name="settings_account_sync_busy">Syncing…</string>
+    <string name="settings_account_sync_done">Everything is up to date.</string>
+    <string name="settings_account_sync_failed">Couldn’t sync everything. Check your connection and try again.</string>
     <string name="settings_account_guest_description">You are using Oboy TV without an account, so everything stays on this device. With an account, your sources, settings, lists and watch progress are the same on all your devices. What is on this device now is added to it.</string>
     <string name="settings_account_unavailable">Everything stays on this device.</string>
 </resources>
