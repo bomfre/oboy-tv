@@ -7,9 +7,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.material3.Button
+import tv.oboy.app.core.ui.controls.Button
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
+import tv.oboy.app.core.ui.controls.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -264,7 +264,7 @@ private fun TmdbApiKeyRow(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
         ) {
-            androidx.compose.material3.OutlinedButton(
+            tv.oboy.app.core.ui.controls.OutlinedButton(
                 onClick = {
                     testing = true
                     testScope.launch {

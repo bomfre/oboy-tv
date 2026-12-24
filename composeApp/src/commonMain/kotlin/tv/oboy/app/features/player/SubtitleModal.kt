@@ -192,7 +192,7 @@ fun SubtitleModal(
                     )
                     if (onDownloadSubtitles != null) {
                         androidx.compose.foundation.layout.Spacer(Modifier.width(16.dp))
-                        androidx.compose.material3.FilledTonalButton(onClick = onDownloadSubtitles) {
+                        tv.oboy.app.core.ui.controls.FilledTonalButton(onClick = onDownloadSubtitles) {
                             androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Default.Download, null)
                             androidx.compose.foundation.layout.Spacer(Modifier.width(6.dp))
                             Text("Download subtitles")

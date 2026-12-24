@@ -1,5 +1,6 @@
 package tv.oboy.app.features.profiles
 
+import tv.oboy.app.core.tv.tvOnlyIndication
 import tv.oboy.app.core.ui.oboyHorizontalScroll
 
 import androidx.compose.animation.AnimatedVisibility
@@ -205,7 +206,7 @@ fun ProfileSwitcherTab(
             .onGloballyPositioned { triggerCoordinates = it }
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
-                indication = null,
+                indication = tvOnlyIndication(),
                 onClick = onClick,
             )
             .pointerInput(profiles, activeProfile?.profileIndex) {
@@ -537,7 +538,7 @@ private fun PopupAddProfileBubble(
             .clip(tokens.shapes.compactCard)
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
-                indication = null,
+                indication = tvOnlyIndication(),
                 onClick = onClick,
             )
             .padding(OboyTokens.Space.s4),
@@ -631,7 +632,7 @@ private fun PopupProfileBubble(
             .clip(tokens.shapes.compactCard)
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
-                indication = null,
+                indication = tvOnlyIndication(),
                 onClick = onClick,
             )
             .padding(OboyTokens.Space.s4),

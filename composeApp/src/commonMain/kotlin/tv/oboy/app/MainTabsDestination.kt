@@ -1,5 +1,7 @@
 package tv.oboy.app
 
+import androidx.compose.foundation.background
+import tv.oboy.app.core.tv.tvLeftOpens
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.PaddingValues
@@ -73,11 +75,16 @@ internal fun MainTabsDestination(
     onProfileSelected: (OboyProfile) -> Unit,
     onAddProfileRequested: () -> Unit,
 ) {
+    val sideMenu = remember { tv.oboy.app.core.tv.TvSidePane() }
+    val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
+    val pageFocus = remember { androidx.compose.ui.focus.FocusRequester() }
     // iPhone apps don't close themselves: an edge swipe only leads from another tab back to Home.
-    if (isIos) {
-        PlatformBackHandler(enabled = rootRouteActive && selectedTab != AppScreenTab.Home) { onTabSelected(AppScreenTab.Home) }
-    } else {
-        PlatformBackHandler(enabled = rootRouteActive, onBack = onBack)
+    PlatformBackHandler(enabled = rootRouteActive && (!isIos || selectedTab != AppScreenTab.Home)) {
+        when {
+            isIos -> onTabSelected(AppScreenTab.Home)
+            // On a TV, Back first goes to the menu, and from there Home or out of the app.
+            !tv.oboy.app.core.tv.DeviceMode.isTv || sideMenu.isOpen || !sideMenu.open() -> onBack()
+        }
     }
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
@@ -212,6 +219,12 @@ internal fun MainTabsDestination(
                     LocalOboyNavBarScrollState provides navBarScrollState,
                     tv.oboy.app.core.ui.LocalVerticalBarWidth provides if (useSideMenu) tv.oboy.app.core.tv.SideMenuCollapsedWidth else 0.dp,
                 ) {
+                    tv.oboy.app.core.tv.TvFocusKeeper(
+                        modifier = Modifier.fillMaxSize().tvLeftOpens(focusManager, sideMenu::open),
+                        active = rootRouteActive && initialHomeReady && !sideMenu.isOpen,
+                        requester = pageFocus,
+                        remembers = false,
+                    ) {
                     AppTabHost(
                         selectedTab = selectedTab,
                         requests = requests,
@@ -224,7 +237,6 @@ internal fun MainTabsDestination(
                             .padding(innerPadding)
                             .padding(start = if (useSideMenu) tv.oboy.app.core.tv.SideMenuCollapsedWidth else 0.dp),
                     )
-                }
 
                 // Follows the tab bar's own spacing: the classic bar takes its space through innerPadding.
                 CompositionLocalProvider(LocalOboyBottomNavigationOverlayPadding provides tabBarOverlay) {
@@ -235,15 +247,28 @@ internal fun MainTabsDestination(
                             .padding(bottom = oboySafeBottomPadding(6.dp)),
                     )
                 }
+                    }
+                }
 
                 if (useSideMenu) {
+                    if (tv.oboy.app.core.tv.DeviceMode.isTv && sideMenu.isOpen && !freboyRail) {
+                        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.55f)))
+                    }
+                    val select: (AppScreenTab) -> Unit = { tab ->
+                        val samePage = tab == selectedTab
+                        onTabSelected(tab)
+                        if (tv.oboy.app.core.tv.DeviceMode.isTv) {
+                            if (samePage) pageFocus.requestFocus()
+                            sideMenu.close()
+                        }
+                    }
                     val menuItems = listOf(
-                        tv.oboy.app.core.tv.SideMenuItem(stringResource(Res.string.compose_nav_home), selectedTab == AppScreenTab.Home, { onTabSelected(AppScreenTab.Home) }, icon = Icons.Filled.Home),
-                        tv.oboy.app.core.tv.SideMenuItem("Live TV", selectedTab == AppScreenTab.LiveTv, { onTabSelected(AppScreenTab.LiveTv) }, icon = Icons.Filled.LiveTv),
-                        tv.oboy.app.core.tv.SideMenuItem(stringResource(Res.string.compose_nav_music), selectedTab == AppScreenTab.Music, { onTabSelected(AppScreenTab.Music) }, drawable = Res.drawable.sidebar_music),
+                        tv.oboy.app.core.tv.SideMenuItem(stringResource(Res.string.compose_nav_home), selectedTab == AppScreenTab.Home, { select(AppScreenTab.Home) }, icon = Icons.Filled.Home),
+                        tv.oboy.app.core.tv.SideMenuItem("Live TV", selectedTab == AppScreenTab.LiveTv, { select(AppScreenTab.LiveTv) }, icon = Icons.Filled.LiveTv),
+                        tv.oboy.app.core.tv.SideMenuItem(stringResource(Res.string.compose_nav_music), selectedTab == AppScreenTab.Music, { select(AppScreenTab.Music) }, drawable = Res.drawable.sidebar_music),
                         // The side menu has room for both, and a remote reaches Search most easily here.
-                        tv.oboy.app.core.tv.SideMenuItem(stringResource(Res.string.compose_nav_search), selectedTab == AppScreenTab.Search, { onTabSelected(AppScreenTab.Search) }, drawable = Res.drawable.sidebar_search),
-                        tv.oboy.app.core.tv.SideMenuItem(stringResource(Res.string.compose_nav_library), selectedTab == AppScreenTab.Library, { onTabSelected(AppScreenTab.Library) }, drawable = Res.drawable.sidebar_library),
+                        tv.oboy.app.core.tv.SideMenuItem(stringResource(Res.string.compose_nav_search), selectedTab == AppScreenTab.Search, { select(AppScreenTab.Search) }, drawable = Res.drawable.sidebar_search),
+                        tv.oboy.app.core.tv.SideMenuItem(stringResource(Res.string.compose_nav_library), selectedTab == AppScreenTab.Library, { select(AppScreenTab.Library) }, drawable = Res.drawable.sidebar_library),
                     )
                     val railItems = if (freboyRail) {
                         menuItems + tv.oboy.app.core.tv.SideMenuItem(
@@ -254,12 +279,14 @@ internal fun MainTabsDestination(
                         menuItems
                     }
                     val footerItems = listOf(
-                        tv.oboy.app.core.tv.SideMenuItem(stringResource(Res.string.compose_nav_profile), selectedTab == AppScreenTab.Settings, { onTabSelected(AppScreenTab.Settings) }, icon = androidx.compose.material.icons.Icons.Filled.Person),
+                        tv.oboy.app.core.tv.SideMenuItem(stringResource(Res.string.compose_nav_profile), selectedTab == AppScreenTab.Settings, { select(AppScreenTab.Settings) }, icon = androidx.compose.material.icons.Icons.Filled.Person),
                     )
                     tv.oboy.app.core.tv.OboySideMenu(
                         items = railItems,
                         footer = footerItems,
                         pinned = freboyRail,
+                        pane = sideMenu,
+                        onRight = { pageFocus.requestFocus() },
                         modifier = Modifier.align(Alignment.CenterStart),
                     )
                 }

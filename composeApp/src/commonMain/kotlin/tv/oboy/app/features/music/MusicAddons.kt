@@ -118,9 +118,15 @@ object MusicAddons {
      * Finds a playable link for [track] by asking the addons in the order of [musicAddonOrder].
      * [failedLinks] counts the links of an addon that didn't play for this song: after one, a lower quality
      * is asked for, and after two the addon is passed over. [patient] gives addons that didn't answer a
-     * second, longer chance, since a small server can need most of a minute to wake up.
+     * second, longer chance, since a small server can need most of a minute to wake up. With [toKeep] the
+     * link is for a download, so addons that only allow listening aren't asked.
      */
-    internal suspend fun lookUp(track: MusicTrack, failedLinks: Map<String, Int> = emptyMap(), patient: Boolean = true): MusicLookup {
+    internal suspend fun lookUp(
+        track: MusicTrack,
+        failedLinks: Map<String, Int> = emptyMap(),
+        patient: Boolean = true,
+        toKeep: Boolean = false,
+    ): MusicLookup {
         val problems = linkedMapOf<String, String>()
         suspend fun ask(addon: MusicAddon, timeoutMs: Long): MusicStream? {
             val answer = attempt {
@@ -135,7 +141,9 @@ object MusicAddons {
             }
             return null
         }
-        val order = musicAddonOrder(track, _addons.value, MusicPreferences.settings.value.strictAddonOrder)
+        val (order, listenOnly) = musicAddonOrder(track, _addons.value, MusicPreferences.settings.value.strictAddonOrder)
+            .partition { !toKeep || it.allowsDownloads }
+        listenOnly.forEach { problems[it.name] = "It doesn't allow downloads." }
         val (usable, spent) = order.partition { (failedLinks[it.source] ?: 0) < 2 }
         spent.forEach { problems[it.name] = "It has the song, but its link doesn't play." }
         for (addon in usable) ask(addon, ADDON_TIMEOUT_MS)?.let { return MusicLookup(it) }

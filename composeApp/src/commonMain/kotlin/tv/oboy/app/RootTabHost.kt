@@ -1,5 +1,6 @@
 package tv.oboy.app
 
+import tv.oboy.app.core.tv.TvFocusKeeper
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -87,7 +88,9 @@ private fun RootTabPane(
             Box(
                 Modifier.fillMaxSize()
                     .graphicsLayer()
-                    .focusProperties { canFocus = active }
+                    // Only ever takes focus away: a plain `canFocus = true` would also make the page's own
+                    // containers take it, and then nothing on the page shows the remote's highlight.
+                    .focusProperties { if (!active) canFocus = false }
                     .pointerInput(active) {
                         if (!active) {
                             awaitPointerEventScope {
@@ -99,7 +102,8 @@ private fun RootTabPane(
                     }
                     .then(if (active) Modifier else Modifier.clearAndSetSemantics {}),
             ) {
-                content(tab)
+                // Each tab keeps its own place for the remote.
+                TvFocusKeeper(Modifier.fillMaxSize(), active = active, propagateMinConstraints = true, settles = true) { content(tab) }
             }
         }
     }

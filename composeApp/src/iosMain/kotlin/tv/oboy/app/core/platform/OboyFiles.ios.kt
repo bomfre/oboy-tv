@@ -106,7 +106,6 @@ internal actual object OboyFiles {
 
     // An iPhone app always writes inside its own space, so there is nothing to allow.
     actual fun hasAllFilesAccess(): Boolean = true
-    actual fun requestAllFilesAccess() {}
 
     private fun appFolder(folder: String) =
         "$library/Application Support/oboy/${folder.replace(unsafeNameCharacters, "_")}"
@@ -197,3 +196,6 @@ private fun shrunkJpeg(image: UIImage): ByteArray? {
     UIGraphicsEndImageContext()
     return UIImageJPEGRepresentation(small ?: image, 0.9)?.toByteArray()
 }
+
+@Composable
+internal actual fun rememberStorageAccessRequest(onResult: (Boolean) -> Unit): () -> Unit = { onResult(true) }

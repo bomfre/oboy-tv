@@ -53,7 +53,7 @@ internal fun PlaybackInterfaceSettings(
                     isTablet = isTablet,
                 ) {
                     listOf("Classic", "Modern", "Modern (earlier)").forEachIndexed { index, label ->
-                        androidx.compose.material3.FilterChip(
+                        tv.oboy.app.core.ui.controls.FilterChip(
                             selected = choice == index,
                             onClick = {
                                 tv.oboy.app.features.player.PlayerStyleSettings.set(

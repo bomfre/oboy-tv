@@ -1,5 +1,12 @@
 package tv.oboy.app.features.home.components
 
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.Key
+import tv.oboy.app.core.tv.DeviceMode
+import tv.oboy.app.core.tv.tvSkipFocus
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -216,6 +223,14 @@ fun HomeHeroSection(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
+                    .onKeyEvent { event ->
+                        // With a remote, Right shows the next title; Left still goes to the side menu.
+                        if (!DeviceMode.isTv || event.key != Key.DirectionRight || items.size < 2) return@onKeyEvent false
+                        if (event.type == KeyEventType.KeyDown) {
+                            coroutineScope.launch { pagerState.animateScrollToPage(pagerState.currentPage + 1) }
+                        }
+                        true
+                    }
                     .clickable(
                         enabled = onItemClick != null,
                         onClickLabel = stringResource(Res.string.home_view_details),
@@ -341,6 +356,7 @@ fun HomeHeroSection(
                                     ?.visibility ?: 0f
                                 Box(
                                     modifier = Modifier
+                                        .tvSkipFocus()
                                         .clickable {
                                             coroutineScope.launch {
                                                 pagerState.animateScrollToPage(

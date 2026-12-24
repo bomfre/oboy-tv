@@ -33,7 +33,7 @@ private class DesktopMusicEngine(private val listener: MusicEngineListener) : Mu
                 else -> null
             }
         } + ":no-video"
-        player.media().play(stream.url, *options.toTypedArray())
+        player.media().play(Vlc.address(stream.url), *options.toTypedArray())
     }
 
     override fun play() = submit {

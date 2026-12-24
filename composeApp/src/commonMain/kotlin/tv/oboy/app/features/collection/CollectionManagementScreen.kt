@@ -27,9 +27,9 @@ import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.Menu
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import tv.oboy.app.core.ui.controls.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
+import tv.oboy.app.core.ui.controls.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -147,7 +147,7 @@ fun CollectionManagementScreen(
         }
 
         item {
-            androidx.compose.material3.OutlinedButton(
+            tv.oboy.app.core.ui.controls.OutlinedButton(
                 onClick = importCollectionFile,
                 modifier = Modifier.fillMaxWidth(),
             ) {
@@ -443,7 +443,7 @@ private fun ImportDialog(
                 cursorColor = MaterialTheme.colorScheme.primary,
             ),
         )
-        androidx.compose.material3.TextButton(onClick = onPickFile) {
+        tv.oboy.app.core.ui.controls.TextButton(onClick = onPickFile) {
             Text("Choose a JSON file from your phone")
         }
         DialogButtons {

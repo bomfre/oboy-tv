@@ -16,12 +16,13 @@ internal expect object OboyFiles {
 
     /** True when the app may write to any folder the person picks. */
     fun hasAllFilesAccess(): Boolean
-
-    /** Opens the system page where the person allows writing to any folder. */
-    fun requestAllFilesAccess()
 }
 
-/** Opens the system folder picker; gives the folder's path, or null when cancelled or unusable. */
+/** Asks the person to allow saving in any folder; gives true once they have. */
+@androidx.compose.runtime.Composable
+internal expect fun rememberStorageAccessRequest(onResult: (Boolean) -> Unit): () -> Unit
+
+/** Opens the system folder picker; gives the folder's path, or null when it can't be used. */
 @androidx.compose.runtime.Composable
 internal expect fun rememberFolderPicker(onPicked: (String?) -> Unit): () -> Unit
 

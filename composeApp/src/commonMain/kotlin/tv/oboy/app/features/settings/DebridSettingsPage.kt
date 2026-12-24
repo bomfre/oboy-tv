@@ -15,7 +15,7 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.rounded.Visibility
-import androidx.compose.material3.Checkbox
+import tv.oboy.app.core.ui.controls.Checkbox
 import tv.oboy.app.core.ui.DialogButton
 import tv.oboy.app.core.ui.DialogButtons
 import tv.oboy.app.core.ui.DialogButtonStyle
@@ -23,13 +23,13 @@ import tv.oboy.app.core.ui.DialogOption
 import tv.oboy.app.core.ui.DialogSurface
 import tv.oboy.app.core.ui.OboyLoadingIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.IconButton
+import tv.oboy.app.core.ui.controls.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
+import tv.oboy.app.core.ui.controls.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import tv.oboy.app.core.ui.controls.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue

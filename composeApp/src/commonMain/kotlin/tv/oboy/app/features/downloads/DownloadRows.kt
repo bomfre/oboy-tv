@@ -18,7 +18,7 @@ import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import tv.oboy.app.core.ui.controls.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -36,6 +36,7 @@ import tv.oboy.app.core.ui.gradientMask
 import tv.oboy.app.core.ui.oboy
 import tv.oboy.app.core.ui.oboyTypeScale
 import tv.oboy.app.core.ui.themePalette
+import tv.oboy.app.features.music.songCount
 import tv.oboy.app.features.p2p.P2pDownloadStreamStats
 import oboy.composeapp.generated.resources.Res
 import oboy.composeapp.generated.resources.action_resume
@@ -75,7 +76,7 @@ internal fun ActiveDownloadRow(
             DownloadThumbnail(imageUrl = item.landscapeArtwork())
         },
         title = if (inShowPage) item.episodeDisplayTitle() else item.title,
-        subtitle = if (inShowPage) null else item.episodeLabel(),
+        subtitle = if (inShowPage) null else item.musicTrack?.artist ?: item.episodeLabel(),
         onClick = onOpenActions,
         onLongClick = onOpenActions,
         footer = {
@@ -83,6 +84,8 @@ internal fun ActiveDownloadRow(
                 StatusText(
                     text = item.errorMessage ?: stringResource(Res.string.downloads_status_failed),
                     color = tokens.colors.danger,
+                    // One line for each addon that was asked.
+                    maxLines = if (item.musicTrack != null) 5 else 1,
                 )
             } else {
                 StatusText(text = activeStatusText(item, speedBytesPerSecond))
@@ -126,6 +129,26 @@ internal fun DownloadedMovieRow(
         },
         trailing = {
             MoreActionsButton(onClick = onOpenActions)
+        },
+    )
+}
+
+/** All downloaded songs in one row; they are listed on their own page in Music. */
+@Composable
+internal fun DownloadedMusicRow(cover: DownloadItem, songCount: Int, sizeBytes: Long, onOpen: () -> Unit) {
+    DownloadRow(
+        artwork = { DownloadPoster(item = cover) },
+        title = "Music",
+        subtitle = listOf(songCount(songCount), formatBytes(sizeBytes)).joinToString(DownloadTextSeparator),
+        onClick = onOpen,
+        onLongClick = null,
+        trailing = {
+            Icon(
+                imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                contentDescription = null,
+                tint = MaterialTheme.oboy.colors.textMuted,
+                modifier = Modifier.padding(horizontal = OboyTokens.Space.s12),
+            )
         },
     )
 }
@@ -325,12 +348,13 @@ private fun MoreActionsButton(onClick: () -> Unit) {
 private fun StatusText(
     text: String,
     color: Color = MaterialTheme.oboy.colors.textMuted,
+    maxLines: Int = 1,
 ) {
     Text(
         text = text,
         style = MaterialTheme.oboyTypeScale.bodySm,
         color = color,
-        maxLines = 1,
+        maxLines = maxLines,
         overflow = TextOverflow.Ellipsis,
     )
 }

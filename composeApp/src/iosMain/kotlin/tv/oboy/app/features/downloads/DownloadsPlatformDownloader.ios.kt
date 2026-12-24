@@ -65,11 +65,14 @@ fun handleDownloadsBackgroundEvents(
 }
 
 private var torrentBackgroundTask: UIBackgroundTaskIdentifier = UIBackgroundTaskInvalid
-private val backgroundPausedTorrentIds = mutableSetOf<String>()
+private val backgroundPausedIds = mutableSetOf<String>()
 
 fun pauseDownloadsForAppBackground() {
     val active = DownloadsRepository.uiState.value.items.filter { it.status == DownloadStatus.Downloading }
-    active.filter { it.torrentSource == null }.forEach { DownloadsRepository.pauseDownload(it.id) }
+    active.filter { it.torrentSource == null }.forEach { item ->
+        backgroundPausedIds += item.id
+        DownloadsRepository.pauseDownload(item.id)
+    }
     if (active.none { it.torrentSource != null } || torrentBackgroundTask != UIBackgroundTaskInvalid) return
     torrentBackgroundTask = UIApplication.sharedApplication.beginBackgroundTaskWithName(
         taskName = "oboy-torrent-downloads",
@@ -79,8 +82,8 @@ fun pauseDownloadsForAppBackground() {
 
 fun resumeDownloadsForAppForeground() {
     endTorrentBackgroundTask()
-    val pausedIds = backgroundPausedTorrentIds.toList()
-    backgroundPausedTorrentIds.clear()
+    val pausedIds = backgroundPausedIds.toList()
+    backgroundPausedIds.clear()
     pausedIds.forEach(DownloadsRepository::resumeDownload)
 }
 
@@ -88,7 +91,7 @@ private fun pauseTorrentDownloadsForBackground() {
     DownloadsRepository.uiState.value.items
         .filter { it.status == DownloadStatus.Downloading && it.torrentSource != null }
         .forEach { item ->
-            backgroundPausedTorrentIds += item.id
+            backgroundPausedIds += item.id
             DownloadsRepository.pauseDownload(item.id)
         }
     endTorrentBackgroundTask()

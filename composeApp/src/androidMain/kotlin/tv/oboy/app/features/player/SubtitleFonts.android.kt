@@ -1,5 +1,8 @@
 package tv.oboy.app.features.player
 
+import tv.oboy.app.core.platform.systemPickerOr
+import tv.oboy.app.core.platform.rememberFileBrowser
+import tv.oboy.app.core.platform.Browse
 import android.graphics.Paint
 import android.graphics.Typeface
 import android.provider.OpenableColumns
@@ -89,5 +92,17 @@ internal actual fun rememberSubtitleFontImporter(onResult: (Result<SubtitleFont>
             latestResult.value(result)
         }
     }
-    return { launcher.launch(arrayOf("*/*")) }
+    val browser = rememberFileBrowser(Browse.OneFile("Choose a font", setOf("ttf", "otf"))) { file ->
+        scope.launch {
+            latestResult.value(
+                withContext(Dispatchers.IO) {
+                    runCatching {
+                        require(file.length() <= MaxSubtitleFontBytes)
+                        SubtitleFonts.import(file.name, file.readBytes())
+                    }
+                },
+            )
+        }
+    }
+    return { systemPickerOr(browser) { launcher.launch(arrayOf("*/*")) } }
 }

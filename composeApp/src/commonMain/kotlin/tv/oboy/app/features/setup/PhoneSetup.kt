@@ -1,5 +1,9 @@
 package tv.oboy.app.features.setup
 
+import androidx.compose.ui.unit.Dp
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -138,44 +142,66 @@ object PhoneSetup {
     }
 }
 
-/** The QR code card for the TV: scan it, then add playlists and logins on the phone. */
+/**
+ * The QR code card for the TV: scan it, then add playlists and logins on the phone.
+ * [stacked] puts the code above the text, for a narrow column.
+ */
 @Composable
-fun PhoneSetupCard(modifier: Modifier = Modifier) {
+fun PhoneSetupCard(modifier: Modifier = Modifier, stacked: Boolean = false) {
     val started = remember { PhoneSetup.start() }
     DisposableEffect(started) { onDispose { started?.first?.stop() } }
     val message by PhoneSetup.lastMessage.collectAsState()
     val url = started?.second
     Surface(modifier = modifier, shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
-        Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            val matrix = remember(url) { url?.let { qrMatrix(it) } }
-            if (matrix != null) {
-                Box(Modifier.size(168.dp).clip(RoundedCornerShape(8.dp)).background(Color.White).padding(10.dp)) {
-                    Canvas(Modifier.size(148.dp)) {
-                        val cell = size.width / matrix.size
-                        matrix.forEachIndexed { y, row ->
-                            row.forEachIndexed { x, dark ->
-                                if (dark) drawRect(Color.Black, Offset(x * cell, y * cell), Size(cell + 0.5f, cell + 0.5f))
-                            }
-                        }
-                    }
+        if (stacked) {
+            Column(
+                Modifier.padding(16.dp).verticalScroll(rememberScrollState()),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                QrCode(url, 176.dp)
+                PhoneSetupText(url, message, Modifier.fillMaxWidth())
+            }
+        } else {
+            Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                QrCode(url, 148.dp)
+                PhoneSetupText(url, message)
+            }
+        }
+    }
+}
+
+@Composable
+private fun QrCode(url: String?, size: Dp) {
+    val matrix = remember(url) { url?.let { qrMatrix(it) } } ?: return
+    Box(Modifier.size(size + 20.dp).clip(RoundedCornerShape(8.dp)).background(Color.White).padding(10.dp)) {
+        Canvas(Modifier.size(size)) {
+            val cell = this.size.width / matrix.size
+            matrix.forEachIndexed { y, row ->
+                row.forEachIndexed { x, dark ->
+                    if (dark) drawRect(Color.Black, Offset(x * cell, y * cell), Size(cell + 0.5f, cell + 0.5f))
                 }
             }
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("Set up from your phone", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                if (url == null) {
-                    Text("Connect the TV to Wi-Fi or a network cable to use your phone for this.")
-                } else {
-                    Text("Scan the code with your phone's camera, or open this address on a phone on the same Wi-Fi:")
-                    Text(url, fontWeight = FontWeight.Bold)
-                    Text(
-                        "Typing logins with the remote isn't needed: add your playlists and accounts on the phone and they appear here.",
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                message?.let {
-                    Text(it, color = if (it.startsWith("Couldn't")) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
-                }
-            }
+        }
+    }
+}
+
+@Composable
+private fun PhoneSetupText(url: String?, message: String?, modifier: Modifier = Modifier) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text("Set up from your phone", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        if (url == null) {
+            Text("Connect the TV to Wi-Fi or a network cable to use your phone for this.")
+        } else {
+            Text("Scan the code with your phone's camera, or open this address on a phone on the same Wi-Fi:")
+            Text(url, fontWeight = FontWeight.Bold)
+            Text(
+                "Add your playlists and accounts on the phone and they appear here, with no typing on the remote.",
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        message?.let {
+            Text(it, color = if (it.startsWith("Couldn't")) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
         }
     }
 }

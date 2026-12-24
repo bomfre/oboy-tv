@@ -1,5 +1,9 @@
 package tv.oboy.app.features.downloads
 
+import tv.oboy.app.features.music.MusicDownloads
+import tv.oboy.app.features.music.MusicStream
+import tv.oboy.app.features.music.MusicTrack
+import tv.oboy.app.features.music.musicFileName
 import tv.oboy.app.features.p2p.P2pSettingsRepository
 import tv.oboy.app.features.p2p.buildP2pMagnetUri
 import tv.oboy.app.features.player.SubtitleRequestExtras
@@ -239,6 +243,45 @@ object DownloadsRepository {
         }
     }
 
+    /** Saves [track] from [stream]. Returns the download's id, or null when a stream like this can't be saved. */
+    internal fun enqueueMusic(track: MusicTrack, stream: MusicStream): String? {
+        if (stream.mimeType != null || !stream.url.isSupportedDownloadUrl()) return null
+        val item = musicItem(track, DownloadStatus.Downloading).let {
+            it.copy(
+                streamTitle = stream.quality,
+                providerName = stream.sourceName,
+                providerAddonId = stream.addonId,
+                sourceUrl = stream.url,
+                sourceHeaders = sanitizeRequestHeaders(stream.headers),
+                fileName = musicFileName(track, stream, it.id),
+            )
+        }
+        replaceMusic(item)
+        startDownload(item)
+        return item.id
+    }
+
+    /** Shows [track] among the downloads with the reason it couldn't be saved. */
+    internal fun addFailedMusic(track: MusicTrack, message: String) =
+        replaceMusic(musicItem(track, DownloadStatus.Failed).copy(errorMessage = message))
+
+    private fun musicItem(track: MusicTrack, status: DownloadStatus): DownloadItem {
+        ensureLoaded()
+        val now = DownloadsClock.nowEpochMs()
+        val id = nextDownloadId(now)
+        return DownloadItem(
+            id = id, contentType = "music", parentMetaId = "music:${track.key}", parentMetaType = "music", videoId = "music:${track.key}",
+            title = track.title, episodeTitle = track.artist, poster = track.artwork, streamTitle = "", providerName = "", sourceUrl = "",
+            fileName = id, status = status, createdAtEpochMs = now, updatedAtEpochMs = now, musicTrack = track.forStorage(),
+        )
+    }
+
+    private fun replaceMusic(item: DownloadItem) {
+        _uiState.value.items.firstOrNull { it.logicalContentKey == item.logicalContentKey }?.let { cancelDownload(it.id) }
+        publish(listOf(item) + _uiState.value.items)
+        persist()
+    }
+
     fun pauseDownload(downloadId: String) {
         ensureLoaded()
         val item = _uiState.value.items.firstOrNull { it.id == downloadId } ?: return
@@ -274,6 +317,11 @@ object DownloadsRepository {
         ensureLoaded()
         val item = _uiState.value.items.firstOrNull { it.id == downloadId } ?: return
         if (item.status != DownloadStatus.Paused && item.status != DownloadStatus.Failed) return
+        if (item.musicTrack != null && item.status == DownloadStatus.Failed) {
+            // Links to songs expire, so a new one is asked for.
+            MusicDownloads.download(listOf(item.musicTrack))
+            return
+        }
 
         val reset = item.copy(
             status = DownloadStatus.Downloading,

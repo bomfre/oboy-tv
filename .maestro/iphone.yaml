@@ -54,13 +54,38 @@ appId: tv.oboy.app
 - takeScreenshot: shots/10-library
 - tapOn: "Live TV"
 - waitForAnimationToEnd
+- tapOn: "TV guide"
+- waitForAnimationToEnd:
+    timeout: 6000
+- takeScreenshot: shots/11-guide
 - tapOn:
-    text: ".*Test News.*"
+    text: "Back|Close"
     optional: true
-- extendedWaitUntil:
-    notVisible: "Live TV"
+- waitForAnimationToEnd
+- tapOn: "All channels"
+- waitForAnimationToEnd
+- takeScreenshot: shots/12-channels
+- tapOn: ".*Test News.*"
+- waitForAnimationToEnd:
     timeout: 15000
-    optional: true
+- takeScreenshot: shots/13-player
+- tapOn:
+    point: "50%,30%"
+- takeScreenshot: shots/14-player-controls
+- stopApp
+- launchApp
+- extendedWaitUntil:
+    visible: "Everything"
+    timeout: 300000
+- tapOn: "All sports"
 - waitForAnimationToEnd:
     timeout: 8000
-- takeScreenshot: shots/11-player
+- takeScreenshot: shots/15-sports
+- stopApp
+- launchApp
+- extendedWaitUntil:
+    visible: "Everything"
+    timeout: 300000
+- tapOn: "Profile"
+- waitForAnimationToEnd
+- takeScreenshot: shots/16-settings

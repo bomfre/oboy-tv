@@ -1,6 +1,9 @@
 package tv.oboy.app.features.music
 
+import kotlinx.cinterop.ByteVar
 import kotlinx.cinterop.ExperimentalForeignApi
+import kotlinx.cinterop.get
+import kotlinx.cinterop.reinterpret
 import platform.AVFAudio.AVAudioSession
 import platform.AVFAudio.AVAudioSessionCategoryPlayback
 import platform.AVFAudio.setActive
@@ -22,10 +25,14 @@ import platform.AVFoundation.seekToTime
 import platform.AVFoundation.timeControlStatus
 import platform.CoreMedia.CMTimeGetSeconds
 import platform.CoreMedia.CMTimeMakeWithSeconds
+import platform.Foundation.NSFileHandle
 import platform.Foundation.NSNotificationCenter
 import platform.Foundation.NSOperationQueue
 import platform.Foundation.NSTimer
 import platform.Foundation.NSURL
+import platform.Foundation.closeFile
+import platform.Foundation.fileHandleForReadingAtPath
+import platform.Foundation.readDataOfLength
 import platform.MediaPlayer.MPChangePlaybackPositionCommandEvent
 import platform.MediaPlayer.MPMediaItemPropertyAlbumTitle
 import platform.MediaPlayer.MPMediaItemPropertyArtist
@@ -83,7 +90,12 @@ private class IosMusicEngine(private val listener: MusicEngineListener) : MusicE
         val url = NSURL.URLWithString(stream.url) ?: return fail()
         AVAudioSession.sharedInstance().setCategory(AVAudioSessionCategoryPlayback, null)
         AVAudioSession.sharedInstance().setActive(true, null)
-        val options: Map<Any?, *>? = stream.headers.takeIf { it.isNotEmpty() }?.let { mapOf("AVURLAssetHTTPHeaderFieldsKey" to it) }
+        val options: Map<Any?, *>? = when {
+            // AVPlayer goes by the file's name, which can be a wrong guess for a downloaded song.
+            url.fileURL -> audioMimeType(url)?.let { mapOf("AVURLAssetOverrideMIMETypeKey" to it) }
+            stream.headers.isNotEmpty() -> mapOf("AVURLAssetHTTPHeaderFieldsKey" to stream.headers)
+            else -> null
+        }
         player.replaceCurrentItemWithPlayerItem(AVPlayerItem(asset = AVURLAsset(uRL = url, options = options)))
         buffering = true
         listener.onBuffering(true)
@@ -158,6 +170,25 @@ private class IosMusicEngine(private val listener: MusicEngineListener) : MusicE
             if (ownsButtons && track != null) (event as? MPChangePlaybackPositionCommandEvent)?.let { seekTo((it.positionTime * 1000).toLong()) }
             MPRemoteCommandHandlerStatusSuccess
         }
+    }
+}
+
+/** The kind of audio in a downloaded file, from its first bytes; null when they aren't known. */
+@OptIn(ExperimentalForeignApi::class)
+private fun audioMimeType(url: NSURL): String? {
+    val file = NSFileHandle.fileHandleForReadingAtPath(url.path ?: return null) ?: return null
+    val head = file.readDataOfLength(12u)
+    file.closeFile()
+    val bytes = head.bytes?.reinterpret<ByteVar>() ?: return null
+    val text = CharArray(head.length.toInt()) { Char(bytes[it].toInt() and 0xFF) }.concatToString()
+    return when {
+        text.startsWith("fLaC") -> "audio/flac"
+        text.startsWith("ID3") -> "audio/mpeg"
+        text.startsWith("ftyp", 4) -> "audio/mp4"
+        text.startsWith("RIFF") -> "audio/wav"
+        text.length > 1 && text[0].code == 0xFF && text[1].code and 0xF6 == 0xF0 -> "audio/aac"
+        text.length > 1 && text[0].code == 0xFF && text[1].code and 0xE0 == 0xE0 -> "audio/mpeg"
+        else -> null
     }
 }
 

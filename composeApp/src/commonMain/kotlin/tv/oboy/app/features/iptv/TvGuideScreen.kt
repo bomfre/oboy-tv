@@ -1,5 +1,7 @@
 package tv.oboy.app.features.iptv
 
+import tv.oboy.app.core.tv.DeviceMode
+import tv.oboy.app.core.tv.TvFocusKeeper
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -25,9 +27,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.NotificationsActive
-import androidx.compose.material3.FilterChip
+import tv.oboy.app.core.ui.controls.FilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import tv.oboy.app.core.ui.controls.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -67,7 +69,7 @@ private val RowHeight = 64.dp
 @Composable
 fun TvGuideHost() {
     val open by TvGuide.open.collectAsState()
-    if (open) TvGuideScreen(onBack = TvGuide::close)
+    if (open) TvFocusKeeper(layer = true) { TvGuideScreen(onBack = TvGuide::close) }
 }
 
 @Composable
@@ -90,7 +92,7 @@ private fun TvGuideScreen(onBack: () -> Unit) {
     OboyScreenSurface {
         Column(Modifier.fillMaxSize().statusBarsPadding()) {
             Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") }
+                if (DeviceMode.isTv) Spacer(Modifier.width(8.dp)) else IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") }
                 Text("TV guide", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                 val status by XmltvGuide.status.collectAsState()
                 status?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }

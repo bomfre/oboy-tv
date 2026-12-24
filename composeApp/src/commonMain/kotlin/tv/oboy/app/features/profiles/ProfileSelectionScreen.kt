@@ -1,5 +1,6 @@
 package tv.oboy.app.features.profiles
 
+import tv.oboy.app.core.tv.tvOnlyIndication
 import tv.oboy.app.core.ui.oboyHorizontalScroll
 
 import androidx.compose.animation.core.Animatable
@@ -360,7 +361,7 @@ private fun ProfileAvatarCard(
             .clickable(
                 enabled = enabled,
                 interactionSource = interactionSource,
-                indication = null,
+                indication = tvOnlyIndication(),
                 onClick = onClick,
             )
             .padding(8.dp),
@@ -510,7 +511,7 @@ private fun AddProfileCard(
             .clickable(
                 enabled = enabled,
                 interactionSource = interactionSource,
-                indication = null,
+                indication = tvOnlyIndication(),
                 onClick = onClick,
             )
             .padding(8.dp),

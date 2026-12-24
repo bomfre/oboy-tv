@@ -1,5 +1,7 @@
 package tv.oboy.app.features.player
 
+import tv.oboy.app.core.tv.roundIndication
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -46,12 +48,12 @@ import androidx.compose.material.icons.rounded.VideoLibrary
 import androidx.compose.material.icons.rounded.VolumeDown
 import androidx.compose.material.icons.rounded.VolumeOff
 import androidx.compose.material.icons.rounded.VolumeUp
-import androidx.compose.material3.AlertDialog
+import tv.oboy.app.core.ui.controls.AlertDialog
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Slider
+import tv.oboy.app.core.ui.controls.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import tv.oboy.app.core.ui.controls.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -268,10 +270,11 @@ private fun ClassicButton(
 ) {
     Box(
         modifier = Modifier
+            .then(LocalPlayButtonFocus.current?.takeIf { big }?.let { Modifier.focusRequester(it) } ?: Modifier)
             .size(if (big) 66.dp else 48.dp)
             .clip(CircleShape)
             .background(Color.White.copy(alpha = 0.12f))
-            .clickable(onClickLabel = label, onClick = onClick),
+            .clickable(interactionSource = null, indication = roundIndication(), onClickLabel = label, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         Icon(icon, contentDescription = label, tint = tint, modifier = Modifier.size(if (big) 38.dp else 28.dp))
@@ -306,7 +309,7 @@ internal fun PlayerScreenRuntime.ClassicPlayerControls(
         )
         Column(Modifier.fillMaxSize().padding(start = 32.dp, end = 32.dp, top = 20.dp, bottom = 24.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                ClassicButton(Icons.AutoMirrored.Rounded.ArrowBack, "Back", onClick = {
+                if (!tv.oboy.app.core.tv.DeviceMode.isTv) ClassicButton(Icons.AutoMirrored.Rounded.ArrowBack, "Back", onClick = {
                     flushWatchProgress()
                     args.onBack()
                 })

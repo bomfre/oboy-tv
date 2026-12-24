@@ -1,5 +1,8 @@
 package tv.oboy.app.features.player
 
+import tv.oboy.app.core.ui.controls.sliderRemoteKeys
+import tv.oboy.app.core.tv.DeviceMode
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -119,7 +122,8 @@ internal fun PlayerTimeline(
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val isDragged by interactionSource.collectIsDraggedAsState()
-    val isInteracting = enabled && durationMs > 0L && (isPressed || isDragged)
+    val isFocused by interactionSource.collectIsFocusedAsState()
+    val isInteracting = enabled && durationMs > 0L && (isPressed || isDragged || isFocused)
     val trackThickness by animateDpAsState(
         targetValue = if (isInteracting) 10.dp else 6.dp,
         animationSpec = tween(durationMillis = if (isInteracting) 140 else 180),
@@ -171,6 +175,11 @@ internal fun PlayerTimeline(
                                 size = Size(size.width * (state.value / rangeEnd).coerceIn(0f, 1f), trackHeight),
                                 cornerRadius = radius,
                             )
+                            if (isFocused && DeviceMode.isTv) {
+                                val x = size.width * (state.value / rangeEnd).coerceIn(0f, 1f)
+                                drawCircle(Color.Black.copy(alpha = 0.5f), 11.dp.toPx(), Offset(x, 35.dp.toPx()))
+                                drawCircle(Color.White, 9.dp.toPx(), Offset(x, 35.dp.toPx()))
+                            }
                             if (durationMs > 0L) {
                                 val markWidth = 2.dp.toPx()
                                 chapters.forEach { chapter ->
@@ -187,6 +196,7 @@ internal fun PlayerTimeline(
                 )
             },
             modifier = modifier
+                .then(sliderRemoteKeys())
                 .fillMaxWidth()
                 .height(24.dp)
                 .wrapContentHeight(Alignment.Bottom, unbounded = true)

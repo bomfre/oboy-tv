@@ -1,5 +1,7 @@
 package tv.oboy.app.features.player
 
+import tv.oboy.app.core.tv.tvSkipFocus
+import tv.oboy.app.core.tv.TvFocusKeeper
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -91,6 +93,7 @@ internal fun PlayerSidePanel(
                     if (modal) {
                         Modifier
                             .background(Color.Black.copy(alpha = 0.34f))
+                            .tvSkipFocus()
                             .clickable(
                                 interactionSource = backgroundInteraction,
                                 indication = null,
@@ -104,9 +107,12 @@ internal fun PlayerSidePanel(
             val resolvedWidth = minOf(maxWidth, width)
             val shape = RoundedCornerShape(topStart = 16.dp, bottomStart = 16.dp)
 
+            TvFocusKeeper(
+                modifier = Modifier.align(Alignment.CenterEnd).fillMaxHeight(),
+                layer = true,
+            ) {
             Column(
                 modifier = Modifier
-                    .align(Alignment.CenterEnd)
                     .animateEnterExit(
                         enter = slideInHorizontally(tween(250)) { it * slideDirection },
                         exit = slideOutHorizontally(tween(200)) { it * slideDirection },
@@ -115,6 +121,7 @@ internal fun PlayerSidePanel(
                     .fillMaxHeight()
                     .clip(shape)
                     .background(tokens.colors.surfaceElevated)
+                    .tvSkipFocus()
                     .clickable(
                         interactionSource = panelInteraction,
                         indication = null,
@@ -123,6 +130,7 @@ internal fun PlayerSidePanel(
                     .windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.End)),
                 content = content,
             )
+            }
         }
     }
 }

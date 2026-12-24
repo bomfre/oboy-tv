@@ -37,7 +37,7 @@ import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material.icons.rounded.StopCircle
 import androidx.compose.material.icons.rounded.FiberManualRecord
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import tv.oboy.app.core.ui.controls.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -82,7 +82,7 @@ internal fun PlayerToolbar(
     Row(modifier = modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Spacer(Modifier.weight(1f))
         if (onGoLiveClick != null) {
-            androidx.compose.material3.TextButton(onClick = onGoLiveClick) {
+            tv.oboy.app.core.ui.controls.TextButton(onClick = onGoLiveClick) {
                 androidx.compose.material3.Text("LIVE", color = Color(0xFFFF5252), style = MaterialTheme.typography.labelLarge)
             }
         }

@@ -1,5 +1,6 @@
 package tv.oboy.app.core.ui
 
+import tv.oboy.app.core.tv.tvRemembersFocus
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.gestures.FlingBehavior
 import androidx.compose.foundation.gestures.ScrollableDefaults
@@ -42,7 +43,7 @@ fun OboyLazyRow(
     content: LazyListScope.() -> Unit,
 ) {
     LazyRow(
-        modifier = if (userScrollEnabled) modifier.dragToScroll(state) else modifier,
+        modifier = (if (userScrollEnabled) modifier.dragToScroll(state) else modifier).tvRemembersFocus(),
         state = state,
         contentPadding = contentPadding,
         reverseLayout = reverseLayout,

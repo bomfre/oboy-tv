@@ -1,5 +1,15 @@
 package tv.oboy.app.core.ui
 
+import tv.oboy.app.core.tv.tvRemembersFocus
+import tv.oboy.app.core.tv.DeviceMode
+import androidx.compose.material.icons.rounded.UnfoldMore
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.Key
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
@@ -11,7 +21,7 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Menu
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import tv.oboy.app.core.ui.controls.IconButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -43,7 +53,7 @@ val LocalOboyReorderSession = staticCompositionLocalOf<OboyReorderSession?> { nu
 
 private const val OboyReorderTailSpaceKey = "oboy_reorder_tail_space"
 
-class OboyReorderSession internal constructor(private val listState: LazyListState) {
+class OboyReorderSession internal constructor(internal val listState: LazyListState) {
     var isCompact by mutableStateOf(false)
         private set
     internal var draggedKey: Any? = null
@@ -77,6 +87,9 @@ class OboyReorderSession internal constructor(private val listState: LazyListSta
         pendingAnchor = null
     }
 }
+
+private val LocalOnMoveListItem = staticCompositionLocalOf<((Any, Any) -> Boolean)?> { null }
+private val LocalMoveListItem = compositionLocalOf<((Int) -> Unit)?> { null }
 
 @Composable
 fun ProvideOboyReorderableList(
@@ -118,6 +131,7 @@ fun ProvideOboyReorderableList(
         LocalOboyReorderableListState provides reorderableState,
         LocalOboyListItemSpacing provides itemSpacing,
         LocalOboyReorderSession provides session,
+        LocalOnMoveListItem provides { from, to -> currentOnMove(from, to) },
         content = content,
     )
 }
@@ -129,8 +143,21 @@ fun ReorderableCollectionItemScope.OboyDragHandle(
     modifier: Modifier = Modifier,
 ) {
     val hapticFeedback = LocalHapticFeedback.current
+    val moveItem = LocalMoveListItem.current
+    // With a remote: OK picks the row up, Up and Down move it, OK or any other arrow puts it down.
+    var moving by remember { mutableStateOf(false) }
     IconButton(
-        modifier = modifier.draggableHandle(
+        modifier = modifier.onFocusChanged { if (!it.hasFocus) moving = false }.onPreviewKeyEvent { event ->
+            if (!moving || moveItem == null) return@onPreviewKeyEvent false
+            val step = when (event.key) {
+                Key.DirectionUp -> -1
+                Key.DirectionDown -> 1
+                Key.DirectionLeft, Key.DirectionRight -> { moving = false; return@onPreviewKeyEvent false }
+                else -> return@onPreviewKeyEvent false
+            }
+            if (event.type == KeyEventType.KeyDown) moveItem(step)
+            true
+        }.draggableHandle(
             onDragStarted = {
                 hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
             },
@@ -138,10 +165,10 @@ fun ReorderableCollectionItemScope.OboyDragHandle(
                 hapticFeedback.performHapticFeedback(HapticFeedbackType.TextHandleMove)
             },
         ),
-        onClick = {},
+        onClick = { if (DeviceMode.isTv) moving = !moving },
     ) {
         Icon(
-            imageVector = Icons.Rounded.Menu,
+            imageVector = if (moving) Icons.Rounded.UnfoldMore else Icons.Rounded.Menu,
             contentDescription = contentDescription,
             tint = tint,
         )
@@ -168,7 +195,7 @@ fun OboyReorderableLazyColumn(
         val density = LocalDensity.current
         LazyColumn(
             state = state,
-            modifier = modifier,
+            modifier = modifier.tvRemembersFocus(),
             contentPadding = contentPadding,
             verticalArrangement = Arrangement.spacedBy(itemSpacing),
         ) {
@@ -192,6 +219,7 @@ fun LazyItemScope.OboyReorderableItem(
 ) {
     val reorderableState = LocalOboyReorderableListState.current
     val session = LocalOboyReorderSession.current
+    val onMove = LocalOnMoveListItem.current
     if (reorderableState == null) {
         content(null, false)
         return
@@ -202,6 +230,11 @@ fun LazyItemScope.OboyReorderableItem(
                 if (reorderableState.isAnyItemDragging) session.start(key)
             }
         }
-        content(this, isDragging)
+        val move: (Int) -> Unit = { step ->
+            val visible = session?.listState?.layoutInfo?.visibleItemsInfo.orEmpty()
+            val index = visible.indexOfFirst { it.key == key }
+            visible.getOrNull(index + step)?.takeIf { index >= 0 }?.let { onMove?.invoke(key, it.key) }
+        }
+        CompositionLocalProvider(LocalMoveListItem provides move) { content(this, isDragging) }
     }
 }

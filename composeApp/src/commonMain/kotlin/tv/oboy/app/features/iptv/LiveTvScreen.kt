@@ -1,5 +1,7 @@
 package tv.oboy.app.features.iptv
 
+import tv.oboy.app.core.tv.holdHint
+import tv.oboy.app.core.tv.DeviceMode
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -41,11 +43,11 @@ import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.material.icons.automirrored.outlined.ViewList
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
+import tv.oboy.app.core.ui.controls.FilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import tv.oboy.app.core.ui.controls.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
+import tv.oboy.app.core.ui.controls.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.material.icons.filled.Check
@@ -181,7 +183,7 @@ fun LiveTvScreen(
             modifier = Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, top = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (state.view != LiveView.Home) {
+            if (state.view != LiveView.Home && !DeviceMode.isTv) {
                 IconButton(onClick = { LiveTvRepository.open(LiveView.Home) }) {
                     Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back")
                 }
@@ -329,8 +331,8 @@ fun LiveTvScreen(
                 Text(
                     when {
                         state.query.isNotBlank() -> "No channels match \"${state.query}\"."
-                        state.view is LiveView.Folder -> "This folder is empty. Long-press any channel to add it here."
-                        state.view == LiveView.Favourites -> "No favourites yet. Long-press a channel or tap its star."
+                        state.view is LiveView.Folder -> "This folder is empty. $holdHint any channel to add it here."
+                        state.view == LiveView.Favourites -> "No favourites yet. $holdHint a channel or choose its star."
                         state.view == LiveView.LiveSports -> "No live event channels right now."
                         else -> "No channels here."
                     },
@@ -400,7 +402,7 @@ private fun LiveHomePage(
         }
         if (state.folders.isEmpty()) {
             item {
-                Text("Make folders for your own channel lists. Long-press any channel to add it to one.",
+                Text("Make folders for your own channel lists. $holdHint any channel to add it to one.",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
@@ -424,7 +426,7 @@ private fun LiveHomePage(
                 Row(Modifier.fillMaxWidth().padding(top = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text("GENRES", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.weight(1f))
-                    androidx.compose.material3.TextButton(onClick = onToggleGenres) { Text(if (showGenres) "Hide" else "Show") }
+                    tv.oboy.app.core.ui.controls.TextButton(onClick = onToggleGenres) { Text(if (showGenres) "Hide" else "Show") }
                 }
             }
             if (showGenres) {
@@ -442,7 +444,7 @@ private fun LiveHomePage(
             item {
                 Text("CATEGORIES", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 14.dp))
-                Text("Long-press a category to pin, rename, move or hide it, or add all its channels to Favourites or a folder.",
+                Text("$holdHint a category to pin, rename, move or hide it, or add all its channels to Favourites or a folder.",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             if (state.layout == LiveLayout.GRID) {
@@ -496,7 +498,7 @@ private fun CategoryEntry(
 private fun CategorySheet(group: String, state: LiveTvUiState, onDismiss: () -> Unit) {
     val count = state.categories.firstOrNull { it.first == group }?.second ?: LiveTvRepository.channelsInCategory(group).size
     var done by remember { mutableStateOf<String?>(null) }
-    androidx.compose.material3.ModalBottomSheet(
+    tv.oboy.app.core.ui.controls.ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = tv.oboy.app.core.ui.oboySheetColor(),
@@ -520,25 +522,25 @@ private fun CategorySheet(group: String, state: LiveTvUiState, onDismiss: () -> 
             }
             if (renaming) {
                 var name by remember { mutableStateOf(LiveTvRepository.groupLabel(group)) }
-                androidx.compose.material3.AlertDialog(
+                tv.oboy.app.core.ui.controls.AlertDialog(
                     onDismissRequest = { renaming = false },
                     title = { Text("Rename category") },
                     text = {
-                        androidx.compose.material3.OutlinedTextField(value = name, onValueChange = { name = it }, singleLine = true)
+                        tv.oboy.app.core.ui.controls.OutlinedTextField(value = name, onValueChange = { name = it }, singleLine = true)
                     },
                     confirmButton = {
-                        androidx.compose.material3.TextButton(onClick = {
+                        tv.oboy.app.core.ui.controls.TextButton(onClick = {
                             LiveTvRepository.renameGroup(group, name); renaming = false; done = "Renamed."
                         }) { Text("Save") }
                     },
-                    dismissButton = { androidx.compose.material3.TextButton(onClick = { renaming = false }) { Text("Cancel") } },
+                    dismissButton = { tv.oboy.app.core.ui.controls.TextButton(onClick = { renaming = false }) { Text("Cancel") } },
                 )
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(vertical = 4.dp)) {
-                androidx.compose.material3.OutlinedButton(onClick = { LiveTvRepository.moveGroup(group, -1); done = "Moved up." }) {
+                tv.oboy.app.core.ui.controls.OutlinedButton(onClick = { LiveTvRepository.moveGroup(group, -1); done = "Moved up." }) {
                     Icon(Icons.Filled.KeyboardArrowUp, null); Spacer(Modifier.width(4.dp)); Text("Move up")
                 }
-                androidx.compose.material3.OutlinedButton(onClick = { LiveTvRepository.moveGroup(group, 1); done = "Moved down." }) {
+                tv.oboy.app.core.ui.controls.OutlinedButton(onClick = { LiveTvRepository.moveGroup(group, 1); done = "Moved down." }) {
                     Icon(Icons.Filled.KeyboardArrowDown, null); Spacer(Modifier.width(4.dp)); Text("Move down")
                 }
             }
@@ -646,14 +648,14 @@ private fun GenreCard(genre: LiveGenre, count: Int, modifier: Modifier, onClick:
 @Composable
 internal fun NewFolderButton(first: LiveChannel? = null, label: String = "New folder", onCreate: ((String) -> Unit)? = null) {
     var asking by remember { mutableStateOf(false) }
-    androidx.compose.material3.TextButton(onClick = { asking = true }) {
+    tv.oboy.app.core.ui.controls.TextButton(onClick = { asking = true }) {
         Icon(Icons.Outlined.CreateNewFolder, null, modifier = Modifier.size(18.dp))
         Spacer(Modifier.width(6.dp))
         Text(label)
     }
     if (asking) {
         var name by remember { mutableStateOf("") }
-        androidx.compose.material3.AlertDialog(
+        tv.oboy.app.core.ui.controls.AlertDialog(
             onDismissRequest = { asking = false },
             title = { Text("New folder") },
             text = {
@@ -661,12 +663,12 @@ internal fun NewFolderButton(first: LiveChannel? = null, label: String = "New fo
                     placeholder = { Text("e.g. Football, Kids, News") })
             },
             confirmButton = {
-                androidx.compose.material3.TextButton(
+                tv.oboy.app.core.ui.controls.TextButton(
                     enabled = name.isNotBlank(),
                     onClick = { if (onCreate != null) onCreate(name.trim()) else LiveTvRepository.createFolder(name, first); asking = false },
                 ) { Text("Create") }
             },
-            dismissButton = { androidx.compose.material3.TextButton(onClick = { asking = false }) { Text("Cancel") } },
+            dismissButton = { tv.oboy.app.core.ui.controls.TextButton(onClick = { asking = false }) { Text("Cancel") } },
         )
     }
 }
@@ -774,7 +776,7 @@ private fun ChannelLogo(ch: LiveChannel, modifier: Modifier) {
 private fun EmptyLiveTv(onAddSourceClick: () -> Unit, onImport: () -> Unit, message: String?) {
     Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Box(
+            if (!DeviceMode.isTv) Box(
                 Modifier.size(72.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary.copy(alpha = 0.15f)),
                 contentAlignment = Alignment.Center,
             ) { Text("TV", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary) }
@@ -787,9 +789,17 @@ private fun EmptyLiveTv(onAddSourceClick: () -> Unit, onImport: () -> Unit, mess
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Spacer(Modifier.height(16.dp))
-            androidx.compose.material3.Button(onClick = onAddSourceClick) { Text("Add a source") }
-            Spacer(Modifier.height(8.dp))
-            androidx.compose.material3.OutlinedButton(onClick = onImport) { Text("Import from a Freboy TV backup") }
+            if (DeviceMode.isTv) {
+                // Side by side, so the QR code below fits on the screen.
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    tv.oboy.app.core.ui.controls.Button(onClick = onAddSourceClick) { Text("Add a source") }
+                    tv.oboy.app.core.ui.controls.OutlinedButton(onClick = onImport) { Text("Restore a backup") }
+                }
+            } else {
+                tv.oboy.app.core.ui.controls.Button(onClick = onAddSourceClick) { Text("Add a source") }
+                Spacer(Modifier.height(8.dp))
+                tv.oboy.app.core.ui.controls.OutlinedButton(onClick = onImport) { Text("Import from a Freboy TV backup") }
+            }
             if (tv.oboy.app.core.tv.DeviceMode.isTv) {
                 Spacer(Modifier.height(16.dp))
                 tv.oboy.app.features.setup.PhoneSetupCard(Modifier.widthIn(max = 640.dp))
@@ -822,7 +832,7 @@ private fun GuideSheet(ch: LiveChannel, onDismiss: () -> Unit) {
     }
     val canReplay = ch.catchupDays > 0 &&
         ServerRepository.connection(ch.connectionId)?.providerId == "xtream"
-    androidx.compose.material3.ModalBottomSheet(onDismissRequest = onDismiss, containerColor = tv.oboy.app.core.ui.oboySheetColor()) {
+    tv.oboy.app.core.ui.controls.ModalBottomSheet(onDismissRequest = onDismiss, containerColor = tv.oboy.app.core.ui.oboySheetColor()) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 ChannelLogo(ch, Modifier.size(width = 56.dp, height = 36.dp))
@@ -837,16 +847,16 @@ private fun GuideSheet(ch: LiveChannel, onDismiss: () -> Unit) {
             }
             Spacer(Modifier.height(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                androidx.compose.material3.Button(onClick = { LiveTvPlayback.play(ch); onDismiss() }, modifier = Modifier.weight(1f)) {
+                tv.oboy.app.core.ui.controls.Button(onClick = { LiveTvPlayback.play(ch); onDismiss() }, modifier = Modifier.weight(1f)) {
                     Text("Watch live")
                 }
-                androidx.compose.material3.OutlinedButton(onClick = { tv.oboy.app.features.multiview.Multiview.add(ch); onDismiss() }, modifier = Modifier.weight(1f)) {
+                tv.oboy.app.core.ui.controls.OutlinedButton(onClick = { tv.oboy.app.features.multiview.Multiview.add(ch); onDismiss() }, modifier = Modifier.weight(1f)) {
                     Icon(Icons.Filled.GridView, null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
                     Text("Add to multiview")
                 }
             }
-            androidx.compose.material3.TextButton(onClick = { LiveTvRepository.hideChannel(ch); onDismiss() }) {
+            tv.oboy.app.core.ui.controls.TextButton(onClick = { LiveTvRepository.hideChannel(ch); onDismiss() }) {
                 Icon(Icons.Outlined.VisibilityOff, null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(6.dp))
                 Text("Hide this channel")
@@ -937,7 +947,7 @@ private fun GuideSheet(ch: LiveChannel, onDismiss: () -> Unit) {
 private fun HiddenSheet(onDismiss: () -> Unit) {
     val custom by LiveTvRepository.custom.collectAsState()
     val channels = remember(custom) { LiveTvRepository.hiddenChannels() }
-    androidx.compose.material3.ModalBottomSheet(onDismissRequest = onDismiss, containerColor = tv.oboy.app.core.ui.oboySheetColor()) {
+    tv.oboy.app.core.ui.controls.ModalBottomSheet(onDismissRequest = onDismiss, containerColor = tv.oboy.app.core.ui.oboySheetColor()) {
         LazyColumn(Modifier.fillMaxWidth().heightIn(max = 560.dp), contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 32.dp)) {
             item { Text("Hidden", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold) }
             if (custom.hiddenGroups.isNotEmpty()) {
@@ -945,7 +955,7 @@ private fun HiddenSheet(onDismiss: () -> Unit) {
                 items(custom.hiddenGroups.toList()) { g ->
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Text(LiveTvRepository.groupLabel(g), modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        androidx.compose.material3.TextButton(onClick = { LiveTvRepository.unhideGroup(g) }) { Text("Show") }
+                        tv.oboy.app.core.ui.controls.TextButton(onClick = { LiveTvRepository.unhideGroup(g) }) { Text("Show") }
                     }
                 }
             }
@@ -955,7 +965,7 @@ private fun HiddenSheet(onDismiss: () -> Unit) {
                     val name = channels.firstOrNull { LiveTvRepository.favouriteKey(it) == key }?.name ?: key
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Text(name, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        androidx.compose.material3.TextButton(onClick = { LiveTvRepository.unhideChannel(key) }) { Text("Show") }
+                        tv.oboy.app.core.ui.controls.TextButton(onClick = { LiveTvRepository.unhideChannel(key) }) { Text("Show") }
                     }
                 }
             }

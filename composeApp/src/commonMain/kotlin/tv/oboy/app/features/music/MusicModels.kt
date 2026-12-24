@@ -6,6 +6,8 @@ import kotlinx.serialization.Serializable
 internal const val CATALOGUE_SOURCE = "catalogue"
 /** Marks the person's own playlists where they are shown next to albums. */
 internal const val LOCAL_SOURCE = "local"
+/** Marks a stream that is a file on this device. */
+internal const val DOWNLOAD_SOURCE = "download"
 
 @Serializable
 data class MusicTrack(
@@ -126,6 +128,8 @@ data class MusicAddon(
     val qualityOptions: List<MusicQualityOption> = emptyList(),
     /** The quality picked for this addon; null follows the music settings. */
     val pickedQuality: String? = null,
+    /** An addon can allow listening only; its songs are then never saved to the device. */
+    val allowsDownloads: Boolean = true,
 ) {
     /** The address, not the manifest id, tells addons apart: two copies of one addon can hold different logins. */
     val source: String get() = "addon:$url"

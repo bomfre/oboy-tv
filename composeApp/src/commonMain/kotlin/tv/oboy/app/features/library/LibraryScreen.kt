@@ -1,5 +1,7 @@
 package tv.oboy.app.features.library
 
+import tv.oboy.app.core.tv.holdHint
+import tv.oboy.app.core.tv.DeviceMode
 import tv.oboy.app.core.ui.oboyHorizontalScroll
 
 import androidx.compose.animation.Crossfade
@@ -37,10 +39,10 @@ import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.ViewAgenda
 import tv.oboy.app.core.ui.DisintegratingContainer
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import tv.oboy.app.core.ui.controls.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
+import tv.oboy.app.core.ui.controls.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -342,6 +344,8 @@ fun LibraryScreen(
     }.collectAsStateWithLifecycle(emptyList())
     var menuTrack by remember { mutableStateOf<tv.oboy.app.features.music.MusicTrack?>(null) }
     var namingPlaylist by remember { mutableStateOf(false) }
+    val downloadedMusic by tv.oboy.app.features.music.MusicDownloads.state.collectAsStateWithLifecycle()
+    val downloadedSongs = remember(downloadsUiState) { downloadsUiState.completedItems.mapNotNull { it.musicTrack } }
     menuTrack?.let { tv.oboy.app.features.music.MusicTrackSheet(it, onDismiss = { menuTrack = null }) }
     if (namingPlaylist) {
         tv.oboy.app.features.music.MusicNameDialog("New playlist", "", "Create", { namingPlaylist = false }) {
@@ -448,7 +452,7 @@ fun LibraryScreen(
             }
 
             if (sourceMode == LibraryViewMode.Music) {
-                libraryMusic(musicLibrary, playingTrackKey, onTrackMenu = { menuTrack = it }, onNewPlaylist = { namingPlaylist = true })
+                libraryMusic(musicLibrary, downloadedSongs, downloadedMusic.items.map { it.item }, playingTrackKey, onTrackMenu = { menuTrack = it }, onNewPlaylist = { namingPlaylist = true })
                 items(addonMusicRows, key = { "music-addon:${it.key}" }) { section ->
                     HomeCatalogRowSection(
                         section = section,
@@ -1102,7 +1106,7 @@ private fun CloudLibraryFilePicker(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                IconButton(onClick = onBack) {
+                if (!DeviceMode.isTv) IconButton(onClick = onBack) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
                         contentDescription = stringResource(Res.string.action_back),
@@ -1419,7 +1423,7 @@ private fun LazyListScope.liveChannelFolders(state: tv.oboy.app.features.iptv.Li
             HomeEmptyStateCard(
                 modifier = Modifier.padding(horizontal = 16.dp),
                 title = "No live channel folders yet",
-                message = "In Live TV, long-press a channel to add it to Favourites or a folder, or long-press a category to pin it. They show up here.",
+                message = "In Live TV, ${holdHint.replaceFirstChar(Char::lowercase)} a channel to add it to Favourites or a folder, or a category to pin it. They show up here.",
             )
         }
         return

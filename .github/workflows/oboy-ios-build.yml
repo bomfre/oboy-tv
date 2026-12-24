@@ -24,8 +24,8 @@ jobs:
       fail-fast: false
       matrix:
         # The optimised .ipa needs more memory than GitHub's Apple silicon Macs have; the Intel ones have 14 GB.
-        # ipa-fast skips the optimisations: it is ready sooner, but the app runs slower.
-        include: ${{ fromJSON(contains(github.event.head_commit.message, '[walk only]') && '[{"kind":"simulator","runner":"macos-26"}]' || contains(github.event.head_commit.message, '[ipa only]') && '[{"kind":"ipa","runner":"macos-26-intel"},{"kind":"ipa-fast","runner":"macos-26"}]' || '[{"kind":"simulator","runner":"macos-26"},{"kind":"ipa","runner":"macos-26-intel"},{"kind":"ipa-fast","runner":"macos-26"}]') }}
+        # ipa-light skips the whole-program ones and takes about 80 minutes.
+        include: ${{ fromJSON(contains(github.event.head_commit.message, '[walk only]') && '[{"kind":"simulator","runner":"macos-26"}]' || contains(github.event.head_commit.message, '[ipa only]') && '[{"kind":"ipa","runner":"macos-26-intel"},{"kind":"ipa-light","runner":"macos-26"}]' || '[{"kind":"simulator","runner":"macos-26"},{"kind":"ipa","runner":"macos-26-intel"},{"kind":"ipa-light","runner":"macos-26"}]') }}
     env:
       WALK_ONLY: ${{ contains(github.event.head_commit.message, '[walk only]') }}
     outputs:
@@ -51,7 +51,7 @@ jobs:
         run: |
           mkdir -p ~/.gradle
           {
-            echo "org.gradle.jvmargs=-Xmx${{ matrix.kind == 'ipa' && 10240 || 4608 }}M -Dfile.encoding=UTF-8 -XX:MaxMetaspaceSize=768M"
+            echo "org.gradle.jvmargs=-Xmx${{ matrix.kind == 'ipa' && 10240 || 5120 }}M -Dfile.encoding=UTF-8 -XX:MaxMetaspaceSize=768M"
             echo "kotlin.native.jvmArgs=-Xmx4608M"
             echo "org.gradle.configuration-cache=false"
           } >> ~/.gradle/gradle.properties
@@ -116,7 +116,7 @@ jobs:
         run: |
           set -o pipefail
           export IOS_IPA_OUTPUT_DIR="$PWD/out"
-          if [ "${{ matrix.kind }}" = ipa-fast ]; then export KOTLIN_FRAMEWORK_BUILD_TYPE=debug; fi
+          if [ "${{ matrix.kind }}" = ipa-light ]; then export OBOY_IOS_LIGHT_LINK=true; fi
           (set +eo pipefail; while sleep 120; do date -u; sysctl vm.swapusage; ps -Ao rss,etime,comm -m 2>/dev/null | head -4; done > out/memory.txt 2>&1) &
           monitor=$!
           trap 'kill $monitor 2>/dev/null || true' EXIT
@@ -125,5 +125,8 @@ jobs:
       - name: Keep the .ipa and its log
         if: always() && startsWith(matrix.kind, 'ipa')
         run: |
-          if [ "${{ matrix.kind }}" = ipa-fast ] && [ -f out/OboyTV-iPhone.ipa ]; then mv out/OboyTV-iPhone.ipa out/OboyTV-iPhone-fast.ipa; fi
+          version=$(sed -n 's/^MARKETING_VERSION=//p' iosApp/Configuration/Version.xcconfig)
+          if [ -f out/OboyTV-iPhone.ipa ]; then
+            mv out/OboyTV-iPhone.ipa "out/OboyTV-iPhone-$version${{ matrix.kind == 'ipa' && '-optimised' || '' }}.ipa"
+          fi
           ./scripts/keep-ios-results.sh ${{ matrix.kind }} ipa.log
