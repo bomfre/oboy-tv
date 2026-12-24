@@ -90,7 +90,8 @@ jobs:
           import json, sys
           d = json.load(sys.stdin)['devices']
           names = [(r, x) for r in sorted(d) if 'iOS' in r for x in d[r] if x['name'].startswith('iPhone')]
-          print(names[-1][1]['udid'])")
+          usual = [n for n in names if n[1]['name'] == 'iPhone 17'] or names
+          print(usual[-1][1]['udid'])")
           xcrun simctl boot "$device"
           xcrun simctl bootstatus "$device" -b
           xcrun simctl install "$device" build/ios-sim/Build/Products/Debug-iphonesimulator/Oboy.app
@@ -118,7 +119,7 @@ jobs:
           if [ "${{ matrix.kind }}" = ipa-fast ]; then export KOTLIN_FRAMEWORK_BUILD_TYPE=debug; fi
           (set +eo pipefail; while sleep 120; do date -u; sysctl vm.swapusage; ps -Ao rss,etime,comm -m 2>/dev/null | head -4; done > out/memory.txt 2>&1) &
           monitor=$!
-          trap 'kill $monitor' EXIT
+          trap 'kill $monitor 2>/dev/null || true' EXIT
           ./scripts/build-ios-ipa.sh 2>&1 | tee ipa.log
 
       - name: Keep the .ipa and its log
