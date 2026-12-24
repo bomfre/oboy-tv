@@ -1,11 +1,9 @@
 package tv.oboy.app.core.platform
 
 import android.content.Context
-import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
-import android.provider.Settings
 import java.io.ByteArrayInputStream
 import java.io.File
 import java.util.zip.GZIPInputStream
@@ -46,31 +44,23 @@ internal actual object OboyFiles {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) Environment.isExternalStorageManager()
         else requireContext().checkSelfPermission(android.Manifest.permission.WRITE_EXTERNAL_STORAGE) ==
             android.content.pm.PackageManager.PERMISSION_GRANTED
-
-    actual fun requestAllFilesAccess() {
-        val ctx = requireContext()
-        val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:${ctx.packageName}"))
-        } else {
-            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${ctx.packageName}"))
-        }
-        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        runCatching { ctx.startActivity(intent) }.onFailure {
-            ctx.startActivity(Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-        }
-    }
 }
 
 @androidx.compose.runtime.Composable
 internal actual fun rememberFolderPicker(onPicked: (String?) -> Unit): () -> Unit {
+    val browser = rememberFileBrowser(Browse.Folder("Choose a folder")) { onPicked(it.absolutePath) }
     val launcher = androidx.activity.compose.rememberLauncherForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts.OpenDocumentTree(),
-    ) { uri -> onPicked(uri?.let(::treeUriToPath)) }
-    return { launcher.launch(null) }
+        // No address means the person closed the picker, which is not a problem to report.
+    ) { uri -> if (uri != null) onPicked(treeUriToPath(uri)) }
+    return { systemPickerOr(browser) { launcher.launch(null) } }
 }
 
 @androidx.compose.runtime.Composable
 internal actual fun rememberImagePicker(onPicked: (ByteArray?) -> Unit): () -> Unit {
+    val browser = rememberFileBrowser(
+        Browse.OneFile("Choose a picture", setOf("jpg", "jpeg", "png", "webp", "gif", "bmp"), needsAllFiles = false),
+    ) { onPicked(runCatching { it.readBytes() }.getOrNull()) }
     val launcher = androidx.activity.compose.rememberLauncherForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts.GetContent(),
     ) { uri ->
@@ -79,7 +69,7 @@ internal actual fun rememberImagePicker(onPicked: (ByteArray?) -> Unit): () -> U
         }
         onPicked(bytes)
     }
-    return { launcher.launch("image/*") }
+    return { systemPickerOr(browser) { launcher.launch("image/*") } }
 }
 
 /** "primary:Movies/TV" becomes /storage/emulated/0/Movies/TV; an SD card id becomes /storage/<id>/... */

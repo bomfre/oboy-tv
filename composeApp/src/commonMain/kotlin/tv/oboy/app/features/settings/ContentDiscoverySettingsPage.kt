@@ -65,7 +65,7 @@ internal fun LazyListScope.contentDiscoveryContent(
                 )
                 if (showSources) {
                     @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
-                    androidx.compose.material3.ModalBottomSheet(
+                    tv.oboy.app.core.ui.controls.ModalBottomSheet(
                         onDismissRequest = { showSources = false },
                         sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true),
                         containerColor = tv.oboy.app.core.ui.oboySheetColor(),

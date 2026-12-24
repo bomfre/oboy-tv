@@ -1,5 +1,8 @@
 package tv.oboy.app.features.setup
 
+import androidx.compose.foundation.layout.fillMaxHeight
+import tv.oboy.app.core.ui.PlatformBackHandler
+import tv.oboy.app.core.tv.DeviceMode
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -28,17 +31,17 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Person
-import androidx.compose.material3.Button
+import tv.oboy.app.core.ui.controls.Button
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
+import tv.oboy.app.core.ui.controls.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.RadioButton
+import tv.oboy.app.core.ui.controls.OutlinedButton
+import tv.oboy.app.core.ui.controls.OutlinedTextField
+import tv.oboy.app.core.ui.controls.RadioButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import tv.oboy.app.core.ui.controls.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -55,7 +58,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
+import tv.oboy.app.core.ui.controls.Dialog
 import androidx.compose.ui.window.DialogProperties
 import coil3.compose.AsyncImage
 import tv.oboy.app.core.auth.AuthRepository
@@ -139,7 +142,8 @@ private fun SetupWizardScreen() {
         Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).statusBarsPadding().navigationBarsPadding().imePadding(),
         contentAlignment = Alignment.TopCenter,
     ) {
-        Column(Modifier.widthIn(max = 640.dp).fillMaxSize().padding(horizontal = 20.dp, vertical = 16.dp)) {
+        PlatformBackHandler(enabled = step != Step.Welcome) { back() }
+        Column(Modifier.widthIn(max = if (DeviceMode.isTv) 860.dp else 640.dp).fillMaxSize().padding(horizontal = 20.dp, vertical = 16.dp)) {
             if (step != Step.Welcome) {
                 LinearProgressIndicator(
                     progress = { step.ordinal / (steps.size - 1f) },
@@ -150,7 +154,12 @@ private fun SetupWizardScreen() {
             }
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 AnimatedContent(step) { s ->
-                    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    if (DeviceMode.isTv && s == Step.Source) {
+                        // Beside each other: scrolling through the boxes must not push the QR code off the screen.
+                        TvSourceStep()
+                        return@AnimatedContent
+                    }
+                    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(if (DeviceMode.isTv) 6.dp else 0.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         when (s) {
                             Step.Welcome -> WelcomeStep(onSetUp = ::next, onPhone = { step = Step.Source })
                             Step.Profile -> ProfileStep()
@@ -213,7 +222,7 @@ private fun WelcomeStep(onSetUp: () -> Unit, onPhone: () -> Unit) {
     )
     Spacer(Modifier.height(16.dp))
     Button(onClick = onSetUp, modifier = Modifier.fillMaxWidth().height(52.dp)) { Text("Set up Oboy TV") }
-    if (tv.oboy.app.core.tv.DeviceMode.isTv) {
+    if (DeviceMode.isTv) {
         OutlinedButton(onClick = onPhone, modifier = Modifier.fillMaxWidth().height(52.dp)) {
             Text("Add playlists and logins from your phone (QR code)")
         }
@@ -377,6 +386,21 @@ private fun FoldersStep() {
     FoldersSection()
 }
 
+/** On a TV: the QR code always in full on the left, the boxes to type in on the right. */
+@Composable
+private fun TvSourceStep() {
+    Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(28.dp)) {
+        PhoneSetupCard(Modifier.weight(0.42f).fillMaxHeight(), stacked = true)
+        Column(
+            Modifier.weight(0.58f).fillMaxHeight().verticalScroll(rememberScrollState()).padding(6.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Text("Or type it here with the remote", style = MaterialTheme.typography.titleMedium)
+            SourceStep()
+        }
+    }
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun SourceStep() {
@@ -390,11 +414,13 @@ private fun SourceStep() {
     var busy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
 
-    Text(
-        "Add the playlist or account you watch with. Oboy TV comes with no channels of its own.",
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
-    if (tv.oboy.app.core.tv.DeviceMode.isTv || tv.oboy.app.features.player.PlayerKeyBridge.desktop) {
+    if (!DeviceMode.isTv) {
+        Text(
+            "Add the playlist or account you watch with. Oboy TV comes with no channels of its own.",
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+    if (tv.oboy.app.features.player.PlayerKeyBridge.desktop && !DeviceMode.isTv) {
         PhoneSetupCard(Modifier.fillMaxWidth())
         Text("Or type them here:", style = MaterialTheme.typography.titleSmall)
     }
@@ -486,6 +512,6 @@ private fun ChoiceCard(title: String, body: String, selected: Boolean, onClick: 
             Text(title, style = MaterialTheme.typography.titleMedium)
             Text(body, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        RadioButton(selected = selected, onClick = onClick)
+        RadioButton(selected = selected, onClick = if (DeviceMode.isTv) null else onClick)
     }
 }

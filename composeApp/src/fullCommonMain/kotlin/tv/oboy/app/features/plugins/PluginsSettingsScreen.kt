@@ -15,9 +15,9 @@ import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import tv.oboy.app.core.ui.controls.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
+import tv.oboy.app.core.ui.controls.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect

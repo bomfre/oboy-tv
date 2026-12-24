@@ -99,7 +99,7 @@ internal fun LazyListScope.homescreenSettingsContent(
                             Text(option.description, style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
-                        androidx.compose.material3.RadioButton(
+                        tv.oboy.app.core.ui.controls.RadioButton(
                             selected = style == option,
                             onClick = { tv.oboy.app.features.sports.SportsRepository.setHomeStyle(option) },
                         )
@@ -525,7 +525,7 @@ private fun HomeSourcesSection(isTablet: Boolean) {
                         Text(kind.label, style = MaterialTheme.typography.bodyLarge)
                         Text(kind.detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    androidx.compose.material3.Switch(checked = on, onCheckedChange = { sources.setKindVisible(kind, it) })
+                    tv.oboy.app.core.ui.controls.Switch(checked = on, onCheckedChange = { sources.setKindVisible(kind, it) })
                 }
                 val ofKind = entries.filter { it.kind == kind }
                 if (on && ofKind.size > 1) {
@@ -537,7 +537,7 @@ private fun HomeSourcesSection(isTablet: Boolean) {
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Text(e.name, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-                            androidx.compose.material3.Checkbox(checked = sourceOn, onCheckedChange = { sources.setSourceVisible(e.id, it) })
+                            tv.oboy.app.core.ui.controls.Checkbox(checked = sourceOn, onCheckedChange = { sources.setSourceVisible(e.id, it) })
                         }
                     }
                 }

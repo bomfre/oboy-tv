@@ -1,5 +1,6 @@
 package tv.oboy.app.features.details.components
 
+import tv.oboy.app.core.tv.tvSkipFocus
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -187,6 +188,7 @@ fun DetailHero(
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
+                            .tvSkipFocus()
                             .clickable(
                                 enabled = heroTrailerReady,
                                 interactionSource = remember { MutableInteractionSource() },

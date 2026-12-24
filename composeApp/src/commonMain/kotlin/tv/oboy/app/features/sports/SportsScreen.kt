@@ -1,5 +1,6 @@
 package tv.oboy.app.features.sports
 
+import tv.oboy.app.core.tv.TvFocusKeeper
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -42,17 +43,17 @@ import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilterChip
+import tv.oboy.app.core.ui.controls.FilledTonalButton
+import tv.oboy.app.core.ui.controls.FilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import tv.oboy.app.core.ui.controls.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
+import tv.oboy.app.core.ui.controls.ModalBottomSheet
+import tv.oboy.app.core.ui.controls.OutlinedTextField
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
+import tv.oboy.app.core.ui.controls.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import tv.oboy.app.core.ui.controls.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -97,10 +98,12 @@ fun SportsOverlayHost() {
     val page by SportsOverlay.page.collectAsState()
     when (page) {
         null -> Unit
-        SportsOverlay.Page.DASHBOARD -> SportsScreen(onBack = SportsOverlay::close)
-        SportsOverlay.Page.TEAMS -> tv.oboy.app.core.ui.OboyScreenSurface {
-            PlatformBackHandler(enabled = true) { SportsOverlay.close() }
-            TeamPicker(onDone = SportsOverlay::close)
+        SportsOverlay.Page.DASHBOARD -> TvFocusKeeper(layer = true) { SportsScreen(onBack = SportsOverlay::close) }
+        SportsOverlay.Page.TEAMS -> TvFocusKeeper(layer = true) {
+            tv.oboy.app.core.ui.OboyScreenSurface {
+                PlatformBackHandler(enabled = true) { SportsOverlay.close() }
+                TeamPicker(onDone = SportsOverlay::close)
+            }
         }
     }
 }
@@ -237,7 +240,7 @@ fun SportsScreen(onBack: () -> Unit) {
                             item {
                                 Box {
                                     FilterChip(selected = false, onClick = { dayMenu = true }, label = { Text(dayLabel(day.offset) + " ▾") })
-                                    androidx.compose.material3.DropdownMenu(expanded = dayMenu, onDismissRequest = { dayMenu = false }) {
+                                    tv.oboy.app.core.ui.controls.DropdownMenu(expanded = dayMenu, onDismissRequest = { dayMenu = false }) {
                                         (-1..6).forEach { off ->
                                             androidx.compose.material3.DropdownMenuItem(
                                                 text = { Text(dayLabel(off)) },

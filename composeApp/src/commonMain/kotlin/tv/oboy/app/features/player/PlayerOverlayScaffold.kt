@@ -1,5 +1,6 @@
 package tv.oboy.app.features.player
 
+import tv.oboy.app.core.tv.tvSkipFocus
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -41,6 +42,7 @@ internal fun PlayerOverlayScaffold(
         Box(
             modifier = Modifier
                 .fillMaxSize()
+                .tvSkipFocus()
                 .clickable(
                     interactionSource = interactionSource,
                     indication = null,

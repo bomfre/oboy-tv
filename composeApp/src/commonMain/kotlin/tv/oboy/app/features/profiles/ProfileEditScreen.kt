@@ -16,11 +16,11 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Person
-import androidx.compose.material3.Button
+import tv.oboy.app.core.ui.controls.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
+import tv.oboy.app.core.ui.controls.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -178,7 +178,7 @@ fun ProfileEditScreen(
                         },
                         placeholder = stringResource(Res.string.profile_custom_avatar_url_placeholder),
                     )
-                    androidx.compose.material3.FilledTonalButton(onClick = pickAvatarImage) {
+                    tv.oboy.app.core.ui.controls.FilledTonalButton(onClick = pickAvatarImage) {
                         Text("Choose a picture from this device")
                     }
                     if (avatarUrlIsInvalid) {

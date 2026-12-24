@@ -14,7 +14,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import tv.oboy.app.core.ui.controls.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -135,7 +135,7 @@ fun DownloadsScreen(
                     }
                 },
                 actions = {
-                    if (DownloadFolders.options().size > 1) {
+                    if (tv.oboy.app.core.tv.DeviceMode.isTv || DownloadFolders.options().size > 1) {
                         IconButton(onClick = { showFolderPicker = true }) {
                             Icon(
                                 imageVector = androidx.compose.material.icons.Icons.Rounded.SdStorage,
@@ -523,9 +523,16 @@ private fun DownloadItem.toggleTransfer() {
 
 @Composable
 private fun DownloadFolderDialog(onDismiss: () -> Unit) {
-    val options = remember { DownloadFolders.options() }
     var selected by remember { mutableStateOf(DownloadFolders.selectedId()) }
-    androidx.compose.material3.AlertDialog(
+    val options = remember(selected) { DownloadFolders.options() }
+    // A TV has no system folder picker; the app's own one checks that it can save in the folder.
+    val chooseFolder = tv.oboy.app.core.platform.rememberFolderPicker { path ->
+        if (path != null) {
+            DownloadFolders.select("custom:$path")
+            selected = DownloadFolders.selectedId()
+        }
+    }
+    tv.oboy.app.core.ui.controls.AlertDialog(
         onDismissRequest = onDismiss,
         title = { androidx.compose.material3.Text("Save new downloads to") },
         text = {
@@ -541,12 +548,10 @@ private fun DownloadFolderDialog(onDismiss: () -> Unit) {
                             .padding(vertical = 8.dp),
                         verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
                     ) {
-                        androidx.compose.material3.RadioButton(
+                        tv.oboy.app.core.ui.controls.RadioButton(
                             selected = selected == option.id,
-                            onClick = {
-                                selected = option.id
-                                DownloadFolders.select(option.id)
-                            },
+                            // The whole row chooses it.
+                            onClick = null,
                         )
                         androidx.compose.foundation.layout.Column(modifier = androidx.compose.ui.Modifier.padding(start = 8.dp)) {
                             androidx.compose.material3.Text(option.label, style = androidx.compose.material3.MaterialTheme.typography.bodyLarge)
@@ -558,6 +563,9 @@ private fun DownloadFolderDialog(onDismiss: () -> Unit) {
                         }
                     }
                 }
+                if (tv.oboy.app.core.tv.DeviceMode.isTv) {
+                    tv.oboy.app.core.ui.controls.OutlinedButton(onClick = chooseFolder) { androidx.compose.material3.Text("Choose another folder") }
+                }
                 androidx.compose.material3.Text(
                     "Downloads you already have stay where they are.",
                     style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
@@ -566,7 +574,7 @@ private fun DownloadFolderDialog(onDismiss: () -> Unit) {
             }
         },
         confirmButton = {
-            androidx.compose.material3.TextButton(onClick = onDismiss) { androidx.compose.material3.Text("Done") }
+            tv.oboy.app.core.ui.controls.TextButton(onClick = onDismiss) { androidx.compose.material3.Text("Done") }
         },
     )
 }

@@ -112,7 +112,7 @@ internal fun LazyListScope.appearanceSettingsContent(
                             tv.oboy.app.core.tv.AppLayout.CLASSIC to "Classic layout",
                             (tv.oboy.app.core.tv.AppLayout.SIDE_MENU to "Side menu").takeIf { isTablet && !tv.oboy.app.core.tv.DeviceMode.isTv },
                         ).forEach { (value, label) ->
-                            androidx.compose.material3.FilterChip(
+                            tv.oboy.app.core.ui.controls.FilterChip(
                                 selected = layout == value,
                                 onClick = { tv.oboy.app.core.tv.NavLayoutSettings.set(value) },
                                 label = { androidx.compose.material3.Text(label) },

@@ -1,5 +1,6 @@
 package tv.oboy.app.features.streams
 
+import tv.oboy.app.core.tv.tvOnlyIndication
 import tv.oboy.app.core.ui.oboyHorizontalScroll
 
 import androidx.compose.animation.animateColorAsState
@@ -183,7 +184,7 @@ private fun FilterChip(
             .background(containerColor)
             .clickable(
                 interactionSource = interactionSource,
-                indication = null,
+                indication = tvOnlyIndication(),
                 onClick = onClick,
             )
             .padding(horizontal = 14.dp),

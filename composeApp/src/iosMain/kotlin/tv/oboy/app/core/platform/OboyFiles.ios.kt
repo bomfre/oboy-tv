@@ -6,7 +6,6 @@ internal actual object OboyFiles {
     actual fun writeAppFile(folder: String, name: String, bytes: ByteArray): String = error("Not available on iOS yet")
     actual fun readAppFile(folder: String, name: String): ByteArray? = null
     actual fun hasAllFilesAccess(): Boolean = true
-    actual fun requestAllFilesAccess() {}
 }
 
 @androidx.compose.runtime.Composable
@@ -14,3 +13,6 @@ internal actual fun rememberFolderPicker(onPicked: (String?) -> Unit): () -> Uni
 
 @androidx.compose.runtime.Composable
 internal actual fun rememberImagePicker(onPicked: (ByteArray?) -> Unit): () -> Unit = { onPicked(null) }
+
+@androidx.compose.runtime.Composable
+internal actual fun rememberStorageAccessRequest(onResult: (Boolean) -> Unit): () -> Unit = { onResult(true) }

@@ -1,5 +1,6 @@
 package tv.oboy.app.features.details
 
+import tv.oboy.app.core.tv.tvOnlyIndication
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.ExperimentalSharedTransitionApi
@@ -44,7 +45,7 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.PlaylistAddCheckCircle
 import androidx.compose.material.icons.filled.Refresh
 
-import androidx.compose.material3.Button
+import tv.oboy.app.core.ui.controls.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import tv.oboy.app.core.media.isEpisodicType
 import tv.oboy.app.core.ui.OboyLoadingIndicator
@@ -2670,7 +2671,7 @@ private fun TabbedSectionGroup(
                         modifier = Modifier
                             .clickable(
                                 interactionSource = remember { MutableInteractionSource() },
-                                indication = null,
+                                indication = tvOnlyIndication(),
                             ) { selectedTab = key.name },
                     )
                 }

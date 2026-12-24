@@ -1,5 +1,8 @@
 package tv.oboy.app.features.iptv
 
+import tv.oboy.app.core.platform.systemPickerOr
+import tv.oboy.app.core.platform.rememberFileBrowser
+import tv.oboy.app.core.platform.Browse
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
@@ -15,5 +18,8 @@ internal actual fun rememberTextFileImporter(onResult: (Result<String>) -> Unit)
                 ?: error("Couldn't open the file.")
         })
     }
-    return { launcher.launch(arrayOf("application/json", "text/plain", "application/octet-stream", "*/*")) }
+    val browser = rememberFileBrowser(Browse.OneFile("Choose the file", setOf("json", "txt"))) { file ->
+        onResult(runCatching { file.readText() })
+    }
+    return { systemPickerOr(browser) { launcher.launch(arrayOf("application/json", "text/plain", "application/octet-stream", "*/*")) } }
 }
