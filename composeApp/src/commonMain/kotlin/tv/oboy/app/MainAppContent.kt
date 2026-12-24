@@ -644,7 +644,8 @@ internal fun MainAppContent(
     val sportsPage by tv.oboy.app.features.sports.SportsOverlay.page.collectAsStateWithLifecycle()
     val musicPlayerOpen by MusicUi.playerOpen.collectAsStateWithLifecycle()
     val guideOpen by tv.oboy.app.features.iptv.TvGuide.open.collectAsStateWithLifecycle()
-    val coveredByLayer = musicPlayerOpen || guideOpen || sportsPage != null || selectedPosterActionTarget != null || selectedContinueWatchingForActions != null
+    val setupOpen by tv.oboy.app.features.setup.SetupWizard.visible.collectAsStateWithLifecycle()
+    val coveredByLayer = setupOpen || musicPlayerOpen || guideOpen || sportsPage != null || selectedPosterActionTarget != null || selectedContinueWatchingForActions != null
     LaunchedEffect(
         currentRoute,
         liquidGlassNativeTabBarSupported,
