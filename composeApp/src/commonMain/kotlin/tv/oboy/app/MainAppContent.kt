@@ -144,6 +144,7 @@ import tv.oboy.app.features.library.toMetaPreview
 import tv.oboy.app.features.membership.MemberAccessRepository
 import tv.oboy.app.features.notifications.EpisodeReleaseNotificationsRepository
 import tv.oboy.app.features.music.MusicPlayer
+import tv.oboy.app.features.music.MusicDownloads
 import tv.oboy.app.features.music.MusicUi
 import tv.oboy.app.features.p2p.P2pSettingsRepository
 import tv.oboy.app.features.usenet.UsenetPlayback
@@ -612,7 +613,17 @@ internal fun MainAppContent(
 
     LaunchedEffect(ownsAppRuntime) {
         if (!ownsAppRuntime) return@LaunchedEffect
-        launch { MusicUi.tabRequests.collect { if (selectedTab != AppScreenTab.Music) activateTab(AppScreenTab.Music) } }
+        launch {
+            MusicUi.tabRequests.collect {
+                // Leave pages like Downloads that would cover the tab.
+                while (navController.currentRoute !is TabsRoute) {
+                    val covering = navController.currentRoute
+                    if (!navController.popBackStack() || navController.currentRoute == covering) break
+                }
+                if (selectedTab != AppScreenTab.Music) activateTab(AppScreenTab.Music)
+            }
+        }
+        MusicDownloads.resume()
         launch { MusicUi.libraryRequests.collect { activateTab(AppScreenTab.Library) } }
         launch {
             MusicUi.addonRequests.collect {
@@ -995,6 +1006,7 @@ internal fun MainAppContent(
         }
 
         fun openDownloadedItem(item: DownloadItem) {
+            item.musicTrack?.let { return MusicPlayer.play(listOf(it)) }
             val sourceUrl = DownloadsRepository.playableLocalFileUri(item) ?: return
             val resumeEntry = item.videoId
                 .takeIf { it.isNotBlank() }

@@ -65,6 +65,7 @@ import tv.oboy.app.core.ui.OboyScreenHeader
 import tv.oboy.app.core.ui.OboySurfaceCard
 import tv.oboy.app.core.ui.PlatformBackHandler
 import tv.oboy.app.core.ui.oboy
+import tv.oboy.app.features.downloads.DownloadsRepository
 
 /** The Music tab: search, the person's songs and playlists, addon rows and charts. */
 @Composable
@@ -99,6 +100,7 @@ fun MusicScreen(
                     is MusicPage.Item -> MusicItemPage(page.item, onTrackMenu = { menuTrack = it })
                     is MusicPage.Playlist -> MusicPlaylistPage(page.id)
                     MusicPage.Liked -> MusicLikedPage(onTrackMenu = { menuTrack = it })
+                    MusicPage.Downloaded -> MusicDownloadedPage(onTrackMenu = { menuTrack = it })
                 }
             }
         }
@@ -208,9 +210,11 @@ private fun MusicMain(
     }
 }
 
+internal fun songCount(count: Int): String = if (count == 1) "1 song" else "$count songs"
+
 internal fun localItem(id: String, name: String, tracks: List<MusicTrack>) = MusicItem(
     MusicItemKind.PLAYLIST, LOCAL_SOURCE, id, name,
-    subtitle = if (tracks.size == 1) "1 song" else "${tracks.size} songs",
+    subtitle = songCount(tracks.size),
     artwork = if (id == "liked") null else tracks.firstNotNullOfOrNull { it.artwork },
 )
 
@@ -251,10 +255,15 @@ private fun AddAddonCard(samples: Boolean, onAddonsClick: () -> Unit) {
 @Composable
 private fun MusicItemPage(item: MusicItem, onTrackMenu: (MusicTrack) -> Unit) {
     var attemptNumber by remember { mutableStateOf(0) }
-    var content by remember(item) { mutableStateOf<Result<MusicPageContent>?>(null) }
+    // A downloaded album shows right away, and still opens when there is no connection.
+    val kept = remember(item) {
+        MusicDownloads.state.value.items.firstOrNull { it.item.key == item.key }?.let { MusicPageContent(it.item, it.tracks) }
+    }
+    var content by remember(item) { mutableStateOf(kept?.let { Result.success(it) }) }
     LaunchedEffect(item, attemptNumber) {
-        content = null
-        content = MusicHome.load(item)
+        if (kept == null) content = null
+        val fresh = MusicHome.load(item)
+        if (kept == null || fresh.getOrNull()?.tracks?.isNotEmpty() == true) content = fresh
     }
     val loaded = content?.getOrNull()
     MusicTracksPage(
@@ -267,6 +276,18 @@ private fun MusicItemPage(item: MusicItem, onTrackMenu: (MusicTrack) -> Unit) {
         onRetry = { attemptNumber++ },
         onTrackMenu = onTrackMenu,
         saveable = (loaded?.item ?: item).takeIf { it.canBeSaved },
+        downloadable = item.canBeSaved,
+    )
+}
+
+@Composable
+private fun MusicDownloadedPage(onTrackMenu: (MusicTrack) -> Unit) {
+    val downloads by DownloadsRepository.uiState.collectAsState()
+    val tracks = remember(downloads) { downloads.completedItems.mapNotNull { it.musicTrack } }
+    MusicTracksPage(
+        localItem("downloaded", "Downloaded songs", tracks), tracks,
+        emptyText = "Songs you download show up here and play without the internet.", onTrackMenu = onTrackMenu,
+        downloadable = true,
     )
 }
 
@@ -276,6 +297,7 @@ private fun MusicLikedPage(onTrackMenu: (MusicTrack) -> Unit) {
     MusicTracksPage(
         localItem("liked", "Liked songs", library.liked), library.liked,
         emptyText = "Tap the heart on a song and it shows up here.", onTrackMenu = onTrackMenu,
+        downloadable = true,
     )
 }
 
@@ -290,6 +312,7 @@ private fun MusicPlaylistPage(id: String) {
         localItem(id, playlist.name, playlist.tracks), playlist.tracks,
         emptyText = "Open a song's menu and choose Add to playlist.",
         onTrackMenu = { menuTrack = it },
+        downloadable = true,
         actions = {
             IconButton(onClick = { renaming = true }) { Icon(Icons.Rounded.Edit, "Rename playlist") }
             IconButton(onClick = { deleting = true }) { Icon(Icons.Rounded.Delete, "Delete playlist") }
@@ -322,10 +345,12 @@ private fun MusicTracksPage(
     onTrackMenu: (MusicTrack) -> Unit,
     /** The album or playlist an Add to Library button is shown for. */
     saveable: MusicItem? = null,
+    downloadable: Boolean = false,
     actions: @Composable () -> Unit = {},
 ) {
     val library by MusicLibrary.state.collectAsState()
     val player by MusicPlayer.state.collectAsState()
+    val downloaded = rememberDownloadedKeys()
     OboyScreen(horizontalPadding = 0.dp) {
         stickyHeader(key = "page_header") {
             OboyScreenHeader(title = "", onBack = MusicHome::back, modifier = Modifier.padding(horizontal = 8.dp)) { actions() }
@@ -359,6 +384,7 @@ private fun MusicTracksPage(
                             Spacer(Modifier.width(6.dp)); Text(if (isSaved) "In Library" else "Add to Library")
                         }
                     }
+                    if (downloadable && tracks.isNotEmpty()) MusicDownloadButton(item, tracks)
                 }
             }
         }
@@ -366,7 +392,7 @@ private fun MusicTracksPage(
         itemsIndexed(tracks) { index, track ->
             MusicTrackRow(
                 track, current = track.key == player.track?.key, number = if (numbered) index + 1 else null,
-                onClick = { MusicPlayer.play(tracks, index) }, onMenu = { onTrackMenu(track) },
+                onClick = { MusicPlayer.play(tracks, index) }, onMenu = { onTrackMenu(track) }, downloaded = track.key in downloaded,
                 modifier = Modifier.padding(horizontal = 8.dp),
             )
         }

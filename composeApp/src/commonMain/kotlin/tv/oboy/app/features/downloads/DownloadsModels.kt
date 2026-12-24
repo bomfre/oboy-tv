@@ -1,5 +1,6 @@
 package tv.oboy.app.features.downloads
 
+import tv.oboy.app.features.music.MusicTrack
 import tv.oboy.app.features.player.SubtitleAddonRequest
 import tv.oboy.app.features.streams.StreamSubtitle
 import kotlinx.serialization.Serializable
@@ -53,6 +54,8 @@ data class DownloadItem(
     val errorMessage: String? = null,
     val createdAtEpochMs: Long,
     val updatedAtEpochMs: Long,
+    /** Set when this is a song. */
+    val musicTrack: MusicTrack? = null,
 ) {
     val isEpisode: Boolean
         get() = seasonNumber != null && episodeNumber != null

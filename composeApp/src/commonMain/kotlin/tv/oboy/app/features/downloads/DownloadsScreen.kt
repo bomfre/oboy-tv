@@ -42,6 +42,9 @@ import tv.oboy.app.core.ui.OboyTokens
 import tv.oboy.app.core.ui.PlatformBackHandler
 import tv.oboy.app.core.ui.oboy
 import tv.oboy.app.core.ui.oboyTypeScale
+import tv.oboy.app.features.music.MusicHome
+import tv.oboy.app.features.music.MusicPage
+import tv.oboy.app.features.music.songCount
 import tv.oboy.app.features.watched.WatchedRepository
 import tv.oboy.app.features.watchprogress.WatchProgressRepository
 import oboy.composeapp.generated.resources.Res
@@ -224,13 +227,16 @@ private fun LazyListScope.downloadsRootContent(
     }
 
     val activeItems = items.filter { it.status != DownloadStatus.Completed }
-    val entries = items.downloadedEntries()
+    val songs = items.filter { it.musicTrack != null }
+    val savedSongs = songs.filter { it.status == DownloadStatus.Completed }
+    val entries = (items - songs.toSet()).downloadedEntries()
 
     item(key = "summary") {
-        val titleCount = items.distinctBy { it.parentMetaId }.size
+        val titleCount = (items - songs.toSet()).distinctBy { it.parentMetaId }.size
         SummaryText(
-            listOf(
-                pluralStringResource(Res.plurals.downloads_titles, titleCount, titleCount),
+            listOfNotNull(
+                pluralStringResource(Res.plurals.downloads_titles, titleCount, titleCount).takeIf { titleCount > 0 },
+                songCount(songs.size).takeIf { songs.isNotEmpty() },
                 formatBytes(items.sumOf { it.sizeOnDiskBytes }),
             ),
         )
@@ -268,9 +274,16 @@ private fun LazyListScope.downloadsRootContent(
         }
     }
 
-    if (entries.isNotEmpty()) {
+    if (entries.isNotEmpty() || savedSongs.isNotEmpty()) {
         item(key = "downloaded_header") {
             SectionHeader(title = stringResource(Res.string.downloads_section_downloaded))
+        }
+        if (savedSongs.isNotEmpty()) {
+            item(key = "music") {
+                DownloadedMusicRow(cover = savedSongs.first(), songCount = savedSongs.size, sizeBytes = savedSongs.sumOf { it.sizeOnDiskBytes }) {
+                    MusicHome.openFromLibrary(MusicPage.Downloaded)
+                }
+            }
         }
         items(items = entries, key = { it.key }) { entry ->
             when (entry) {

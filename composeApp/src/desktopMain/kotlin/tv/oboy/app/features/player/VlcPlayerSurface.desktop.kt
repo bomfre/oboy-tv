@@ -50,6 +50,9 @@ internal object Vlc {
         runCatching { NativeDiscovery().discover() }.getOrDefault(false)
     }
     val factory: MediaPlayerFactory by lazy { MediaPlayerFactory("--no-video-title-show", "--quiet") }
+
+    /** Java writes the address of a file as file:/path, which VLC doesn't open; it needs file:///path. */
+    fun address(url: String): String = url.replace(Regex("^file:/(?!/)"), "file:///")
 }
 
 /** Frames from VLC, copied into a buffer Compose draws. */
@@ -138,7 +141,7 @@ private class VlcController(private val player: EmbeddedMediaPlayer, private val
 
     override fun setSubtitleUri(url: String) {
         externalSubtitle = true
-        player.subpictures().setSubTitleUri(url)
+        player.subpictures().setSubTitleUri(Vlc.address(url))
     }
 
     override fun clearExternalSubtitle() {
@@ -222,7 +225,7 @@ actual fun PlatformPlayerSurface(
 
     fun load() {
         ended = false
-        if (playWhenReady) player.media().play(sourceUrl, *options()) else player.media().prepare(sourceUrl, *options())
+        if (playWhenReady) player.media().play(Vlc.address(sourceUrl), *options()) else player.media().prepare(Vlc.address(sourceUrl), *options())
         externalSubtitles.firstOrNull()?.url?.let { url -> runCatching { player.subpictures().setSubTitleUri(url) } }
     }
 

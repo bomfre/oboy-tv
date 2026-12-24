@@ -23,6 +23,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
 import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.DownloadDone
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.LibraryAdd
@@ -35,6 +39,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -42,6 +47,7 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -57,13 +63,18 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
+import coil3.compose.LocalPlatformContext
+import coil3.request.CachePolicy
+import coil3.request.ImageRequest
 import tv.oboy.app.core.ui.DialogSurface
 import tv.oboy.app.core.ui.OboyBottomSheetActionRow
 import tv.oboy.app.core.ui.OboyLazyRow
 import tv.oboy.app.core.ui.OboyModalBottomSheet
+import tv.oboy.app.core.ui.OboyStatusModal
 import tv.oboy.app.core.ui.OboyToastController
 import tv.oboy.app.core.ui.oboy
 import tv.oboy.app.core.ui.oboySafeBottomPadding
+import tv.oboy.app.features.downloads.DownloadsRepository
 
 internal fun musicTime(ms: Long): String {
     val seconds = (ms / 1000).coerceAtLeast(0)
@@ -79,7 +90,16 @@ internal fun MusicArtwork(url: String?, size: Dp?, modifier: Modifier = Modifier
         contentAlignment = Alignment.Center,
     ) {
         Icon(icon, null, tint = tokens.colors.textMuted, modifier = Modifier.fillMaxSize(0.4f))
-        if (url != null) AsyncImage(url, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+        if (url != null) {
+            // Without a connection an old picture can't be checked for changes, so the saved one is shown as it is.
+            var offline by remember(url) { mutableStateOf(false) }
+            val context = LocalPlatformContext.current
+            val picture = remember(url, offline) {
+                ImageRequest.Builder(context).data(url).apply { if (offline) networkCachePolicy(CachePolicy.DISABLED) }.build()
+            }
+            // Keyed, because the image view takes both requests for the same one.
+            key(offline) { AsyncImage(picture, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize(), onError = { offline = true }) }
+        }
     }
 }
 
@@ -93,6 +113,7 @@ internal fun MusicTrackRow(
     onMenu: () -> Unit,
     modifier: Modifier = Modifier,
     number: Int? = null,
+    downloaded: Boolean = false,
 ) {
     val tokens = MaterialTheme.oboy
     Row(
@@ -115,10 +136,13 @@ internal fun MusicTrackRow(
                 style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium,
                 color = if (current) tokens.colors.accent else tokens.colors.textPrimary,
             )
-            Text(
-                track.artist, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                style = MaterialTheme.typography.bodySmall, color = tokens.colors.textMuted,
-            )
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                if (downloaded) Icon(Icons.Rounded.DownloadDone, "Downloaded", tint = tokens.colors.accent, modifier = Modifier.size(14.dp))
+                Text(
+                    track.artist, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    style = MaterialTheme.typography.bodySmall, color = tokens.colors.textMuted,
+                )
+            }
         }
         if (track.durationSec > 0) {
             Text(musicTime(track.durationSec * 1000L), style = MaterialTheme.typography.bodySmall, color = tokens.colors.textMuted)
@@ -239,6 +263,18 @@ internal fun MusicTrackSheet(track: MusicTrack, playlistId: String? = null, onDi
                     onClick = { act(if (liked) "Removed from Library" else "Added to Liked songs in Library") { MusicLibrary.toggleLike(track) } },
                 )
                 OboyBottomSheetActionRow(icon = Icons.AutoMirrored.Rounded.PlaylistAdd, title = "Add to playlist", onClick = { picking = true })
+                val download = rememberDownloadProgress(listOf(track))
+                OboyBottomSheetActionRow(
+                    icon = if (download.allDone) Icons.Rounded.DeleteOutline else if (download.pending > 0) Icons.Rounded.Close else Icons.Rounded.Download,
+                    title = if (download.allDone) "Delete download" else if (download.pending > 0) "Stop download" else "Download",
+                    onClick = {
+                        when {
+                            download.allDone -> act("Download deleted") { MusicDownloads.remove(listOf(track)) }
+                            download.pending > 0 -> act("Download stopped") { MusicDownloads.stop(listOf(track)) }
+                            else -> act("Downloading ${track.title}") { MusicDownloads.download(listOf(track)) }
+                        }
+                    },
+                )
                 if (playlistId != null) {
                     OboyBottomSheetActionRow(icon = Icons.Rounded.RemoveCircleOutline, title = "Remove from this playlist", onClick = {
                         act { MusicLibrary.removeFromPlaylist(playlistId, track) }
@@ -280,10 +316,73 @@ private fun MusicItemSheet(item: MusicItem, onOpen: () -> Unit, onDismiss: () ->
                 title = if (saved) "Remove from Library" else "Add to Library",
                 onClick = { toggleSavedWithToast(item, saved); onDismiss() },
             )
+            OboyBottomSheetActionRow(icon = Icons.Rounded.Download, title = "Download", onClick = {
+                MusicDownloads.download(item)
+                OboyToastController.show("Downloading ${item.title}")
+                onDismiss()
+            })
             OboyBottomSheetActionRow(icon = Icons.AutoMirrored.Rounded.QueueMusic, title = "Open", onClick = { onDismiss(); onOpen() })
         }
     }
 }
+
+@Composable
+internal fun rememberDownloadProgress(tracks: List<MusicTrack>): MusicDownloadProgress {
+    val waiting by MusicDownloads.state.collectAsState()
+    val downloads by remember { DownloadsRepository.ensureLoaded(); DownloadsRepository.uiState }.collectAsState()
+    return remember(tracks, waiting, downloads) { musicDownloadProgress(tracks, waiting.queue, downloads.items) }
+}
+
+@Composable
+internal fun rememberDownloadedKeys(): Set<String> {
+    val downloads by remember { DownloadsRepository.ensureLoaded(); DownloadsRepository.uiState }.collectAsState()
+    return remember(downloads) { downloads.completedItems.mapNotNull { it.musicTrack?.key }.toSet() }
+}
+
+/** Downloads the songs of [item], shows how far that is, and deletes them again. */
+@Composable
+internal fun MusicDownloadButton(item: MusicItem, tracks: List<MusicTrack>) {
+    val progress = rememberDownloadProgress(tracks)
+    var asking by remember { mutableStateOf(false) }
+    val finished = progress.allDone
+    OutlinedButton(onClick = {
+        when {
+            finished || (progress.pending == 0 && progress.total > MANY_SONGS) -> asking = true
+            progress.pending > 0 -> MusicDownloads.stop(tracks)
+            else -> MusicDownloads.download(tracks, item)
+        }
+    }) {
+        Icon(if (finished) Icons.Rounded.DownloadDone else if (progress.pending > 0) Icons.Rounded.Close else Icons.Rounded.Download, null)
+        Text(
+            when {
+                finished -> "Downloaded"
+                progress.pending > 0 -> "Stop, ${progress.done} of ${progress.total} saved"
+                progress.done > 0 -> "Download the rest"
+                else -> "Download"
+            },
+            Modifier.padding(start = 6.dp),
+        )
+    }
+    if (asking) {
+        OboyStatusModal(
+            title = if (finished) "Delete these downloads?" else "Download ${songCount(progress.total - progress.done)}?",
+            message = if (finished) "The songs stay in your library and play from your addons again."
+                else "This can take a while. A lossless song is often 20 to 40 MB, so check that you have the space and are on Wi-Fi.",
+            isVisible = true,
+            destructive = finished,
+            confirmText = if (finished) "Delete" else "Download",
+            dismissText = "Cancel",
+            onConfirm = {
+                asking = false
+                if (finished) MusicDownloads.remove(tracks) else MusicDownloads.download(tracks, item)
+            },
+            onDismiss = { asking = false },
+        )
+    }
+}
+
+/** From this many songs on, downloading asks first. */
+private const val MANY_SONGS = 30
 
 internal fun toggleSavedWithToast(item: MusicItem, saved: Boolean) {
     MusicLibrary.toggleSaved(item)

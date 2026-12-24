@@ -34,6 +34,7 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import tv.oboy.app.features.downloads.DownloadItem
 import tv.oboy.app.features.downloads.DownloadStatus
+import tv.oboy.app.features.music.MusicPlayer
 import tv.oboy.app.features.home.components.HomeEmptyStateCard
 import tv.oboy.app.features.settings.RecordingsSection
 
@@ -41,7 +42,10 @@ import tv.oboy.app.features.settings.RecordingsSection
 object LibraryDownloadPlayback {
     private val _requests = MutableSharedFlow<DownloadItem>(extraBufferCapacity = 1)
     val requests: SharedFlow<DownloadItem> = _requests.asSharedFlow()
-    fun play(item: DownloadItem) { _requests.tryEmit(item) }
+    fun play(item: DownloadItem) {
+        item.musicTrack?.let { return MusicPlayer.play(listOf(it)) }
+        _requests.tryEmit(item)
+    }
 }
 
 internal fun LazyListScope.libraryDownloads(items: List<DownloadItem>, onManage: (() -> Unit)?) {
@@ -87,7 +91,7 @@ private fun DownloadRow(item: DownloadItem) {
         Column(Modifier.weight(1f)) {
             Text(item.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
             val episode = if (item.isEpisode) "S${item.seasonNumber} E${item.episodeNumber}" + (item.episodeTitle?.let { " · $it" } ?: "") else null
-            if (episode != null) Text(episode, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            (episode ?: item.musicTrack?.artist)?.let { Text(it, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis) }
             val status = when (item.status) {
                 DownloadStatus.Completed -> sizeText(item.totalBytes ?: item.downloadedBytes)
                 DownloadStatus.Failed -> "Failed" + (item.errorMessage?.let { ": $it" } ?: "")

@@ -27,6 +27,7 @@ sealed interface MusicPage {
     data class Item(val item: MusicItem) : MusicPage
     data class Playlist(val id: String) : MusicPage
     data object Liked : MusicPage
+    data object Downloaded : MusicPage
 }
 
 /** Loads what the Music tab shows and remembers which pages are open in it. */
