@@ -220,7 +220,8 @@ private fun LazyListScope.downloadsRootContent(
         item(key = "empty") {
             DownloadsEmptyState(
                 title = stringResource(Res.string.downloads_empty_title),
-                message = stringResource(Res.string.downloads_empty_message),
+                message = if (tv.oboy.app.core.tv.DeviceMode.isTv) "Hold OK on a stream and choose Download file to watch it offline."
+                else stringResource(Res.string.downloads_empty_message),
             )
         }
         return

@@ -1268,7 +1268,7 @@ fun MetaDetailsScreen(
                                     modifier = Modifier
                                         .fillMaxSize()
                                         .then(episodeFocusScroll?.let { Modifier.nestedScroll(it) } ?: Modifier)
-                                        .nestedScroll(heroStretchState.nestedScrollConnection)
+                                        .then(if (tv.oboy.app.core.tv.DeviceMode.isTv) Modifier else Modifier.nestedScroll(heroStretchState.nestedScrollConnection))
                                         .zIndex(1f),
                                 ) {
                                     item(key = "detail-hero") {

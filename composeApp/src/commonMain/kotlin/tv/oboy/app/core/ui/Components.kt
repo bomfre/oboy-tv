@@ -1,5 +1,6 @@
 package tv.oboy.app.core.ui
 
+import tv.oboy.app.core.tv.DeviceMode
 import tv.oboy.app.core.tv.tvSkipFocus
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -186,7 +187,7 @@ fun OboyScreenHeader(
                 horizontalArrangement = Arrangement.spacedBy(tokens.spacing.controlGap),
             ) {
                 if (onBack != null) {
-                    IconButton(onClick = onBack) {
+                    if (!DeviceMode.isTv) IconButton(onClick = onBack) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
                             contentDescription = stringResource(Res.string.action_back),
@@ -289,13 +290,14 @@ fun OboyBackButton(
     contentDescription: String = stringResource(Res.string.action_back),
 ) {
     if (LocalUseNativeNavigation.current && !LocalNativeNavigationBarHidden.current) return
+    // A remote has its own Back button.
+    if (DeviceMode.isTv) return
 
     Box(
         modifier = modifier
             .size(buttonSize)
             .clip(shape)
             .background(containerColor)
-            .tvSkipFocus()
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {

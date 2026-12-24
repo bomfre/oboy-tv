@@ -1,5 +1,7 @@
 package tv.oboy.app.core.ui.controls
 
+import tv.oboy.app.features.player.PlayerKeyBridge
+import tv.oboy.app.core.ui.PlatformBackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Column
@@ -37,6 +39,7 @@ fun Dialog(
     content: @Composable () -> Unit,
 ) {
     androidx.compose.ui.window.Dialog(onDismissRequest = onDismissRequest, properties = properties) {
+        DesktopEscape(properties.dismissOnBackPress, onDismissRequest)
         if (DeviceMode.isTv) TvFocusKeeper(layer = true, propagateMinConstraints = true) { content() } else content()
     }
 }
@@ -54,6 +57,7 @@ fun BasicAlertDialog(
         modifier = modifier,
         properties = properties,
     ) {
+        DesktopEscape(properties.dismissOnBackPress, onDismissRequest)
         if (DeviceMode.isTv) TvFocusKeeper(layer = true, propagateMinConstraints = true) { content() } else content()
     }
 }
@@ -126,6 +130,7 @@ fun ModalBottomSheet(
         contentWindowInsets = contentWindowInsets,
         properties = properties,
     ) {
+        DesktopEscape(true, onDismissRequest)
         if (DeviceMode.isTv) {
             TvFocusKeeper(layer = true) { Column { content() } }
         } else {
@@ -168,4 +173,10 @@ fun DropdownMenu(
             content()
         }
     }
+}
+
+/** Escape on Windows and Mac closes what is on top, not the page behind it. */
+@Composable
+private fun DesktopEscape(enabled: Boolean, onDismissRequest: () -> Unit) {
+    if (PlayerKeyBridge.desktop) PlatformBackHandler(enabled = enabled, onBack = onDismissRequest)
 }

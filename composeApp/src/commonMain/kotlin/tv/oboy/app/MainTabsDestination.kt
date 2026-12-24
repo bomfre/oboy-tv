@@ -219,6 +219,7 @@ internal fun MainTabsDestination(
                         modifier = Modifier.fillMaxSize().tvLeftOpens(focusManager, sideMenu::open),
                         active = rootRouteActive && initialHomeReady && !sideMenu.isOpen,
                         requester = pageFocus,
+                        remembers = false,
                     ) {
                     AppTabHost(
                         selectedTab = selectedTab,

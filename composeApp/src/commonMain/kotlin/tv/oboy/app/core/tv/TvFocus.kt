@@ -1,5 +1,11 @@
 package tv.oboy.app.core.tv
 
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.gestures.animateScrollBy
+import androidx.compose.foundation.gestures.ScrollableState
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.Indication
@@ -27,6 +33,8 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusManager
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
@@ -63,6 +71,11 @@ private val LocalTvActive = compositionLocalOf { true }
  * Without this Android hands it to the first thing in the window, which used to open the side menu.
  *
  * @param layer true for anything drawn over the rest of the app: the arrows can't leave it.
+ * @param remembers whether coming back lands on the item used last. Not for a container of several
+ *   pages, where that item can be on a page that is no longer shown.
+ * @param first the item inside to start on, when it is not the first one on the page.
+ * @param settles for a page that fills in from the top as it loads: the first time it opens, the
+ * highlight stays on the topmost item until a key is pressed.
  * @param active false while something beside [content], like the side menu, has the highlight.
  */
 @Composable
@@ -72,6 +85,9 @@ fun TvFocusKeeper(
     active: Boolean = true,
     requester: FocusRequester = remember { FocusRequester() },
     propagateMinConstraints: Boolean = false,
+    remembers: Boolean = true,
+    first: FocusRequester? = null,
+    settles: Boolean = false,
     content: @Composable BoxScope.() -> Unit,
 ) {
     if (!DeviceMode.isTv) {
@@ -91,19 +107,32 @@ fun TvFocusKeeper(
     val onTop = TvLayers.stack.lastOrNull() == myLayer
     LaunchedEffect(mayFocus, onTop, focusInside) {
         if (!mayFocus || !onTop || focusInside) return@LaunchedEffect
-        withFrameNanos { }
         var wait = 40L
-        while (!runCatching { requester.requestFocus() }.getOrDefault(false)) {
+        // Until something in here really has it: a request can succeed on an item that is just leaving.
+        while (true) {
+            withFrameNanos { }
+            // Down picks the topmost item; plain focus would pick the leftmost one, even far down the page.
+            if (first == null || !runCatching { first.requestFocus() }.getOrDefault(false)) runCatching { requester.requestFocus(FocusDirection.Down) }
             delay(wait)
             wait = (wait * 2).coerceAtMost(1000L)
         }
     }
+    var settled by rememberSaveable { mutableStateOf(!settles) }
+    LaunchedEffect(mayFocus, onTop, settled) {
+        if (settled || !mayFocus || !onTop) return@LaunchedEffect
+        repeat(SETTLE_CHECKS) {
+            delay(SETTLE_EVERY_MS)
+            if (focusInside) runCatching { requester.requestFocus(FocusDirection.Down) }
+        }
+        settled = true
+    }
     Box(
         modifier
+            .onPreviewKeyEvent { settled = true; false }
             .onFocusChanged { focusInside = it.hasFocus }
             .focusRequester(requester)
             .then(if (layer) Modifier.focusProperties { onExit = { cancelFocusChange() } } else Modifier)
-            .focusRestorer()
+            .then(if (remembers) Modifier.focusRestorer() else Modifier)
             .focusGroup(),
         propagateMinConstraints = propagateMinConstraints,
     ) {
@@ -122,7 +151,7 @@ fun TvInitialFocus(content: @Composable () -> Unit) {
     LaunchedEffect(Unit) {
         repeat(8) {
             withFrameNanos { }
-            if (runCatching { requester.requestFocus() }.getOrDefault(false)) return@LaunchedEffect
+            if (runCatching { requester.requestFocus(FocusDirection.Down) }.getOrDefault(false)) return@LaunchedEffect
             delay(60)
         }
     }
@@ -141,7 +170,7 @@ class TvSidePane {
     /** Moves the highlight to the pane's selected entry. */
     fun open(): Boolean {
         isOpen = true
-        val moved = runCatching { requester.requestFocus() }.getOrDefault(false)
+        val moved = runCatching { requester.requestFocus(FocusDirection.Down) }.getOrDefault(false)
         if (!moved) isOpen = false
         return moved
     }
@@ -168,7 +197,7 @@ fun Modifier.tvSidePane(pane: TvSidePane, onRight: () -> Unit): Modifier =
             }
         }
         .focusGroup()
-        .focusProperties { canFocus = pane.isOpen }
+        .focusProperties { if (!pane.isOpen) canFocus = false }
 
 /** For the entry of a [TvSidePane] that gets the highlight when the pane opens. */
 fun Modifier.tvSidePaneEntry(pane: TvSidePane, selected: Boolean): Modifier =
@@ -215,6 +244,31 @@ fun Modifier.tvSkipFocus(): Modifier = if (DeviceMode.isTv) focusProperties { ca
 
 /** Brings back the last highlighted item when the remote returns to a list. */
 fun Modifier.tvRemembersFocus(): Modifier = if (DeviceMode.isTv) focusRestorer() else this
+
+/** How to open the extra options of something: "Hold OK on" with a remote, "Long-press" elsewhere. */
+val holdHint: String get() = if (DeviceMode.isTv) "Hold OK on" else "Long-press"
+
+/**
+ * For a sheet or page of plain text: Up and Down scroll it once there is nothing more to highlight
+ * that way. [alone] is true when nothing in it can be highlighted at all.
+ */
+@Composable
+fun Modifier.tvScrollKeys(state: ScrollableState, alone: Boolean): Modifier {
+    if (!DeviceMode.isTv) return this
+    val focusManager = LocalFocusManager.current
+    val scope = rememberCoroutineScope()
+    return onKeyEvent { event ->
+        val direction = when (event.key) {
+            Key.DirectionUp -> FocusDirection.Up
+            Key.DirectionDown -> FocusDirection.Down
+            else -> return@onKeyEvent false
+        }
+        if (event.type == KeyEventType.KeyDown && !focusManager.moveFocus(direction)) {
+            scope.launch { state.animateScrollBy(if (direction == FocusDirection.Down) 320f else -320f) }
+        }
+        true
+    }.focusable(alone)
+}
 
 /** For things that draw no press effect of their own: none elsewhere, the highlight on a TV. */
 @Composable

@@ -1,5 +1,12 @@
 package tv.oboy.app.features.auth
 
+import tv.oboy.app.core.tv.tvFocusRing
+import tv.oboy.app.core.tv.DeviceMode
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -171,7 +178,18 @@ private val LargeAuthFormMetrics = AuthFormMetrics(
 private fun largeAuthScale(screenWidth: Dp): Float =
     (screenWidth.value / 1194f).coerceIn(1f, 1.32f)
 
-private fun largeAuthFormMetrics(scale: Float): AuthFormMetrics = LargeAuthFormMetrics.copy(
+/** A TV is 540 dp high; everything has to fit, sign-up text included. */
+private val TvAuthFormMetrics = LargeAuthFormMetrics.copy(
+    fieldHeight = 46.dp,
+    primaryTop = 14.dp,
+    primaryHeight = 44.dp,
+    toggleTop = 6.dp,
+    dividerTop = 6.dp,
+    secondaryTop = 10.dp,
+    secondaryHeight = 44.dp,
+)
+
+private fun largeAuthFormMetrics(scale: Float): AuthFormMetrics = if (DeviceMode.isTv) TvAuthFormMetrics else LargeAuthFormMetrics.copy(
     fieldHeight = 58.dp * scale,
     fieldHorizontalPadding = 18.dp * scale,
     iconSize = 20.dp * scale,
@@ -271,9 +289,15 @@ fun AuthScreen(
         onDispose(DeviceLinkAuthRepository::cancel)
     }
 
+    // The remote starts in the form rather than on the server menu in the corner.
+    val formFocus = remember { FocusRequester() }
     Box(
         modifier = modifier
             .fillMaxSize()
+            .then(
+                if (DeviceMode.isTv) Modifier.focusProperties { onEnter = { formFocus.requestFocus() } }.focusGroup()
+                else Modifier,
+            )
             .background(Color.Black)
             .pointerInput(emailFieldBounds, passwordFieldBounds) {
                 awaitEachGesture {
@@ -322,6 +346,7 @@ fun AuthScreen(
                         brandHorizontalPadding = brandHorizontalPadding,
                         formHorizontalPadding = formHorizontalPadding,
                         formMetrics = formMetrics,
+                        formFocus = formFocus,
                         scale = largeScale,
                         onEmailChange = {
                             email = it
@@ -391,7 +416,7 @@ fun AuthScreen(
                 },
                 modifier = Modifier
                     .align(Alignment.TopStart)
-                    .padding(start = 8.dp, top = statusBarTop + 4.dp),
+                    .padding(start = if (DeviceMode.isTv) 24.dp else 8.dp, top = if (DeviceMode.isTv) 20.dp else statusBarTop + 4.dp),
             )
         }
     }
@@ -545,6 +570,7 @@ private fun AuthLargeLayout(
     brandHorizontalPadding: Dp,
     formHorizontalPadding: Dp,
     formMetrics: AuthFormMetrics,
+    formFocus: FocusRequester,
     scale: Float,
     onEmailChange: (String) -> Unit,
     onPasswordChange: (String) -> Unit,
@@ -615,7 +641,8 @@ private fun AuthLargeLayout(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = formHorizontalPadding),
+                    .then(if (DeviceMode.isTv) Modifier.focusRequester(formFocus).focusGroup().verticalScroll(rememberScrollState()) else Modifier)
+                    .padding(horizontal = formHorizontalPadding, vertical = if (DeviceMode.isTv) 24.dp else 0.dp),
             ) {
                 AuthHeading(
                     isSignUp = isSignUp,
@@ -633,7 +660,7 @@ private fun AuthLargeLayout(
                     ),
                 )
 
-                Spacer(modifier = Modifier.height(32.dp * scale))
+                Spacer(modifier = Modifier.height(if (DeviceMode.isTv) 16.dp else 32.dp * scale))
 
                 AuthForm(
                     isSignUp = isSignUp,
@@ -829,12 +856,12 @@ private fun AuthForm(
         )
 
         if (!isSignUp) {
-            Spacer(modifier = Modifier.height(12.dp * scale))
+            Spacer(modifier = Modifier.height(if (DeviceMode.isTv) 0.dp else 12.dp * scale))
             Text(
                 text = stringResource(Res.string.auth_forgot_password),
                 modifier = Modifier
                     .align(Alignment.CenterHorizontally)
-                    .clickable(enabled = !isLoading, onClick = onForgotPassword),
+                    .then(authLink(enabled = !isLoading, onClick = onForgotPassword)),
                 style = MaterialTheme.typography.bodyMedium.copy(
                     color = AuthTextPrimary,
                     fontSize = (14f * scale).sp,
@@ -917,10 +944,12 @@ private fun AuthTextField(
     keyboardActions: KeyboardActions = KeyboardActions.Default,
 ) {
     val shape = RoundedCornerShape(14.dp)
+    val interactionSource = remember { MutableInteractionSource() }
     Row(
         modifier = modifier
             .fillMaxWidth()
             .height(metrics.fieldHeight)
+            .tvFocusRing(interactionSource, shape)
             .background(metrics.fieldBackground, shape)
             .border(1.dp, AuthFieldBorder, shape)
             .padding(horizontal = metrics.fieldHorizontalPadding),
@@ -947,6 +976,8 @@ private fun AuthTextField(
                 fontWeight = FontWeight.Normal,
             ),
             cursorBrush = SolidColor(AuthTextPrimary),
+            interactionSource = interactionSource,
+            tvRing = false,
             visualTransformation = if (isPassword && !passwordVisible) {
                 PasswordVisualTransformation()
             } else {
@@ -1080,7 +1111,7 @@ private fun AuthModeToggle(
             Text(
                 text = if (signUp) stringResource(Res.string.compose_auth_sign_in)
                 else stringResource(Res.string.compose_auth_sign_up),
-                modifier = Modifier.clickable(onClick = onToggleAuthMode),
+                modifier = authLink(onClick = onToggleAuthMode),
                 style = MaterialTheme.typography.bodyMedium.copy(
                     color = AuthTextPrimary,
                     fontSize = (14f * scale).sp,
@@ -1091,6 +1122,11 @@ private fun AuthModeToggle(
         }
     }
 }
+
+/** A line of text to press. On a TV it has room around it for the highlight. */
+private fun authLink(enabled: Boolean = true, onClick: () -> Unit): Modifier =
+    if (DeviceMode.isTv) Modifier.clickable(enabled = enabled, onClick = onClick).padding(horizontal = 14.dp, vertical = 5.dp)
+    else Modifier.clickable(enabled = enabled, onClick = onClick)
 
 @Composable
 private fun AuthDivider(scale: Float) {

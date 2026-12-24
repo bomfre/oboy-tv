@@ -1,5 +1,6 @@
 package tv.oboy.app.features.details
 
+import tv.oboy.app.core.tv.DeviceMode
 import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -136,7 +137,8 @@ fun TmdbEntityBrowseScreen(
             }
         }
 
-        if (!LocalUseNativeNavigation.current) {
+        // The remote has its own Back key.
+        if (!LocalUseNativeNavigation.current && !DeviceMode.isTv) {
             IconButton(
                 onClick = onBack,
                 modifier = Modifier

@@ -153,6 +153,8 @@ fun BasicTextField(
     onTextLayout: (TextLayoutResult) -> Unit = {},
     interactionSource: MutableInteractionSource? = null,
     cursorBrush: Brush = SolidColor(Color.Black),
+    /** False when the box around the text draws the TV outline itself, with [tvFocusRing]. */
+    tvRing: Boolean = true,
     decorationBox: @Composable (innerTextField: @Composable () -> Unit) -> Unit = @Composable { innerTextField -> innerTextField() },
 ) {
     val source = interactionSource ?: remember { MutableInteractionSource() }
@@ -160,7 +162,7 @@ fun BasicTextField(
         androidx.compose.foundation.text.BasicTextField(
             value = value,
             onValueChange = onValueChange,
-            modifier = modifier.then(entry).tvFocusRing(source, RoundedCornerShape(8.dp)),
+            modifier = modifier.then(entry).then(if (tvRing) Modifier.tvFocusRing(source, RoundedCornerShape(8.dp)) else Modifier),
             enabled = enabled,
             readOnly = readOnly,
             textStyle = textStyle,
@@ -195,6 +197,8 @@ fun BasicTextField(
     onTextLayout: (TextLayoutResult) -> Unit = {},
     interactionSource: MutableInteractionSource? = null,
     cursorBrush: Brush = SolidColor(Color.Black),
+    /** False when the box around the text draws the TV outline itself, with [tvFocusRing]. */
+    tvRing: Boolean = true,
     decorationBox: @Composable (innerTextField: @Composable () -> Unit) -> Unit = @Composable { innerTextField -> innerTextField() },
 ) {
     val source = interactionSource ?: remember { MutableInteractionSource() }
@@ -202,7 +206,7 @@ fun BasicTextField(
         androidx.compose.foundation.text.BasicTextField(
             value = value,
             onValueChange = onValueChange,
-            modifier = modifier.then(entry).tvFocusRing(source, RoundedCornerShape(8.dp)),
+            modifier = modifier.then(entry).then(if (tvRing) Modifier.tvFocusRing(source, RoundedCornerShape(8.dp)) else Modifier),
             enabled = enabled,
             readOnly = readOnly,
             textStyle = textStyle,

@@ -1,5 +1,8 @@
 package tv.oboy.app.features.player
 
+import androidx.compose.ui.focus.focusRequester
+import tv.oboy.app.core.tv.tvFocusRing
+import tv.oboy.app.core.ui.controls.sliderRemoteKeys
 import androidx.compose.material.icons.rounded.FiberManualRecord
 import androidx.compose.material.icons.rounded.StopCircle
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
@@ -708,6 +711,7 @@ internal fun PlayPauseControlButton(
 
     Box(
         modifier = Modifier
+            .then(LocalPlayButtonFocus.current?.let { Modifier.focusRequester(it) } ?: Modifier)
             .clip(CircleShape)
             .clickable(onClick = onClick)
             .padding(metrics.playButtonPadding),
@@ -859,15 +863,19 @@ internal fun PlayerSeekBar(
     val seekDurationMs = durationMs.coerceAtLeast(1L)
     val seekDescription = stringResource(Res.string.player_seek_position)
     val seekState = remember(seekDurationMs) { SliderState(trackRange = 0f..seekDurationMs.toFloat()) }
+    val seekSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
     seekState.value = displayedPositionMs.coerceIn(0L, seekDurationMs).toFloat()
     Column(modifier = modifier) {
         Slider(
             modifier = Modifier
+                .then(sliderRemoteKeys())
                 .fillMaxWidth()
                 .height(metrics.sliderTouchHeight)
+                .tvFocusRing(seekSource, RoundedCornerShape(12.dp))
                 .graphicsLayer(scaleY = metrics.sliderScaleY)
                 .semantics { contentDescription = seekDescription },
             state = seekState,
+            interactionSource = seekSource,
             onValueChange = { value -> onScrubChange(value.toLong()) },
             onValueChangeFinished = { onScrubFinished(displayedPositionMs.coerceIn(0L, seekDurationMs)) },
             enabled = durationMs > 0L,

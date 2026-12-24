@@ -1,5 +1,6 @@
 package tv.oboy.app.features.calendar
 
+import tv.oboy.app.core.tv.DeviceMode
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -124,7 +125,7 @@ private fun CompactToolbar(
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         if (!nativeBar) {
-            IconButton(onClick = onBack) {
+            if (!DeviceMode.isTv) IconButton(onClick = onBack) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
                     contentDescription = stringResource(Res.string.action_back),

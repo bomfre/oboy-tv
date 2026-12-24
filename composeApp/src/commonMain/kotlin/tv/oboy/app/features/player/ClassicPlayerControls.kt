@@ -1,5 +1,6 @@
 package tv.oboy.app.features.player
 
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -268,6 +269,7 @@ private fun ClassicButton(
 ) {
     Box(
         modifier = Modifier
+            .then(LocalPlayButtonFocus.current?.takeIf { big }?.let { Modifier.focusRequester(it) } ?: Modifier)
             .size(if (big) 66.dp else 48.dp)
             .clip(CircleShape)
             .background(Color.White.copy(alpha = 0.12f))
@@ -306,7 +308,7 @@ internal fun PlayerScreenRuntime.ClassicPlayerControls(
         )
         Column(Modifier.fillMaxSize().padding(start = 32.dp, end = 32.dp, top = 20.dp, bottom = 24.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                ClassicButton(Icons.AutoMirrored.Rounded.ArrowBack, "Back", onClick = {
+                if (!tv.oboy.app.core.tv.DeviceMode.isTv) ClassicButton(Icons.AutoMirrored.Rounded.ArrowBack, "Back", onClick = {
                     flushWatchProgress()
                     args.onBack()
                 })

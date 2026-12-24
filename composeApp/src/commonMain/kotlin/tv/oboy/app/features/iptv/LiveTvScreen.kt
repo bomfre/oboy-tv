@@ -1,5 +1,7 @@
 package tv.oboy.app.features.iptv
 
+import tv.oboy.app.core.tv.holdHint
+import tv.oboy.app.core.tv.DeviceMode
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -181,7 +183,7 @@ fun LiveTvScreen(
             modifier = Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, top = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (state.view != LiveView.Home) {
+            if (state.view != LiveView.Home && !DeviceMode.isTv) {
                 IconButton(onClick = { LiveTvRepository.open(LiveView.Home) }) {
                     Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back")
                 }
@@ -329,8 +331,8 @@ fun LiveTvScreen(
                 Text(
                     when {
                         state.query.isNotBlank() -> "No channels match \"${state.query}\"."
-                        state.view is LiveView.Folder -> "This folder is empty. Long-press any channel to add it here."
-                        state.view == LiveView.Favourites -> "No favourites yet. Long-press a channel or tap its star."
+                        state.view is LiveView.Folder -> "This folder is empty. $holdHint any channel to add it here."
+                        state.view == LiveView.Favourites -> "No favourites yet. $holdHint a channel or choose its star."
                         state.view == LiveView.LiveSports -> "No live event channels right now."
                         else -> "No channels here."
                     },
@@ -400,7 +402,7 @@ private fun LiveHomePage(
         }
         if (state.folders.isEmpty()) {
             item {
-                Text("Make folders for your own channel lists. Long-press any channel to add it to one.",
+                Text("Make folders for your own channel lists. $holdHint any channel to add it to one.",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
@@ -442,7 +444,7 @@ private fun LiveHomePage(
             item {
                 Text("CATEGORIES", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 14.dp))
-                Text("Long-press a category to pin, rename, move or hide it, or add all its channels to Favourites or a folder.",
+                Text("$holdHint a category to pin, rename, move or hide it, or add all its channels to Favourites or a folder.",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             if (state.layout == LiveLayout.GRID) {
@@ -774,7 +776,7 @@ private fun ChannelLogo(ch: LiveChannel, modifier: Modifier) {
 private fun EmptyLiveTv(onAddSourceClick: () -> Unit, onImport: () -> Unit, message: String?) {
     Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Box(
+            if (!DeviceMode.isTv) Box(
                 Modifier.size(72.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary.copy(alpha = 0.15f)),
                 contentAlignment = Alignment.Center,
             ) { Text("TV", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary) }
@@ -787,9 +789,17 @@ private fun EmptyLiveTv(onAddSourceClick: () -> Unit, onImport: () -> Unit, mess
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Spacer(Modifier.height(16.dp))
-            tv.oboy.app.core.ui.controls.Button(onClick = onAddSourceClick) { Text("Add a source") }
-            Spacer(Modifier.height(8.dp))
-            tv.oboy.app.core.ui.controls.OutlinedButton(onClick = onImport) { Text("Import from a Freboy TV backup") }
+            if (DeviceMode.isTv) {
+                // Side by side, so the QR code below fits on the screen.
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    tv.oboy.app.core.ui.controls.Button(onClick = onAddSourceClick) { Text("Add a source") }
+                    tv.oboy.app.core.ui.controls.OutlinedButton(onClick = onImport) { Text("Restore a backup") }
+                }
+            } else {
+                tv.oboy.app.core.ui.controls.Button(onClick = onAddSourceClick) { Text("Add a source") }
+                Spacer(Modifier.height(8.dp))
+                tv.oboy.app.core.ui.controls.OutlinedButton(onClick = onImport) { Text("Import from a Freboy TV backup") }
+            }
             if (tv.oboy.app.core.tv.DeviceMode.isTv) {
                 Spacer(Modifier.height(16.dp))
                 tv.oboy.app.features.setup.PhoneSetupCard(Modifier.widthIn(max = 640.dp))

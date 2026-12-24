@@ -1,5 +1,8 @@
 package tv.oboy.app.features.sports
 
+import tv.oboy.app.core.tv.tvScrollKeys
+import androidx.compose.foundation.lazy.rememberLazyListState
+import tv.oboy.app.core.tv.DeviceMode
 import tv.oboy.app.core.tv.TvFocusKeeper
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -194,7 +197,7 @@ fun SportsScreen(onBack: () -> Unit) {
         LazyColumn(Modifier.fillMaxSize().statusBarsPadding(), contentPadding = PaddingValues(bottom = 32.dp)) {
             item(key = "header") {
                 Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") }
+                    if (DeviceMode.isTv) Spacer(Modifier.width(12.dp)) else IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") }
                     Column(Modifier.weight(1f)) {
                         Text("Sports", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                         Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -466,7 +469,7 @@ private fun LiveMatchCard(e: SportEvent, hideScores: Boolean, onOpen: () -> Unit
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 channels.firstOrNull()?.let { "On ${it.name}" + if (channels.size > 1) "  +${channels.size - 1} more" else "" }
-                    ?: "Tap for channels and match centre",
+                    ?: if (DeviceMode.isTv) "Press OK for channels and match centre" else "Tap for channels and match centre",
                 Modifier.weight(1f), color = Color.White.copy(alpha = 0.75f), style = MaterialTheme.typography.bodySmall,
                 maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
@@ -623,7 +626,12 @@ fun EventSheet(e: SportEvent, hideScores: Boolean, onDismiss: () -> Unit, onWatc
     }
     val settings by SportsRepository.settings.collectAsState()
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet, containerColor = tv.oboy.app.core.ui.oboySheetColor()) {
-        LazyColumn(Modifier.fillMaxWidth(), contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 32.dp)) {
+        val listState = rememberLazyListState()
+        LazyColumn(
+            Modifier.fillMaxWidth().tvScrollKeys(listState, alone = channels?.isEmpty() == true && reveal),
+            state = listState,
+            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 32.dp),
+        ) {
             item {
                 Text(e.leagueName, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
@@ -772,7 +780,7 @@ fun TeamPicker(onDone: () -> Unit) {
     }
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onDone) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") }
+            if (DeviceMode.isTv) Spacer(Modifier.width(12.dp)) else IconButton(onClick = onDone) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") }
             Column(Modifier.weight(1f)) {
                 Text("Follow your teams", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                 Text("${settings.teams.size} followed", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

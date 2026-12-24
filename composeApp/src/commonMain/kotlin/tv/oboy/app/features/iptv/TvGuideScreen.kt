@@ -1,5 +1,6 @@
 package tv.oboy.app.features.iptv
 
+import tv.oboy.app.core.tv.DeviceMode
 import tv.oboy.app.core.tv.TvFocusKeeper
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -91,7 +92,7 @@ private fun TvGuideScreen(onBack: () -> Unit) {
     OboyScreenSurface {
         Column(Modifier.fillMaxSize().statusBarsPadding()) {
             Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") }
+                if (DeviceMode.isTv) Spacer(Modifier.width(8.dp)) else IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") }
                 Text("TV guide", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                 val status by XmltvGuide.status.collectAsState()
                 status?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }

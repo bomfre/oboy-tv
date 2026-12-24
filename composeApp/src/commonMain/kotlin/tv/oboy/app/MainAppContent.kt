@@ -2337,7 +2337,8 @@ internal fun MainAppContent(
             }
 
             OboyFloatingPrompt(
-                visible = resumePromptItem != null,
+                // On a TV it would cover the highlighted item, and Continue watching is on Home anyway.
+                visible = resumePromptItem != null && !tv.oboy.app.core.tv.DeviceMode.isTv,
                 imageUrl = resumePromptItem?.poster ?: resumePromptItem?.imageUrl,
                 title = resumePromptItem?.title.orEmpty(),
                 subtitle = resumePromptItem?.let { localizedContinueWatchingSubtitle(it) }.orEmpty(),

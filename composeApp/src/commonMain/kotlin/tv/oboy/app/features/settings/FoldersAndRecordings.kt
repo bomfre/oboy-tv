@@ -135,7 +135,7 @@ internal fun RecordingsSection() {
     LaunchedEffect(tick) { files = runCatching { RecordingStore.list() }.getOrDefault(emptyList()) }
     if (files.isEmpty()) {
         Text(
-            "No recordings yet. While a live channel plays, tap the record button at the top of the player.",
+            "No recordings yet. While a live channel plays, use the record button at the top of the player.",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
         )

@@ -1,5 +1,6 @@
 package tv.oboy.app.features.sports
 
+import tv.oboy.app.core.tv.DeviceMode
 import androidx.compose.runtime.collectAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -219,7 +220,7 @@ private fun TeamMark(side: Side, size: androidx.compose.ui.unit.Dp) {
 
 @Composable
 internal fun GameCard(e: SportEvent, hideScores: Boolean, channels: Int, onClick: () -> Unit) {
-    Column(Modifier.width(190.dp).clip(RoundedCornerShape(12.dp)).clickable(onClick = onClick)) {
+    Column(Modifier.width(190.dp).clip(RoundedCornerShape(12.dp)).clickable(onClick = onClick).then(tvCardRoom)) {
         MatchArt(e, hideScores, big = false, modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f))
         Spacer(Modifier.height(6.dp))
         Text(
@@ -242,7 +243,7 @@ internal fun GameCard(e: SportEvent, hideScores: Boolean, channels: Int, onClick
 
 @Composable
 private fun ChannelCard(ch: LiveChannel) {
-    Column(Modifier.width(150.dp).clip(RoundedCornerShape(12.dp)).clickable { LiveTvPlayback.play(ch) }) {
+    Column(Modifier.width(150.dp).clip(RoundedCornerShape(12.dp)).clickable { LiveTvPlayback.play(ch) }.then(tvCardRoom)) {
         Box(
             Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(12.dp))
                 .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)),
@@ -304,3 +305,6 @@ private fun HeroGame(e: SportEvent, settings: SportsSettings, channels: List<Liv
         }
     }
 }
+
+/** Keeps a card's text clear of the remote's outline. */
+private val tvCardRoom: Modifier get() = if (DeviceMode.isTv) Modifier.padding(6.dp) else Modifier

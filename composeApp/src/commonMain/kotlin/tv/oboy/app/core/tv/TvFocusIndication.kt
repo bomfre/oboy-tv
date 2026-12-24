@@ -21,8 +21,8 @@ import kotlinx.coroutines.launch
 internal val TvFocusColor = Color.White
 
 /**
- * Remote-control highlight for cards, rows and other clickable things: a bright outline with a thin
- * dark line inside it. It is drawn inside the element, because most of them clip whatever is outside.
+ * Remote-control highlight for cards, rows and other clickable things: a bright outline with a
+ * dark line inside it, which also shows on white buttons. It is drawn inside the element, because most of them clip whatever is outside.
  */
 object TvFocusIndication : IndicationNodeFactory {
     override fun create(interactionSource: InteractionSource): DelegatableNode = TvFocusNode(interactionSource)
@@ -55,7 +55,7 @@ private class TvFocusNode(private val source: InteractionSource) : Modifier.Node
         if (pressed) drawRect(Color.White.copy(alpha = 0.16f))
         if (focusCount == 0) return
         val stroke = 3.dp.toPx()
-        val line = 1.dp.toPx()
+        val line = 2.dp.toPx()
         // Small things are pills and circles; larger ones are cards and rows.
         val radius = if (size.minDimension <= 48.dp.toPx()) size.minDimension / 2 else 12.dp.toPx()
         fun ring(inset: Float, width: Float, color: Color) = drawRoundRect(
@@ -67,6 +67,6 @@ private class TvFocusNode(private val source: InteractionSource) : Modifier.Node
         )
         drawRoundRect(TvFocusColor.copy(alpha = 0.12f), cornerRadius = CornerRadius(radius))
         ring(0f, stroke, TvFocusColor)
-        ring(stroke, line, Color.Black.copy(alpha = 0.55f))
+        ring(stroke, line, Color.Black.copy(alpha = 0.8f))
     }
 }

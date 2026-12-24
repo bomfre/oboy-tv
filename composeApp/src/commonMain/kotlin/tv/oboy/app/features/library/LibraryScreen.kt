@@ -1,5 +1,7 @@
 package tv.oboy.app.features.library
 
+import tv.oboy.app.core.tv.holdHint
+import tv.oboy.app.core.tv.DeviceMode
 import tv.oboy.app.core.ui.oboyHorizontalScroll
 
 import androidx.compose.animation.Crossfade
@@ -1104,7 +1106,7 @@ private fun CloudLibraryFilePicker(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                IconButton(onClick = onBack) {
+                if (!DeviceMode.isTv) IconButton(onClick = onBack) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
                         contentDescription = stringResource(Res.string.action_back),
@@ -1421,7 +1423,7 @@ private fun LazyListScope.liveChannelFolders(state: tv.oboy.app.features.iptv.Li
             HomeEmptyStateCard(
                 modifier = Modifier.padding(horizontal = 16.dp),
                 title = "No live channel folders yet",
-                message = "In Live TV, long-press a channel to add it to Favourites or a folder, or long-press a category to pin it. They show up here.",
+                message = "In Live TV, ${holdHint.replaceFirstChar(Char::lowercase)} a channel to add it to Favourites or a folder, or a category to pin it. They show up here.",
             )
         }
         return

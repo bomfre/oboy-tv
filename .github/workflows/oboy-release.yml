@@ -171,6 +171,13 @@ jobs:
           cat > notes.md <<NOTES
           Oboy TV $VERSION
 
+          What's new
+          - Android TV: one clear highlight everywhere, so you can always see where the remote is. Lists, menus, dialogs and both player styles can be reached with the arrows and OK.
+          - Android TV: text boxes only open the keyboard when you press OK, and the setup QR code shows in full.
+          - Android TV: a built-in folder and file browser for the download folder, the recording folder, and backups, with storage permission asked for when it's needed.
+          - Music: download songs, albums and playlists to play offline.
+          - Windows and Mac: downloaded music now opens and plays from the app.
+
           - Android: install **OboyTV-arm64-v8a.apk** on most phones (armeabi-v7a for older ones, x86_64 for emulators).
           - Windows: **OboyTV-Windows-x64.msi**. Mac: **OboyTV-macOS-AppleSilicon.dmg** (M1 and newer) or **OboyTV-macOS-Intel.dmg** (Intel Macs, macOS 12 or newer). The video engine (VLC) is built in; nothing else to install.
           - Android TV and TV boxes, or if you're not sure which file fits: install **OboyTV-universal.apk**. It works on every device (it's just bigger). Oboy TV shows up in the TV launcher with a remote-friendly side menu.
