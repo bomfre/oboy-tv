@@ -419,6 +419,7 @@
     <string name="compose_nav_library">Library</string>
     <string name="compose_nav_profile">Profile</string>
     <string name="compose_nav_search">Search</string>
+    <string name="compose_nav_music">Music</string>
     <string name="compose_player_audio_tracks">Audio Tracks</string>
     <string name="compose_player_audio_delay">Audio Delay</string>
     <string name="compose_player_audio_amplification">Amplification</string>
@@ -2698,6 +2699,8 @@
     <string name="player_android_libmpv_output_gpu_next_desc">Modern libmpv renderer with higher quality processing.</string>
     <string name="player_android_libmpv_output_gpu_desc">Compatibility renderer for devices that have issues with GPU next.</string>
     <string name="compose_settings_page_sports">Sports</string>
+    <string name="compose_settings_page_music">Music</string>
+    <string name="compose_settings_root_music_description">Music addons, sound quality, charts and what plays next</string>
     <string name="compose_settings_root_sports_description">Competitions, teams you follow, sports channels, kick-off and goal alerts</string>
     <string name="compose_settings_page_backup">Backup, folders &amp; recordings</string>
     <string name="compose_settings_root_backup_description">Back up and restore, pick download and recording folders, watch recordings</string>

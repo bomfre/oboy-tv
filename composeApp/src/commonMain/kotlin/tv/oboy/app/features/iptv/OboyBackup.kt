@@ -30,7 +30,7 @@ data class BackupRestoreResult(val sources: Int, val failedSources: List<String>
 object OboyBackup {
     const val FORMAT = "oboy-tv-backup"
     private val storageKeys = listOf(
-        "iptv.live.favourites", "iptv.live.layout", "iptv.live.folders", "iptv.live.pinned", "search.layout", "sports.settings", "home.style", "appearance.text", "home.sources", "opensubtitles.settings", "ai.settings", "network.dns", "network.dns.custom", "network.useragent", "autoplay.limits", "sports.home.expanded", "parental.settings", "setup.done",
+        "iptv.live.favourites", "iptv.live.layout", "iptv.live.folders", "iptv.live.pinned", "search.layout", "sports.settings", "home.style", "appearance.text", "home.sources", "opensubtitles.settings", "ai.settings", "network.dns", "network.dns.custom", "network.useragent", "autoplay.limits", "sports.home.expanded", "parental.settings", "setup.done", "music.settings", "music.addons", "music.library",
     )
     private val librarySerializer = kotlinx.serialization.builtins.ListSerializer(LibraryItem.serializer())
 
@@ -133,6 +133,9 @@ object OboyBackup {
         tv.oboy.app.features.opensubtitles.OpenSubtitles.reload()
         tv.oboy.app.features.ai.AiTranslate.reload()
         tv.oboy.app.features.parental.ParentalControls.reload()
+        tv.oboy.app.features.music.MusicPreferences.reload()
+        tv.oboy.app.features.music.MusicAddons.reload()
+        tv.oboy.app.features.music.MusicLibrary.reload()
         return BackupRestoreResult(added, failed, addons, titles)
     }
 }

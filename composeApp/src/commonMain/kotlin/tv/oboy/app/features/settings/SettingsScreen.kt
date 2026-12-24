@@ -723,6 +723,7 @@ private fun MobileSettingsScreen(
                 )
                 SettingsPage.Backup -> backupSettingsContent()
                 SettingsPage.Sports -> sportsSettingsContent()
+                SettingsPage.Music -> musicSettingsContent(isTablet = false, onAddonsClick = onAddonsClick)
                 SettingsPage.Advanced -> advancedSettingsContent(
                     isTablet = false,
                     rememberLastProfileEnabled = rememberLastProfileEnabled,
@@ -1148,6 +1149,7 @@ private fun TabletSettingsScreen(
                     )
                     SettingsPage.Backup -> backupSettingsContent()
                 SettingsPage.Sports -> sportsSettingsContent()
+                SettingsPage.Music -> musicSettingsContent(isTablet = true, onAddonsClick = { openInlinePage(SettingsPage.Addons) })
                     SettingsPage.Advanced -> advancedSettingsContent(
                         isTablet = true,
                         rememberLastProfileEnabled = rememberLastProfileEnabled,
