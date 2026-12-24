@@ -107,6 +107,8 @@ fun TvFocusKeeper(
     val onTop = TvLayers.stack.lastOrNull() == myLayer
     LaunchedEffect(mayFocus, onTop, focusInside) {
         if (!mayFocus || !onTop || focusInside) return@LaunchedEffect
+        // Lists put their items in place a frame after the page itself.
+        repeat(2) { withFrameNanos { } }
         var wait = 40L
         // Until something in here really has it: a request can succeed on an item that is just leaving.
         while (true) {

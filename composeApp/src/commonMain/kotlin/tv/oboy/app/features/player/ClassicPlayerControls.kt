@@ -1,5 +1,6 @@
 package tv.oboy.app.features.player
 
+import tv.oboy.app.core.tv.roundIndication
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -273,7 +274,7 @@ private fun ClassicButton(
             .size(if (big) 66.dp else 48.dp)
             .clip(CircleShape)
             .background(Color.White.copy(alpha = 0.12f))
-            .clickable(onClickLabel = label, onClick = onClick),
+            .clickable(interactionSource = null, indication = roundIndication(), onClickLabel = label, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         Icon(icon, contentDescription = label, tint = tint, modifier = Modifier.size(if (big) 38.dp else 28.dp))

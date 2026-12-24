@@ -1,5 +1,11 @@
 package tv.oboy.app.core.platform
 
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.foundation.focusGroup
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.FocusRequester
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.os.Environment
@@ -187,7 +193,15 @@ private fun FileBrowserDialog(browse: Browse, onDismiss: () -> Unit, onPicked: (
                     value = null
                     if (here != null) value = withContext(Dispatchers.IO) { list(here, browse) }
                 }
-                LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                // Each time a folder opens, the highlight goes back to its list.
+                val listFocus = remember { FocusRequester() }
+                if (DeviceMode.isTv) {
+                    LaunchedEffect(here, listing != null, hasAccess) {
+                        repeat(3) { withFrameNanos { } }
+                        runCatching { listFocus.requestFocus(FocusDirection.Down) }
+                    }
+                }
+                LazyColumn(Modifier.weight(1f).focusRequester(listFocus).focusGroup(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     if (!hasAccess && (browse is Browse.Folder || (browse as Browse.OneFile).needsAllFiles)) {
                         item(key = "allow") {
                             Entry(

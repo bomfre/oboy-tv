@@ -1,5 +1,8 @@
 package tv.oboy.app.core.tv
 
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.Indication
+import androidx.compose.runtime.Composable
 import androidx.compose.foundation.IndicationNodeFactory
 import androidx.compose.foundation.interaction.FocusInteraction
 import androidx.compose.foundation.interaction.InteractionSource
@@ -30,7 +33,18 @@ object TvFocusIndication : IndicationNodeFactory {
     override fun hashCode(): Int = 1
 }
 
-private class TvFocusNode(private val source: InteractionSource) : Modifier.Node(), DrawModifierNode {
+/** The same highlight for round things too big to be recognised by their size. */
+private object TvRoundFocusIndication : IndicationNodeFactory {
+    override fun create(interactionSource: InteractionSource): DelegatableNode = TvFocusNode(interactionSource, round = true)
+    override fun equals(other: Any?): Boolean = other === this
+    override fun hashCode(): Int = 2
+}
+
+/** The press effect for big round buttons: the usual one, or a round highlight on a TV. */
+@Composable
+fun roundIndication(): Indication = if (DeviceMode.isTv) TvRoundFocusIndication else LocalIndication.current
+
+private class TvFocusNode(private val source: InteractionSource, private val round: Boolean = false) : Modifier.Node(), DrawModifierNode {
     private var focusCount = 0
     private var pressed = false
 
@@ -57,7 +71,7 @@ private class TvFocusNode(private val source: InteractionSource) : Modifier.Node
         val stroke = 3.dp.toPx()
         val line = 2.dp.toPx()
         // Small things are pills and circles; larger ones are cards and rows.
-        val radius = if (size.minDimension <= 48.dp.toPx()) size.minDimension / 2 else 12.dp.toPx()
+        val radius = if (round || size.minDimension <= 48.dp.toPx()) size.minDimension / 2 else 12.dp.toPx()
         fun ring(inset: Float, width: Float, color: Color) = drawRoundRect(
             color = color,
             topLeft = Offset(inset + width / 2, inset + width / 2),

@@ -1,5 +1,6 @@
 package tv.oboy.app.features.player
 
+import tv.oboy.app.core.tv.roundIndication
 import androidx.compose.ui.focus.focusRequester
 import tv.oboy.app.core.tv.tvFocusRing
 import tv.oboy.app.core.ui.controls.sliderRemoteKeys
@@ -713,7 +714,7 @@ internal fun PlayPauseControlButton(
         modifier = Modifier
             .then(LocalPlayButtonFocus.current?.let { Modifier.focusRequester(it) } ?: Modifier)
             .clip(CircleShape)
-            .clickable(onClick = onClick)
+            .clickable(interactionSource = null, indication = roundIndication(), onClick = onClick)
             .padding(metrics.playButtonPadding),
         contentAlignment = Alignment.Center,
     ) {

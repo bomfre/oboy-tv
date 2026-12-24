@@ -1,5 +1,6 @@
 package tv.oboy.app.features.setup
 
+import tv.oboy.app.core.tv.roundIndication
 import androidx.compose.foundation.layout.fillMaxHeight
 import tv.oboy.app.core.ui.PlatformBackHandler
 import tv.oboy.app.core.tv.DeviceMode
@@ -276,7 +277,8 @@ private fun ProfileStep() {
     Text("Name your profile and pick a picture from this device.", color = MaterialTheme.colorScheme.onSurfaceVariant)
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
         Box(
-            Modifier.size(84.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant).clickable { pickImage() },
+            Modifier.size(84.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant)
+                .clickable(interactionSource = null, indication = roundIndication()) { pickImage() },
             contentAlignment = Alignment.Center,
         ) {
             if (avatar != null) AsyncImage(avatar, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
