@@ -156,7 +156,7 @@ internal fun PlayerScreenRuntime.showVolumeFeedback(level: PlayerAudioLevel) {
     )
 }
 
-internal const val PlayerKeyVolumeStep = 1f / 15f
+internal val PlayerKeyVolumeStep: Float get() = if (PlayerKeyBridge.desktop) 0.05f else 1f / 15f
 
 internal fun PlayerScreenRuntime.changeVolumeBy(delta: Float) {
     val controller = gestureController ?: return

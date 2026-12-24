@@ -48,6 +48,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.GridView
+import androidx.compose.material.icons.filled.ViewQuilt
 import androidx.compose.material.icons.outlined.CreateNewFolder
 import androidx.compose.material.icons.outlined.Church
 import androidx.compose.material.icons.outlined.Spa
@@ -198,7 +199,7 @@ fun LiveTvScreen(
                 IconButton(onClick = onSportsClick) { Icon(Icons.Outlined.EmojiEvents, contentDescription = "Sports") }
             }
             IconButton(onClick = { tv.oboy.app.features.multiview.Multiview.open() }) {
-                Icon(Icons.Filled.GridView, contentDescription = "Multiview")
+                Icon(Icons.Filled.ViewQuilt, contentDescription = "Multiview")
             }
             IconButton(onClick = { searching = !searching; if (!searching) LiveTvRepository.search("") }) {
                 Icon(Icons.Outlined.Search, contentDescription = "Search channels")

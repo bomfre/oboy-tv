@@ -9,6 +9,8 @@ import androidx.compose.ui.input.key.KeyEvent
 object PlayerKeyBridge {
     /** True while a text box in the player has the keyboard, so letters type instead of acting as shortcuts. */
     var textInputOpen = false
+    /** True in the Windows and Mac app: mouse and keyboard controls such as the volume slider show. */
+    var desktop = false
     var handler: ((KeyEvent) -> Boolean)? = null
     var toggleFullscreen: (() -> Unit)? = null
     var togglePictureInPicture: (() -> Unit)? = null

@@ -43,7 +43,7 @@ fun SportsHomeSection(modifier: Modifier = Modifier) {
     val followed by SportsRepository.followed.collectAsState()
     val day by SportsRepository.day.collectAsState()
     var opened by remember { mutableStateOf<SportEvent?>(null) }
-    var expanded by remember { mutableStateOf(tv.oboy.app.features.servers.ServerStorage.read("sports.home.expanded") == "1") }
+    var expanded by remember { mutableStateOf(tv.oboy.app.features.servers.ServerStorage.read("sports.home.expanded") != "0") }
     fun toggleExpanded() {
         expanded = !expanded
         tv.oboy.app.features.servers.ServerStorage.write("sports.home.expanded", if (expanded) "1" else "0")

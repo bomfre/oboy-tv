@@ -10,6 +10,7 @@ import tv.oboy.app.core.ui.DialogSurface
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -33,6 +34,22 @@ internal fun PlaybackInterfaceSettings(
             isTablet = isTablet,
         ) {
             SettingsGroup(isTablet = isTablet) {
+                val savedStyle by tv.oboy.app.features.player.PlayerStyleSettings.style.collectAsState()
+                val style = tv.oboy.app.features.player.PlayerStyleSettings.resolve(savedStyle)
+                SettingsSwitchRow(
+                    title = "Freboy TV player controls",
+                    description = "The classic controls from Freboy TV: a row of round buttons, a volume slider and a clock. " +
+                        "Keys: Space play/pause, arrows seek and volume, M mute, F full screen, H shortcut list. " +
+                        "Turn off for Oboy TV's own controls.",
+                    checked = style == tv.oboy.app.features.player.PlayerStyle.FREBOY,
+                    isTablet = isTablet,
+                    onCheckedChange = { on ->
+                        tv.oboy.app.features.player.PlayerStyleSettings.set(
+                            if (on) tv.oboy.app.features.player.PlayerStyle.FREBOY else tv.oboy.app.features.player.PlayerStyle.OBOY,
+                        )
+                    },
+                )
+                SettingsGroupDivider(isTablet = isTablet)
                 SettingsSwitchRow(
                     title = stringResource(Res.string.settings_playback_legacy_layout),
                     description = stringResource(Res.string.settings_playback_legacy_layout_description),

@@ -77,16 +77,30 @@ internal fun LazyListScope.appearanceSettingsContent(
     if (isTablet && !tv.oboy.app.core.tv.DeviceMode.isTv) {
         item(key = "nav_layout") {
             tv.oboy.app.core.tv.NavLayoutSettings.ensureLoaded()
-            val sideMenu by tv.oboy.app.core.tv.NavLayoutSettings.sideMenu.collectAsState()
-            SettingsSection(title = "Navigation", isTablet = isTablet) {
+            val layout by tv.oboy.app.core.tv.NavLayoutSettings.layout.collectAsState()
+            SettingsSection(title = "Layout", isTablet = isTablet) {
                 SettingsGroup(isTablet = isTablet) {
-                    SettingsSwitchRow(
-                        title = "Side menu",
-                        description = "Show the main menu down the left side instead of the bar at the top. It opens when you point at it.",
-                        checked = sideMenu,
+                    SettingsChipRow(
+                        title = "App layout",
+                        description = when (layout) {
+                            tv.oboy.app.core.tv.AppLayout.OBOY -> "Oboy TV: the floating menu bar at the top, as in the first Oboy TV."
+                            tv.oboy.app.core.tv.AppLayout.FREBOY -> "Freboy TV: a fixed row of icons down the left, a clock and a Live now row of your channels on Home."
+                            tv.oboy.app.core.tv.AppLayout.SIDE_MENU -> "Side menu: Oboy TV with the menu down the left side. It opens when you point at it."
+                        },
                         isTablet = isTablet,
-                        onCheckedChange = { tv.oboy.app.core.tv.NavLayoutSettings.setSideMenu(it) },
-                    )
+                    ) {
+                        listOf(
+                            tv.oboy.app.core.tv.AppLayout.OBOY to "Oboy TV",
+                            tv.oboy.app.core.tv.AppLayout.FREBOY to "Freboy TV",
+                            tv.oboy.app.core.tv.AppLayout.SIDE_MENU to "Side menu",
+                        ).forEach { (value, label) ->
+                            androidx.compose.material3.FilterChip(
+                                selected = layout == value,
+                                onClick = { tv.oboy.app.core.tv.NavLayoutSettings.set(value) },
+                                label = { androidx.compose.material3.Text(label) },
+                            )
+                        }
+                    }
                 }
             }
         }

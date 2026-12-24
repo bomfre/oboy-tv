@@ -35,6 +35,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.foundation.focusGroup
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -66,12 +67,14 @@ fun OboySideMenu(
     items: List<SideMenuItem>,
     footer: List<SideMenuItem> = emptyList(),
     modifier: Modifier = Modifier,
+    /** Freboy TV style: a fixed rail of icons with the app badge on top; it never opens over the page. */
+    pinned: Boolean = false,
 ) {
     val tokens = MaterialTheme.oboy
     val hoverSource = remember { MutableInteractionSource() }
     val hovered by hoverSource.collectIsHoveredAsState()
     var focusInside by remember { mutableStateOf(false) }
-    val expanded = hovered || focusInside
+    val expanded = !pinned && (hovered || focusInside)
     val width by animateDpAsState(if (expanded) SideMenuExpandedWidth else SideMenuCollapsedWidth, label = "sideMenu")
     val background = tokens.colors.background.let { if (it.alpha < 0.5f) Color(0xFF0B0E18) else it }
     Column(
@@ -80,7 +83,9 @@ fun OboySideMenu(
             .width(width)
             .background(
                 Brush.horizontalGradient(
-                    if (expanded) {
+                    if (pinned) {
+                        listOf(background, background)
+                    } else if (expanded) {
                         listOf(background.copy(alpha = 0.98f), background.copy(alpha = 0.92f))
                     } else {
                         listOf(background.copy(alpha = 0.92f), background.copy(alpha = 0.6f))
@@ -93,7 +98,22 @@ fun OboySideMenu(
             .padding(vertical = 24.dp, horizontal = 12.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Spacer(Modifier.height(40.dp))
+        if (pinned) {
+            Box(
+                Modifier.fillMaxWidth().height(52.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Box(
+                    Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(tokens.colors.accent),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text("O", color = if (tokens.colors.accent.luminance() > 0.5f) Color.Black else Color.White, fontWeight = FontWeight.Black, style = MaterialTheme.typography.titleLarge)
+                }
+            }
+            Spacer(Modifier.height(16.dp))
+        } else {
+            Spacer(Modifier.height(40.dp))
+        }
         items.forEach { SideMenuEntry(it, expanded) }
         Spacer(Modifier.weight(1f))
         footer.forEach { SideMenuEntry(it, expanded) }

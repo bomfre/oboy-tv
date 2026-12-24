@@ -13,22 +13,43 @@ object DeviceMode {
     var isTv: Boolean by mutableStateOf(false)
 }
 
-/** Main navigation layout on wide screens: the floating top bar (default) or a side menu. */
+/** Layout of the app on wide screens and computers. */
+enum class AppLayout {
+    /** Oboy TV's own (as in 1.0.0): the floating bar at the top. */
+    OBOY,
+    /** Freboy TV's: a fixed icon rail on the left, a clock and a Live now row on Home. */
+    FREBOY,
+    /** Oboy TV with a side menu that opens when you point at it. */
+    SIDE_MENU,
+}
+
+/** Main navigation layout on wide screens: the floating top bar (default), Freboy TV's rail or a side menu. */
 object NavLayoutSettings {
     private const val KEY = "ui.nav.layout"
-    private val _sideMenu = MutableStateFlow(false)
-    val sideMenu: StateFlow<Boolean> = _sideMenu.asStateFlow()
+    private val _layout = MutableStateFlow(AppLayout.OBOY)
+    val layout: StateFlow<AppLayout> = _layout.asStateFlow()
     private var loaded = false
 
     fun ensureLoaded() {
         if (loaded) return
         loaded = true
-        _sideMenu.value = runCatching { ServerStorage.read(KEY) }.getOrNull() == "side"
+        _layout.value = when (runCatching { ServerStorage.read(KEY) }.getOrNull()) {
+            "side" -> AppLayout.SIDE_MENU
+            "freboy" -> AppLayout.FREBOY
+            else -> AppLayout.OBOY
+        }
     }
 
-    fun setSideMenu(enabled: Boolean) {
+    fun set(layout: AppLayout) {
         ensureLoaded()
-        _sideMenu.value = enabled
-        ServerStorage.write(KEY, if (enabled) "side" else "top")
+        _layout.value = layout
+        ServerStorage.write(
+            KEY,
+            when (layout) {
+                AppLayout.OBOY -> "top"
+                AppLayout.FREBOY -> "freboy"
+                AppLayout.SIDE_MENU -> "side"
+            },
+        )
     }
 }

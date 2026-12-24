@@ -13,6 +13,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.LiveTv
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -78,8 +79,11 @@ internal fun MainTabsDestination(
         }
         val tabsRouteActive = rootRouteActive
         tv.oboy.app.core.tv.NavLayoutSettings.ensureLoaded()
-        val sideMenuSetting by tv.oboy.app.core.tv.NavLayoutSettings.sideMenu.collectAsStateWithLifecycle()
-        val useSideMenu = tv.oboy.app.core.tv.DeviceMode.isTv || (isTabletLayout && sideMenuSetting && !useNativeBottomTabs)
+        val appLayout by tv.oboy.app.core.tv.NavLayoutSettings.layout.collectAsStateWithLifecycle()
+        val freboyRail = !tv.oboy.app.core.tv.DeviceMode.isTv && isTabletLayout && !useNativeBottomTabs &&
+            appLayout == tv.oboy.app.core.tv.AppLayout.FREBOY
+        val useSideMenu = tv.oboy.app.core.tv.DeviceMode.isTv || freboyRail ||
+            (isTabletLayout && appLayout == tv.oboy.app.core.tv.AppLayout.SIDE_MENU && !useNativeBottomTabs)
         val navBarScrollState = rememberOboyNavBarScrollState()
         val navBarHazeState = rememberHazeState()
         val navBarStyleSetting by remember { ThemeSettingsRepository.navBarStyle }.collectAsStateWithLifecycle()
@@ -201,12 +205,21 @@ internal fun MainTabsDestination(
                         tv.oboy.app.core.tv.SideMenuItem(stringResource(Res.string.compose_nav_search), selectedTab == AppScreenTab.Search, { onTabSelected(AppScreenTab.Search) }, drawable = Res.drawable.sidebar_search),
                         tv.oboy.app.core.tv.SideMenuItem(stringResource(Res.string.compose_nav_library), selectedTab == AppScreenTab.Library, { onTabSelected(AppScreenTab.Library) }, drawable = Res.drawable.sidebar_library),
                     )
+                    val railItems = if (freboyRail) {
+                        menuItems + tv.oboy.app.core.tv.SideMenuItem(
+                            "Sports", false, { tv.oboy.app.features.sports.SportsOverlay.open() },
+                            icon = androidx.compose.material.icons.Icons.Filled.EmojiEvents,
+                        )
+                    } else {
+                        menuItems
+                    }
                     val footerItems = listOf(
                         tv.oboy.app.core.tv.SideMenuItem(stringResource(Res.string.compose_nav_profile), selectedTab == AppScreenTab.Settings, { onTabSelected(AppScreenTab.Settings) }, icon = androidx.compose.material.icons.Icons.Filled.Person),
                     )
                     tv.oboy.app.core.tv.OboySideMenu(
-                        items = menuItems,
+                        items = railItems,
                         footer = footerItems,
+                        pinned = freboyRail,
                         modifier = Modifier.align(Alignment.CenterStart),
                     )
                 }

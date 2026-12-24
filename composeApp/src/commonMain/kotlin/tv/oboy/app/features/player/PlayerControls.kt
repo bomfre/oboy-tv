@@ -358,6 +358,11 @@ internal fun PlayerControlsShell(
                         )
                     }
                     PlayerChapterTitle(chapters = chapters, positionMs = displayedPositionMs)
+                    if (PlayerKeyBridge.desktop && gestureController != null) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                            PlayerVolumeControl(gestureController, onInteraction = onInteraction)
+                        }
+                    }
                     PlayerTimeline(
                         snapshot = playbackSnapshot,
                         displayedPositionMs = displayedPositionMs,

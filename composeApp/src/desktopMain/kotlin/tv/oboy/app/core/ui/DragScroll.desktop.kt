@@ -15,7 +15,8 @@ actual fun Modifier.dragToScroll(state: ScrollableState): Modifier = this
         }
     }
     .pointerInput(state) {
-        // The plain mouse wheel moves sideways lists too, when nothing inside used it.
+        // Sideways wheel or touchpad swipes (and Shift + wheel) move the row. The plain up/down
+        // wheel is left alone so it always scrolls the page.
         awaitPointerEventScope {
             while (true) {
                 val event = awaitPointerEvent(PointerEventPass.Main)
@@ -23,7 +24,8 @@ actual fun Modifier.dragToScroll(state: ScrollableState): Modifier = this
                 val change = event.changes.firstOrNull() ?: continue
                 if (change.isConsumed) continue
                 val delta = change.scrollDelta
-                val amount = if (kotlin.math.abs(delta.x) > kotlin.math.abs(delta.y)) delta.x else delta.y
+                if (kotlin.math.abs(delta.x) <= kotlin.math.abs(delta.y)) continue
+                val amount = delta.x
                 if (amount == 0f) continue
                 val forward = amount > 0
                 if ((forward && !state.canScrollForward) || (!forward && !state.canScrollBackward)) continue

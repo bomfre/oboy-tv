@@ -1108,6 +1108,8 @@ fun HomeScreen(
 
         val homeStyle by tv.oboy.app.features.sports.SportsRepository.homeStyle.collectAsState()
         val sportsFirst = homeStyle == tv.oboy.app.features.sports.HomeStyle.SPORTS
+        val appLayout by tv.oboy.app.core.tv.NavLayoutSettings.layout.collectAsState()
+        val freboyLayout = appLayout == tv.oboy.app.core.tv.AppLayout.FREBOY && !tv.oboy.app.core.tv.DeviceMode.isTv
         OboyScreen(
             modifier = Modifier.fillMaxSize().then(heroStretchModifier),
             horizontalPadding = 0.dp,
@@ -1153,6 +1155,9 @@ fun HomeScreen(
                 }
             }
 
+            if (freboyLayout) {
+                item(key = "home_freboy_live", contentType = "freboy_live") { FreboyLiveNow() }
+            }
             if (sportsFirst) {
                 item(key = "home_sports", contentType = "sports") {
                     tv.oboy.app.features.sports.SportsHomeSection(Modifier.padding(top = 8.dp))

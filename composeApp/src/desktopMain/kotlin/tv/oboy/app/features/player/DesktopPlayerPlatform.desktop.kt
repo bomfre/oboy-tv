@@ -36,7 +36,44 @@ actual fun rememberIsInPictureInPicture(): Boolean = false
 internal actual fun rememberAudioOutputKey(enabled: Boolean): String? = null
 
 @Composable
-internal actual fun rememberPlatformPlayerGestureController(): PlayerGestureController? = null
+internal actual fun rememberPlatformPlayerGestureController(): PlayerGestureController? = DesktopAudio.controller
+
+/** Volume of the desktop player (VLC), kept between videos and app starts. */
+internal object DesktopAudio {
+    private const val KEY = "player.desktop.volume"
+    @Volatile var player: uk.co.caprica.vlcj.player.base.MediaPlayer? = null
+    var volume: Int = runCatching { tv.oboy.app.features.servers.ServerStorage.read(KEY)?.toInt() }.getOrNull()?.coerceIn(0, 100) ?: 100
+        private set
+    var muted = false
+        private set
+
+    /** Sets VLC's volume to ours; VLC forgets it whenever a new stream starts. */
+    fun apply() {
+        val p = player ?: return
+        val target = if (muted) 0 else volume
+        runCatching { if (p.audio().volume() != target) p.audio().setVolume(target) }
+    }
+
+    fun set(level: Int) {
+        volume = level.coerceIn(0, 100)
+        muted = false
+        apply()
+        runCatching { tv.oboy.app.features.servers.ServerStorage.write(KEY, volume.toString()) }
+    }
+
+    fun toggleMute() { muted = !muted; apply() }
+
+    val controller = object : PlayerGestureController {
+        override fun currentBrightness(): Float? = null
+        override fun setBrightness(level: Float): Float? = null
+        override fun currentVolume(): PlayerAudioLevel = PlayerAudioLevel(if (muted) 0f else volume / 100f, muted)
+        override fun setVolume(level: Float): PlayerAudioLevel? {
+            if (!level.isFinite()) return null
+            set(kotlin.math.round(level.coerceIn(0f, 1f) * 100f).toInt())
+            return currentVolume()
+        }
+    }
+}
 
 internal actual object DeviceLanguagePreferences {
     actual fun preferredLanguageCodes(): List<String> = listOf(Locale.getDefault().language).filter { it.isNotBlank() }

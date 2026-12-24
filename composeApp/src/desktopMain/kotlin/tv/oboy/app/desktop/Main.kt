@@ -93,6 +93,7 @@ fun main() {
             }
         }
         LaunchedEffect(Unit) {
+            PlayerKeyBridge.desktop = true
             PlayerKeyBridge.toggleFullscreen = {
                 DesktopWindowState.pictureInPicture.value = false
                 DesktopWindowState.fullscreen.value = !DesktopWindowState.fullscreen.value
@@ -108,7 +109,6 @@ fun main() {
             onCloseRequest = ::exitApplication,
             state = state,
             title = "Oboy TV",
-            undecorated = true,
             alwaysOnTop = pip,
             onPreviewKeyEvent = { e ->
                 if (e.type == KeyEventType.KeyDown) {
@@ -152,12 +152,10 @@ fun main() {
                 })
             }
             PictureInPictureWindowEffect(state, pip)
-            DesktopWindowFrame(state = state, onClose = ::exitApplication, showBar = !fullscreen) {
-                androidx.compose.foundation.layout.Box(
-                    androidx.compose.ui.Modifier.windowsTouchScroll(),
-                ) {
-                    App()
-                }
+            androidx.compose.foundation.layout.Box(
+                androidx.compose.ui.Modifier.windowsTouchScroll(),
+            ) {
+                App()
             }
         }
     }

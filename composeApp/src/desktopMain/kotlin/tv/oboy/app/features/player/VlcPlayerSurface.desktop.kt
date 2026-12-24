@@ -230,9 +230,12 @@ actual fun PlatformPlayerSurface(
         val listener = object : MediaPlayerEventAdapter() {
             override fun error(mediaPlayer: MediaPlayer) { onError("This stream couldn't be played.") }
             override fun finished(mediaPlayer: MediaPlayer) { ended = true }
+            override fun playing(mediaPlayer: MediaPlayer) { DesktopAudio.apply() }
         }
         player.events().addMediaPlayerEventListener(listener)
+        DesktopAudio.player = player
         onDispose {
+            if (DesktopAudio.player === player) DesktopAudio.player = null
             player.events().removeMediaPlayerEventListener(listener)
             runCatching { player.controls().stop() }
             runCatching { player.release() }
@@ -264,6 +267,7 @@ actual fun PlatformPlayerSurface(
                     videoHeight = sink.height,
                 ),
             )
+            if (status.isPlaying) DesktopAudio.apply()
             delay(250)
         }
     }

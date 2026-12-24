@@ -270,6 +270,7 @@ internal class PlayerScreenRuntime(
     var usenetFallbackJob: Job? = null
 
     var showAudioModal by mutableStateOf(false)
+    var showShortcutsDialog by mutableStateOf(false)
     var showSubtitleModal by mutableStateOf(false)
     var showVideoSettingsModal by mutableStateOf(false)
     var showStreamInfo by mutableStateOf(false)

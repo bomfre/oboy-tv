@@ -22,6 +22,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -30,6 +31,8 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.isShiftPressed
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.isMetaPressed
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.Dp
@@ -168,6 +171,7 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
             .clipToBounds()
             .onSizeChanged { layoutSize = it }
             .onKeyEvent { event -> handlePlayerKey(event) }
+            .desktopPlayerMouse(runtime)
             .focusRequester(keyFocusRequester)
             .focusable()
             .playerSurfaceTapGestures(
@@ -395,6 +399,19 @@ private fun PlayerScreenRuntime.RenderPlayerControls(
             controlsVisible = true
             showParentalGuide = false
         }
+    }
+    val savedStyle by PlayerStyleSettings.style.collectAsStateWithLifecycle()
+    val classic = !folded && PlayerStyleSettings.resolve(savedStyle) == PlayerStyle.FREBOY
+    if (showShortcutsDialog) KeyboardShortcutsDialog(onDismiss = { showShortcutsDialog = false })
+    if (classic) {
+        AnimatedVisibility(
+            visible = controlsVisible && !playerControlsLocked && !isInPip,
+            enter = fadeIn(),
+            exit = fadeOut(),
+        ) {
+            ClassicPlayerControls(displayedPositionMs = displayedPositionMs, modifier = modifier)
+        }
+        return
     }
     AnimatedVisibility(
         visible = (controlsVisible || folded || showParentalGuide) && !playerControlsLocked && !isInPip &&
@@ -931,8 +948,15 @@ internal fun PlayerScreenRuntime.handlePlayerKey(event: androidx.compose.ui.inpu
             else -> handleMediaKey(event.key)
         }
     }
+    val ctrl = event.isCtrlPressed || event.isMetaPressed
+    if (ctrl && isLive && (event.key == Key.DirectionUp || event.key == Key.DirectionDown)) {
+        tv.oboy.app.features.iptv.LiveTvPlayback.zap(if (event.key == Key.DirectionUp) -1 else 1)
+        return true
+    }
     when (event.key) {
         Key.Spacebar, Key.K, Key.MediaPlayPause -> togglePlayback()
+        Key.M, Key.VolumeMute -> toggleMute()
+        Key.H, Key.Slash -> showShortcutsDialog = !showShortcutsDialog
         Key.MediaPlay -> if (!playbackSnapshot.isPlaying) togglePlayback()
         Key.MediaPause -> if (playbackSnapshot.isPlaying) togglePlayback()
         Key.DirectionLeft, Key.J, Key.MediaRewind -> if (initialLoadCompleted && errorMessage == null) seekBy(if (shift) -60_000L else -10_000L) else return false
@@ -968,4 +992,37 @@ private fun PlayerScreenRuntime.handleMediaKey(key: Key): Boolean {
     }
     controlsVisible = true
     return true
+}
+
+
+/**
+ * Computers: moving the mouse shows the controls, and the mouse wheel over the picture changes
+ * the volume (lists in open panels keep their own scrolling).
+ */
+private fun Modifier.desktopPlayerMouse(runtime: PlayerScreenRuntime): Modifier {
+    if (!PlayerKeyBridge.desktop) return this
+    return this.pointerInput(runtime) {
+        awaitPointerEventScope {
+            while (true) {
+                val event = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Final)
+                when (event.type) {
+                    androidx.compose.ui.input.pointer.PointerEventType.Move -> {
+                        if (!runtime.playerControlsLocked) {
+                            runtime.controlsVisible = true
+                            runtime.controlsActivityTick += 1
+                        }
+                    }
+                    androidx.compose.ui.input.pointer.PointerEventType.Scroll -> {
+                        val change = event.changes.firstOrNull() ?: continue
+                        val dy = change.scrollDelta.y
+                        if (dy != 0f && !change.isConsumed && !runtime.playerControlsLocked) {
+                            runtime.changeVolumeBy(if (dy < 0f) PlayerKeyVolumeStep else -PlayerKeyVolumeStep)
+                            change.consume()
+                        }
+                    }
+                    else -> Unit
+                }
+            }
+        }
+    }
 }
