@@ -20,8 +20,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.clickable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
@@ -75,6 +74,7 @@ import oboy.composeapp.generated.resources.updates_preparing_download
 import oboy.composeapp.generated.resources.updates_release_notes
 import oboy.composeapp.generated.resources.updates_title_allow_installs
 import oboy.composeapp.generated.resources.updates_title_available
+import oboy.composeapp.generated.resources.whats_new_title
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
@@ -191,7 +191,8 @@ private fun AppUpdateBanner(
         state.isDownloading -> stringResource(Res.string.updates_preparing_download)
         debugTestComplete -> stringResource(Res.string.updates_debug_test_complete)
         state.downloadedApkPath != null -> stringResource(Res.string.updates_message_ready)
-        else -> stringResource(Res.string.updates_title_available)
+        else -> stringResource(Res.string.updates_title_available) +
+            if (update.notes.isNotBlank()) " · " + stringResource(Res.string.whats_new_title) else ""
     }
     val updateLabel = listOfNotNull(
         update.tag,
@@ -234,7 +235,9 @@ private fun AppUpdateBanner(
             )
 
             Column(
-                modifier = Modifier.weight(1f),
+                modifier = Modifier
+                    .weight(1f)
+                    .clickable(enabled = update.notes.isNotBlank(), onClick = onShowReleaseNotes),
                 verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 Text(
@@ -323,7 +326,7 @@ private fun ReleaseNotesDialog(
                 verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 Text(
-                    text = stringResource(Res.string.updates_release_notes),
+                    text = stringResource(Res.string.whats_new_title),
                     style = MaterialTheme.typography.titleLarge,
                     color = MaterialTheme.colorScheme.onSurface,
                     fontWeight = FontWeight.SemiBold,
@@ -347,15 +350,7 @@ private fun ReleaseNotesDialog(
 
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
-        Text(
-            text = update.notes.ifBlank { stringResource(Res.string.updates_no_release_notes) },
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(max = 420.dp)
-                .verticalScroll(rememberScrollState()),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        ChangelogText(update.notes.ifBlank { stringResource(Res.string.updates_no_release_notes) })
     }
 }
 

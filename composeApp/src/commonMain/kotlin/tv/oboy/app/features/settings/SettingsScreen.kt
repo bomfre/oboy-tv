@@ -6,6 +6,9 @@ import androidx.compose.ui.focus.FocusRequester
 import tv.oboy.app.core.tv.tvLeftOpens
 import tv.oboy.app.core.tv.tvSidePaneEntry
 import tv.oboy.app.core.tv.tvSidePane
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import tv.oboy.app.core.tv.TvFocusKeeper
 import tv.oboy.app.core.tv.TvSidePane
 import tv.oboy.app.core.tv.DeviceMode
@@ -931,6 +934,10 @@ private fun TabletSettingsScreen(
     // On other wide screens the floating bar sits here.
     val topOffset = if (DeviceMode.isTv) 28.dp else max(statusBarPadding + 24.dp, 48.dp) + 64.dp
 
+    // A phone held sideways: the list starts higher so more of it shows. The floating bar is beside it.
+    val shortScreen = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() } < 480.dp
+    val listTop = if (shortScreen) statusBarPadding + 24.dp else topOffset
+
     LaunchedEffect(page) {
         if (page.opensInlineOnTablet) {
             selectedCategory = page.category.name
@@ -963,15 +970,16 @@ private fun TabletSettingsScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .tvSidePane(categoryPane, onRight = { pageFocus.requestFocus() })
-                    .padding(top = topOffset),
+                    .verticalScroll(rememberScrollState())
+                    .padding(top = listTop, bottom = 24.dp + LocalOboyBottomNavigationOverlayPadding.current),
             ) {
                 Text(
                     text = stringResource(Res.string.compose_settings_page_root),
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 24.dp)
-                        .padding(bottom = 20.dp),
-                    style = MaterialTheme.typography.displayLarge,
+                        .padding(bottom = if (shortScreen) 12.dp else 20.dp),
+                    style = if (shortScreen) MaterialTheme.typography.headlineLarge else MaterialTheme.typography.displayLarge,
                     color = MaterialTheme.colorScheme.onSurface,
                     fontWeight = FontWeight.Bold,
                 )

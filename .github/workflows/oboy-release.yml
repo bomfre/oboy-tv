@@ -34,6 +34,14 @@ jobs:
           if [ -z "$name" ]; then echo "::error::MARKETING_VERSION missing from Version.xcconfig"; exit 1; fi
           echo "name=$name" >> "$GITHUB_OUTPUT"
           if gh release view "v$name" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then echo "exists=true" >> "$GITHUB_OUTPUT"; else echo "exists=false" >> "$GITHUB_OUTPUT"; fi
+          # What's new comes from the same file the app shows. No entry for this version, no release.
+          awk -v v="## $name" '$0==v{on=1;next} /^## /{on=0} on' composeApp/src/commonMain/composeResources/files/changelog.md > section.md
+          if ! grep -q '^- ' section.md; then echo "::error::Add a \"## $name\" entry to composeApp/src/commonMain/composeResources/files/changelog.md"; exit 1; fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: changelog
+          path: section.md
+          retention-days: 3
 
   android:
     needs: version
@@ -161,27 +169,25 @@ jobs:
       - uses: actions/download-artifact@v5
         with:
           path: dist
+          pattern: '{android,desktop-*}'
           merge-multiple: true
+      - uses: actions/download-artifact@v5
+        with:
+          name: changelog
+          path: changelog
       - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ needs.version.outputs.name }}
         run: |
           ls -la dist
-          cat > notes.md <<NOTES
-          Oboy TV $VERSION
+          cp changelog/section.md notes.md
+          cat >> notes.md <<'NOTES'
 
-          What's new
-          - Android TV: one clear highlight everywhere, so you can always see where the remote is. Lists, menus, dialogs and both player styles can be reached with the arrows and OK.
-          - Android TV: text boxes only open the keyboard when you press OK, and the setup QR code shows in full.
-          - Android TV: a built-in folder and file browser for the download folder, the recording folder, and backups, with storage permission asked for when it's needed.
-          - Music: download songs, albums and playlists to play offline.
-          - Windows and Mac: downloaded music now opens and plays from the app.
-
-          - Android: install **OboyTV-arm64-v8a.apk** on most phones (armeabi-v7a for older ones, x86_64 for emulators).
+          ### Which file to install
+          - Android: **OboyTV-arm64-v8a.apk** on most phones (armeabi-v7a for older ones, x86_64 for emulators).
+          - Android TV and TV boxes, or if you're not sure: **OboyTV-universal.apk**. It works on every device (it's just bigger).
           - Windows: **OboyTV-Windows-x64.msi**. Mac: **OboyTV-macOS-AppleSilicon.dmg** (M1 and newer) or **OboyTV-macOS-Intel.dmg** (Intel Macs, macOS 12 or newer). The video engine (VLC) is built in; nothing else to install.
-          - Android TV and TV boxes, or if you're not sure which file fits: install **OboyTV-universal.apk**. It works on every device (it's just bigger). Oboy TV shows up in the TV launcher with a remote-friendly side menu.
-          - From this version on, Windows and Mac update themselves from inside the app, like Android.
           - The Windows and Mac installers aren't code-signed yet, so the system asks you to confirm the first time.
           NOTES
           if gh release view "v$VERSION" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then

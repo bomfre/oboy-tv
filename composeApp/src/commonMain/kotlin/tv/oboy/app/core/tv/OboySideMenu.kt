@@ -1,5 +1,7 @@
 package tv.oboy.app.core.tv
 
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.fadeIn
@@ -122,10 +124,15 @@ fun OboySideMenu(
         } else {
             Spacer(Modifier.height(if (DeviceMode.isTv) 8.dp else 40.dp))
         }
-        items.forEachIndexed { index, item ->
-            SideMenuEntry(item, expanded, Modifier.tvSidePaneEntry(pane, item.selected || (!hasSelection && index == 0)))
+        // Scrolls on short screens, such as a phone held sideways; the profile stays in reach below.
+        Column(
+            Modifier.weight(1f).verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            items.forEachIndexed { index, item ->
+                SideMenuEntry(item, expanded, Modifier.tvSidePaneEntry(pane, item.selected || (!hasSelection && index == 0)))
+            }
         }
-        Spacer(Modifier.weight(1f))
         footer.forEach { SideMenuEntry(it, expanded, Modifier.tvSidePaneEntry(pane, it.selected)) }
     }
 }
