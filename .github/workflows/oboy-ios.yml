@@ -35,6 +35,7 @@ jobs:
     needs: draft
     strategy:
       fail-fast: false
+      max-parallel: 1 # Mac runners are scarce; a second job waiting next to the first gets cancelled.
       matrix:
         kind: [ipa, simulator]
     runs-on: xcode-27
