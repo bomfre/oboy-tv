@@ -89,8 +89,8 @@ object SearchRepository {
         val enabledAddons = addons.enabledAddons()
         val hasPendingAddonManifests = enabledAddons.hasPendingEnabledManifests()
         val addonManifestErrorMessage = enabledAddons.firstEnabledManifestError()
-        val activeAddons = enabledAddons.filter { it.manifest != null }
-        val serverSearches = ServerCatalog.searchTargets()
+        val activeAddons = SearchSources.forSearch(enabledAddons.filter { it.manifest != null })
+        val serverSearches = if (SearchSources.only.value != null) emptyList() else ServerCatalog.searchTargets()
         if (activeAddons.isEmpty() && serverSearches.isEmpty()) {
             activeJob?.cancel()
             lastRequestKey = null

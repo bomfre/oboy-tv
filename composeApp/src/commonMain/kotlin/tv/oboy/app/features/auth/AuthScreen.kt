@@ -71,7 +71,6 @@ import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -94,6 +93,9 @@ import kotlin.math.PI
 import kotlin.math.sin
 import kotlinx.coroutines.launch
 import oboy.composeapp.generated.resources.Res
+import oboy.composeapp.generated.resources.auth_check_input
+import oboy.composeapp.generated.resources.auth_forgot_password
+import oboy.composeapp.generated.resources.auth_sign_up_privacy
 import oboy.composeapp.generated.resources.compose_auth_already_have_account
 import oboy.composeapp.generated.resources.compose_auth_continue_without_account
 import oboy.composeapp.generated.resources.compose_auth_create_account
@@ -107,8 +109,6 @@ import oboy.composeapp.generated.resources.compose_auth_sign_up
 import oboy.composeapp.generated.resources.compose_auth_sign_up_subtitle
 import oboy.composeapp.generated.resources.compose_auth_store_locally
 import oboy.composeapp.generated.resources.compose_auth_tagline
-import oboy.composeapp.generated.resources.compose_auth_terms_link
-import oboy.composeapp.generated.resources.compose_auth_terms_prefix
 import oboy.composeapp.generated.resources.compose_auth_welcome_back
 import org.jetbrains.compose.resources.stringResource
 
@@ -187,7 +187,10 @@ private fun largeAuthFormMetrics(scale: Float): AuthFormMetrics = LargeAuthFormM
 @Composable
 fun AuthScreen(
     modifier: Modifier = Modifier,
+    /** Set when someone already using the app without an account opens this screen: leaves it as they were. */
+    onKeepUsingAsGuest: (() -> Unit)? = null,
 ) {
+    val pendingEmailCode by AuthRepository.pendingEmailCode.collectAsStateWithLifecycle()
     val authError by AuthRepository.error.collectAsStateWithLifecycle()
     val deviceLinkAuthState by DeviceLinkAuthRepository.state.collectAsStateWithLifecycle()
     val serverConnectionState by ServerConnectionController.state.collectAsStateWithLifecycle()
@@ -198,13 +201,19 @@ fun AuthScreen(
     var password by rememberSaveable { mutableStateOf("") }
     var passwordVisible by rememberSaveable { mutableStateOf(false) }
     var isLoading by rememberSaveable { mutableStateOf(false) }
+    var inputProblem by remember { mutableStateOf(false) }
+    val shownError = if (inputProblem) stringResource(Res.string.auth_check_input) else authError
     var emailFieldBounds by remember { mutableStateOf<Rect?>(null) }
     var passwordFieldBounds by remember { mutableStateOf<Rect?>(null) }
     var showServerSheet by rememberSaveable { mutableStateOf(false) }
     var showOfficialServerDialog by rememberSaveable { mutableStateOf(false) }
 
     fun submitAuth() {
-        if (email.isBlank() || password.length < 6 || isLoading) return
+        if (isLoading) return
+        if ('@' !in email || password.length < MIN_PASSWORD_LENGTH) {
+            inputProblem = true
+            return
+        }
         DeviceLinkAuthRepository.cancel()
         isLoading = true
         focusManager.clearFocus(force = true)
@@ -215,7 +224,28 @@ fun AuthScreen(
         }
     }
 
+    fun resetPassword() {
+        if (isLoading) return
+        if ('@' !in email) {
+            inputProblem = true
+            return
+        }
+        isLoading = true
+        focusManager.clearFocus(force = true)
+        scope.launch {
+            AuthRepository.requestPasswordReset(email)
+            isLoading = false
+        }
+    }
+
+    fun continueWithoutAccount() {
+        focusManager.clearFocus(force = true)
+        DeviceLinkAuthRepository.cancel()
+        onKeepUsingAsGuest?.invoke() ?: AuthRepository.signInAnonymously()
+    }
+
     fun toggleAuthMode() {
+        inputProblem = false
         DeviceLinkAuthRepository.cancel()
         isSignUp = !isSignUp
         AuthRepository.clearError()
@@ -285,7 +315,7 @@ fun AuthScreen(
                         password = password,
                         passwordVisible = passwordVisible,
                         isLoading = isLoading,
-                        authError = authError,
+                        authError = shownError,
                         deviceLinkAuthState = deviceLinkAuthState,
                         deviceLinkEnabled = serverConnectionState.activeServer.capabilities.tvLogin,
                         formPaneWidth = if (compactLargeScreen) 460.dp else formPaneWidth,
@@ -295,20 +325,19 @@ fun AuthScreen(
                         scale = largeScale,
                         onEmailChange = {
                             email = it
+                            inputProblem = false
                             AuthRepository.clearError()
                         },
                         onPasswordChange = {
                             password = it
+                            inputProblem = false
                             AuthRepository.clearError()
                         },
                         onPasswordVisibilityToggle = { passwordVisible = !passwordVisible },
                         onSubmit = ::submitAuth,
                         onToggleAuthMode = ::toggleAuthMode,
-                        onContinueWithoutAccount = {
-                            focusManager.clearFocus(force = true)
-                            DeviceLinkAuthRepository.cancel()
-                            AuthRepository.signInAnonymously()
-                        },
+                        onContinueWithoutAccount = ::continueWithoutAccount,
+                        onForgotPassword = ::resetPassword,
                         onStartDeviceLink = ::startDeviceLink,
                         onCancelDeviceLink = DeviceLinkAuthRepository::cancel,
                         onEmailBoundsChange = { emailFieldBounds = it },
@@ -321,26 +350,25 @@ fun AuthScreen(
                         password = password,
                         passwordVisible = passwordVisible,
                         isLoading = isLoading,
-                        authError = authError,
+                        authError = shownError,
                         deviceLinkAuthState = deviceLinkAuthState,
                         deviceLinkEnabled = serverConnectionState.activeServer.capabilities.tvLogin,
                         statusBarTop = statusBarTop,
                         onEmailChange = {
                             email = it
+                            inputProblem = false
                             AuthRepository.clearError()
                         },
                         onPasswordChange = {
                             password = it
+                            inputProblem = false
                             AuthRepository.clearError()
                         },
                         onPasswordVisibilityToggle = { passwordVisible = !passwordVisible },
                         onSubmit = ::submitAuth,
                         onToggleAuthMode = ::toggleAuthMode,
-                        onContinueWithoutAccount = {
-                            focusManager.clearFocus(force = true)
-                            DeviceLinkAuthRepository.cancel()
-                            AuthRepository.signInAnonymously()
-                        },
+                        onContinueWithoutAccount = ::continueWithoutAccount,
+                        onForgotPassword = ::resetPassword,
                         onStartDeviceLink = ::startDeviceLink,
                         onCancelDeviceLink = DeviceLinkAuthRepository::cancel,
                         onEmailBoundsChange = { emailFieldBounds = it },
@@ -350,7 +378,7 @@ fun AuthScreen(
             }
         }
 
-        if (AppFeaturePolicy.customServerConnectionsEnabled) {
+        if (AppFeaturePolicy.customServerConnectionsEnabled && onKeepUsingAsGuest == null) {
             ServerConnectionMenu(
                 activeServer = serverConnectionState.activeServer,
                 onUseOfficial = {
@@ -367,6 +395,8 @@ fun AuthScreen(
             )
         }
     }
+
+    pendingEmailCode?.let { EmailCodeDialog(pending = it, error = authError) }
 
     if (
         AppFeaturePolicy.customServerConnectionsEnabled &&
@@ -428,6 +458,7 @@ private fun AuthMobileLayout(
     onSubmit: () -> Unit,
     onToggleAuthMode: () -> Unit,
     onContinueWithoutAccount: () -> Unit,
+    onForgotPassword: () -> Unit,
     onStartDeviceLink: () -> Unit,
     onCancelDeviceLink: () -> Unit,
     onEmailBoundsChange: (Rect) -> Unit,
@@ -489,6 +520,7 @@ private fun AuthMobileLayout(
                 onSubmit = onSubmit,
                 onToggleAuthMode = onToggleAuthMode,
                 onContinueWithoutAccount = onContinueWithoutAccount,
+                onForgotPassword = onForgotPassword,
                 onStartDeviceLink = onStartDeviceLink,
                 onCancelDeviceLink = onCancelDeviceLink,
                 onEmailBoundsChange = onEmailBoundsChange,
@@ -520,6 +552,7 @@ private fun AuthLargeLayout(
     onSubmit: () -> Unit,
     onToggleAuthMode: () -> Unit,
     onContinueWithoutAccount: () -> Unit,
+    onForgotPassword: () -> Unit,
     onStartDeviceLink: () -> Unit,
     onCancelDeviceLink: () -> Unit,
     onEmailBoundsChange: (Rect) -> Unit,
@@ -619,6 +652,7 @@ private fun AuthLargeLayout(
                     onSubmit = onSubmit,
                     onToggleAuthMode = onToggleAuthMode,
                     onContinueWithoutAccount = onContinueWithoutAccount,
+                    onForgotPassword = onForgotPassword,
                     onStartDeviceLink = onStartDeviceLink,
                     onCancelDeviceLink = onCancelDeviceLink,
                     onEmailBoundsChange = onEmailBoundsChange,
@@ -708,12 +742,12 @@ private fun AuthForm(
     onSubmit: () -> Unit,
     onToggleAuthMode: () -> Unit,
     onContinueWithoutAccount: () -> Unit,
+    onForgotPassword: () -> Unit,
     onStartDeviceLink: () -> Unit,
     onCancelDeviceLink: () -> Unit,
     onEmailBoundsChange: (Rect) -> Unit,
     onPasswordBoundsChange: (Rect) -> Unit,
 ) {
-    val uriHandler = LocalUriHandler.current
     Column(
         modifier = Modifier.fillMaxWidth(),
     ) {
@@ -771,10 +805,7 @@ private fun AuthForm(
 
         if (isSignUp) {
             Spacer(modifier = Modifier.height(14.dp * scale))
-            AuthTermsAcknowledgement(
-                scale = scale,
-                onTermsClick = { uriHandler.openUri("https://oboy.invalid/terms") },
-            )
+            AuthNote(stringResource(Res.string.auth_sign_up_privacy), scale)
         }
 
         Spacer(modifier = Modifier.height(metrics.primaryTop))
@@ -796,6 +827,22 @@ private fun AuthForm(
             scale = scale,
             onToggleAuthMode = onToggleAuthMode,
         )
+
+        if (!isSignUp) {
+            Spacer(modifier = Modifier.height(12.dp * scale))
+            Text(
+                text = stringResource(Res.string.auth_forgot_password),
+                modifier = Modifier
+                    .align(Alignment.CenterHorizontally)
+                    .clickable(enabled = !isLoading, onClick = onForgotPassword),
+                style = MaterialTheme.typography.bodyMedium.copy(
+                    color = AuthTextPrimary,
+                    fontSize = (14f * scale).sp,
+                    lineHeight = (20f * scale).sp,
+                    fontWeight = FontWeight.SemiBold,
+                ),
+            )
+        }
 
         Spacer(modifier = Modifier.height(metrics.dividerTop))
 
@@ -841,36 +888,17 @@ private fun AuthForm(
 }
 
 @Composable
-private fun AuthTermsAcknowledgement(
-    scale: Float,
-    onTermsClick: () -> Unit,
-) {
-    Row(
+private fun AuthNote(text: String, scale: Float) {
+    Text(
+        text = text,
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.Center,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            text = stringResource(Res.string.compose_auth_terms_prefix),
-            style = MaterialTheme.typography.bodyMedium.copy(
-                color = AuthTextSecondary,
-                fontSize = (13f * scale).sp,
-                lineHeight = (18f * scale).sp,
-                fontWeight = FontWeight.Normal,
-            ),
-        )
-        Spacer(modifier = Modifier.width(4.dp * scale))
-        Text(
-            text = stringResource(Res.string.compose_auth_terms_link),
-            modifier = Modifier.clickable(onClick = onTermsClick),
-            style = MaterialTheme.typography.bodyMedium.copy(
-                color = AuthTextPrimary,
-                fontSize = (13f * scale).sp,
-                lineHeight = (18f * scale).sp,
-                fontWeight = FontWeight.SemiBold,
-            ),
-        )
-    }
+        style = MaterialTheme.typography.bodyMedium.copy(
+            color = AuthTextSecondary,
+            fontSize = (13f * scale).sp,
+            lineHeight = (18f * scale).sp,
+            fontWeight = FontWeight.Normal,
+        ),
+    )
 }
 
 @Composable

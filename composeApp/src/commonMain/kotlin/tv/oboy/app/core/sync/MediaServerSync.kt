@@ -80,6 +80,28 @@ object MediaServerSync {
         }
     }
 
+    /** Adds this device's sources to the account. */
+    internal suspend fun copyIntoAccount(profileId: Int) {
+        val local = ServerRepository.syncSnapshot(profileId) ?: return
+        val remote = pull(profileId).orEmpty()
+        val merged = mergeSyncedServers(local.servers, remote, syncedKeys = null)
+        if (merged.size == remote.size) return
+        refusedTypes.upload(ServerSyncSnapshot(profileId, local.version, merged, false, null)) { allowed ->
+            pushServers(allowed)
+        }
+    }
+
+    private suspend fun pushServers(snapshot: ServerSyncSnapshot) {
+        SupabaseProvider.client.postgrest.rpc(
+            function = "sync_push_media_servers",
+            parameters = buildJsonObject {
+                put("p_profile_id", snapshot.profileId)
+                put("p_servers", snapshot.servers.toSyncPayload())
+                putSyncOriginClientId()
+            },
+        )
+    }
+
     private suspend fun sync(profileId: Int, pushOnly: Boolean): Boolean {
         if (!canSync(profileId)) return false
         val local = ServerRepository.syncSnapshot(profileId) ?: return false
@@ -113,16 +135,7 @@ object MediaServerSync {
     }
 
     private suspend fun push(snapshot: ServerSyncSnapshot) {
-        val uploaded = refusedTypes.upload(snapshot) { allowed ->
-            SupabaseProvider.client.postgrest.rpc(
-                function = "sync_push_media_servers",
-                parameters = buildJsonObject {
-                    put("p_profile_id", allowed.profileId)
-                    put("p_servers", allowed.servers.toSyncPayload())
-                    putSyncOriginClientId()
-                },
-            )
-        }
+        val uploaded = refusedTypes.upload(snapshot, ::pushServers)
         ServerRepository.markPushed(uploaded)
         if (uploaded.servers.size < snapshot.servers.size) {
             log.i { "Backend refused ${snapshot.servers.size - uploaded.servers.size} media servers; keeping them on this device" }

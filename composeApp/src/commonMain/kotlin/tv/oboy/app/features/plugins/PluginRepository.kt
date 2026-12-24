@@ -15,6 +15,9 @@ expect object PluginRepository {
 
     suspend fun pullFromServer(profileId: Int)
 
+    /** Adds this device's plugin sources to the account's. */
+    suspend fun copyIntoAccount(profileId: Int)
+
     suspend fun addRepository(rawUrl: String): AddPluginRepositoryResult
 
     fun removeRepository(manifestUrl: String)

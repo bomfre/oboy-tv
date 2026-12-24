@@ -98,6 +98,7 @@ internal fun LazyListScope.addonsPageContent(rows: List<AddonListRow>) {
     items(rows, key = { it.reorderKey }) { row ->
         AddonListRowItem(row)
     }
+    musicAddonsItem()
 }
 
 private const val ADDONS_PAGE_HEADER_KEY = "addons-page-header"
@@ -143,6 +144,15 @@ private fun AddonsPageHeader(
                 formMessage = null
                 installModalState = AddonInstallModalState.Checking
                 coroutineScope.launch {
+                    // The same box takes music addons: their manifest tells them apart from film addons.
+                    val music = tv.oboy.app.features.music.MusicAddons.addIfMusic(requestedUrl)
+                    if (music != null) {
+                        installModalState = music.fold(
+                            onSuccess = { addonUrl = ""; AddonInstallModalState.Success(it.name) },
+                            onFailure = { AddonInstallModalState.Error(it.message.orEmpty()) },
+                        )
+                        return@launch
+                    }
                     val result = AddonRepository.addAddon(requestedUrl)
                     installModalState = when (result) {
                         is AddAddonResult.Success -> {

@@ -58,6 +58,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import coil3.compose.AsyncImage
+import tv.oboy.app.core.auth.AuthRepository
+import tv.oboy.app.core.auth.isAnonymous
+import tv.oboy.app.features.auth.AccountSignIn
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
@@ -100,6 +103,9 @@ object SetupWizard {
         ServerStorage.write(KEY, "1")
         visible.value = false
     }
+
+    /** Your account says setup was finished on another device. */
+    fun closeIfDone() { if (ServerStorage.read(KEY) == "1") visible.value = false }
 
     /** Settings can run it again. */
     fun open() { visible.value = true }
@@ -210,6 +216,12 @@ private fun WelcomeStep(onSetUp: () -> Unit, onPhone: () -> Unit) {
     if (tv.oboy.app.core.tv.DeviceMode.isTv) {
         OutlinedButton(onClick = onPhone, modifier = Modifier.fillMaxWidth().height(52.dp)) {
             Text("Add playlists and logins from your phone (QR code)")
+        }
+    }
+    val account by AuthRepository.state.collectAsState()
+    if (AccountSignIn.isAvailable && account.isAnonymous) {
+        OutlinedButton(onClick = AccountSignIn::open, enabled = !busy, modifier = Modifier.fillMaxWidth().height(52.dp)) {
+            Text("Sign in to your account")
         }
     }
     OutlinedButton(onClick = { picker() }, enabled = !busy, modifier = Modifier.fillMaxWidth().height(52.dp)) {

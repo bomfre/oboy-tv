@@ -96,6 +96,7 @@ fun SearchScreen(
     onPosterLongClick: ((MetaPreview) -> Unit)? = null,
     searchFocusRequestCount: Int = 0,
     scrollToTopRequests: Flow<Unit> = emptyFlow(),
+    onBack: (() -> Unit)? = null,
 ) {
     val focusRequester = remember { FocusRequester() }
     var isSearchFocused by remember { mutableStateOf(false) }
@@ -288,6 +289,7 @@ fun SearchScreen(
                 ) {
                     OboyScreenHeader(
                         title = headerTitle,
+                        onBack = onBack,
                         modifier = Modifier.padding(horizontal = 16.dp),
                     )
                     androidx.compose.foundation.layout.Spacer(modifier = Modifier.height(6.dp))
@@ -323,6 +325,11 @@ fun SearchScreen(
                             onLayout = SearchLayoutOptions::setLayout,
                             onFilter = { SearchLayoutOptions.filter.value = it },
                             modifier = Modifier.padding(start = 16.dp, end = 4.dp, top = 6.dp),
+                        )
+                        SearchSourceChips(
+                            addons = addonsUiState.addons,
+                            onChange = { SearchRepository.search(query = query.trim(), addons = addonsUiState.addons) },
+                            modifier = Modifier.padding(top = 6.dp),
                         )
                     }
                     androidx.compose.foundation.layout.Spacer(modifier = Modifier.height(14.dp))

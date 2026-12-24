@@ -81,6 +81,7 @@ object ProfileSettingsSync {
     private var skipNextPushSignature: String? = null
 
     private var observeJob: Job? = null
+    private var appStateJob: Job? = null
 
     fun startObserving() {
         if (observeJob?.isActive == true) return
@@ -88,11 +89,14 @@ object ProfileSettingsSync {
         ProviderCredentialSync.startObserving()
         MediaServerSync.startObserving()
         observeLocalChangesAndPush()
+        appStateJob = scope.launch { AppStateSync.watchLocalChanges() }
     }
 
     fun clearAccountState() {
         observeJob?.cancel()
         observeJob = null
+        appStateJob?.cancel()
+        appStateJob = null
         skipNextPushSignature = null
         ProviderCredentialSync.clearAccountState()
         MediaServerSync.clearAccountState()
@@ -109,6 +113,10 @@ object ProfileSettingsSync {
         return syncMutex.withLock {
             if (ProfileRepository.activeProfileId != profileId) {
                 log.d { "pull(profileId=$profileId) — skipped because profile is no longer active" }
+                return@withLock false
+            }
+            if (UnsentChanges.has("settings", profileId)) {
+                pushToRemoteLocked(profileId, exportSettingsBlob())
                 return@withLock false
             }
             isServerSyncInFlight = true
@@ -161,6 +169,16 @@ object ProfileSettingsSync {
                 isServerSyncInFlight = false
             }
         }
+    }
+
+    /** Saves this device's settings to an account that has none for the profile yet. */
+    internal suspend fun copyIntoAccount(profileId: Int) {
+        val blob = exportSettingsBlob()
+        val existing = SupabaseProvider.client.postgrest.rpc("sync_pull_profile_settings_blob", buildJsonObject {
+            put("p_profile_id", profileId)
+            put("p_platform", MOBILE_SYNC_PLATFORM)
+        }).decodeList<SettingsBlobResponse>().firstOrNull()?.settingsJson
+        if (existing == null) pushToRemoteLocked(profileId, blob)
     }
 
     suspend fun pushCurrentProfileToRemote(): Boolean {
@@ -232,7 +250,9 @@ object ProfileSettingsSync {
             put("p_settings_json", json.encodeToJsonElement(MobileProfileSettingsBlob.serializer(), blob))
             putSyncOriginClientId()
         }
-        SupabaseProvider.client.postgrest.rpc("sync_push_profile_settings_blob", params)
+        UnsentChanges.sending("settings", profileId) {
+            SupabaseProvider.client.postgrest.rpc("sync_push_profile_settings_blob", params)
+        }
         log.d { "pushToRemoteLocked(profileId=$profileId) — success" }
     }
 

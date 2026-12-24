@@ -2,6 +2,7 @@ package tv.oboy.app.features.home
 
 import co.touchlab.kermit.Logger
 import tv.oboy.app.core.auth.AuthRepository
+import tv.oboy.app.core.sync.UnsentChanges
 import tv.oboy.app.core.auth.AuthState
 import tv.oboy.app.core.network.SupabaseProvider
 import tv.oboy.app.core.sync.HOME_CATALOG_SHARED_SYNC_PLATFORM
@@ -91,6 +92,12 @@ object HomeCatalogSettingsSyncService {
     private var cachedSharedSettings: CachedSharedSettings? = null
 
     suspend fun pullFromServer(profileId: Int) {
+        if (UnsentChanges.has("home", profileId)) {
+            val token = currentPullToken(profileId) ?: return
+            send(token)
+            markInitialPullComplete(token)
+            return
+        }
         runCatching {
             val pullToken = currentPullToken(profileId) ?: return
             val localPayload = HomeCatalogSettingsRepository.exportToSyncPayload()
@@ -131,6 +138,18 @@ object HomeCatalogSettingsSyncService {
         }
     }
 
+    /** Saves this device's home layout to an account that has none for the profile yet. */
+    internal suspend fun copyIntoAccount(profileId: Int) {
+        val local = HomeCatalogSettingsRepository.exportToSyncPayload()
+        if (local.items.isEmpty() || fetchRemoteBlob(profileId) != null) return
+        SupabaseProvider.client.postgrest.rpc("sync_push_home_catalog_settings", buildJsonObject {
+            put("p_profile_id", profileId)
+            put("p_platform", HOME_CATALOG_SHARED_SYNC_PLATFORM)
+            put("p_settings_json", json.encodeToJsonElement(SyncHomeCatalogPayload.serializer(), local))
+            putSyncOriginClientId()
+        })
+    }
+
     fun triggerPush() {
         val requestedToken = currentPullToken()
         if (requestedToken == null || !hasCompletedInitialPull(requestedToken)) {
@@ -146,19 +165,20 @@ object HomeCatalogSettingsSyncService {
         }
     }
 
+    private suspend fun send(token: PullToken) = UnsentChanges.sending("home", token.profileId) {
+        val jsonElement = mergedSharedPayloadJson(token, HomeCatalogSettingsRepository.exportToSyncPayload())
+        SupabaseProvider.client.postgrest.rpc("sync_push_home_catalog_settings", buildJsonObject {
+            put("p_profile_id", token.profileId)
+            put("p_platform", HOME_CATALOG_SHARED_SYNC_PLATFORM)
+            put("p_settings_json", jsonElement)
+            putSyncOriginClientId()
+        })
+        cachedSharedSettings = CachedSharedSettings(token = token, settingsJson = jsonElement)
+    }
+
     private suspend fun pushToRemote(token: PullToken) {
         runCatching {
-            val payload = HomeCatalogSettingsRepository.exportToSyncPayload()
-            val jsonElement = mergedSharedPayloadJson(token, payload)
-
-            val params = buildJsonObject {
-                put("p_profile_id", token.profileId)
-                put("p_platform", HOME_CATALOG_SHARED_SYNC_PLATFORM)
-                put("p_settings_json", jsonElement)
-                putSyncOriginClientId()
-            }
-            SupabaseProvider.client.postgrest.rpc("sync_push_home_catalog_settings", params)
-            cachedSharedSettings = CachedSharedSettings(token = token, settingsJson = jsonElement)
+            send(token)
             log.d { "pushToRemote — success" }
         }.onFailure { e ->
             log.e(e) { "pushToRemote — FAILED" }

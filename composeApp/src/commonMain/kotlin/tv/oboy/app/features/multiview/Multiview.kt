@@ -95,6 +95,7 @@ object Multiview {
 fun MultiviewHost() {
     val open by Multiview.open.collectAsState()
     if (!open) return
+    LaunchedEffect(Unit) { tv.oboy.app.features.music.MusicPlayer.yieldToVideo() }
     Dialog(
         onDismissRequest = { Multiview.close() },
         properties = DialogProperties(usePlatformDefaultWidth = false, dismissOnClickOutside = false),

@@ -2,6 +2,7 @@ package tv.oboy.app.features.addons
 
 import co.touchlab.kermit.Logger
 import tv.oboy.app.core.auth.AuthRepository
+import tv.oboy.app.core.sync.UnsentChanges
 import tv.oboy.app.core.auth.AuthState
 import tv.oboy.app.core.network.SupabaseProvider
 import tv.oboy.app.core.sync.putSyncOriginClientId
@@ -120,6 +121,10 @@ object AddonRepository {
     }
 
     suspend fun pullFromServer(profileId: Int) {
+        if (UnsentChanges.has("addons", resolveEffectiveProfileId(profileId)) && !isUsingPrimaryAddonsFromSecondaryProfile()) {
+            initialize()
+            send(currentProfileId, currentPushItems())
+        }
         currentProfileId = resolveEffectiveProfileId(profileId)
         log.i { "pullFromServer() — profileId=$profileId, initialized=$initialized" }
         runCatching {
@@ -167,6 +172,27 @@ object AddonRepository {
         }.onFailure { e ->
             log.e(e) { "pullFromServer() — FAILED" }
         }
+    }
+
+    /** Adds this device's addons to the account's list, after the ones already there. */
+    internal suspend fun copyIntoAccount(profileId: Int) {
+        if (isUsingPrimaryAddonsFromSecondaryProfile()) return
+        initialize()
+        val remote = SupabaseProvider.client.postgrest.from("addons").select {
+            filter { eq("profile_id", profileId) }
+            order("sort_order", Order.ASCENDING)
+        }.decodeList<AddonRow>()
+        val known = remote.map { ensureManifestSuffix(it.url) }.toSet()
+        val added = _uiState.value.addons.distinctBy { it.manifestUrl }.filter { it.manifestUrl !in known }
+        if (added.isEmpty()) return
+        val all = remote.map { AddonPushItem(it.url, it.name.orEmpty(), it.enabled) } + added.map {
+            AddonPushItem(it.manifestUrl, it.userSetName?.takeIf(String::isNotBlank) ?: it.manifest?.name ?: "", it.enabled)
+        }
+        SupabaseProvider.client.postgrest.rpc("sync_push_addons", buildJsonObject {
+            put("p_profile_id", profileId)
+            put("p_addons", json.encodeToJsonElement(all.mapIndexed { index, item -> item.copy(sortOrder = index) }))
+            putSyncOriginClientId()
+        })
     }
 
     suspend fun awaitManifestsLoaded() {
@@ -377,6 +403,25 @@ object AddonRepository {
         activeRefreshJobs.start(manifestUrl, refreshJob)
     }
 
+    private fun currentPushItems(): List<AddonPushItem> = _uiState.value.addons
+        .distinctBy { it.manifestUrl }
+        .mapIndexed { index, addon ->
+            AddonPushItem(
+                url = addon.manifestUrl,
+                name = addon.userSetName?.takeIf { it.isNotBlank() } ?: addon.manifest?.name ?: "",
+                enabled = addon.enabled,
+                sortOrder = index,
+            )
+        }
+
+    private suspend fun send(profileId: Int, addons: List<AddonPushItem>) = UnsentChanges.sending("addons", profileId) {
+        SupabaseProvider.client.postgrest.rpc("sync_push_addons", buildJsonObject {
+            put("p_profile_id", profileId)
+            put("p_addons", json.encodeToJsonElement(addons))
+            putSyncOriginClientId()
+        })
+    }
+
     private fun pushToServer() {
         if (isUsingPrimaryAddonsFromSecondaryProfile()) return
         if (!shouldPushAddonsToServer(AuthRepository.state.value)) {
@@ -384,16 +429,7 @@ object AddonRepository {
             return
         }
         val profileId = currentProfileId
-        val addons = _uiState.value.addons
-            .distinctBy { it.manifestUrl }
-            .mapIndexed { index, addon ->
-                AddonPushItem(
-                    url = addon.manifestUrl,
-                    name = addon.userSetName?.takeIf { it.isNotBlank() } ?: addon.manifest?.name ?: "",
-                    enabled = addon.enabled,
-                    sortOrder = index,
-                )
-            }
+        val addons = currentPushItems()
         pushJobsByProfile[profileId]?.cancel()
         var pushJob: Job? = null
         pushJob = scope.launch {
@@ -404,12 +440,7 @@ object AddonRepository {
                     return@launch
                 }
                 log.d { "pushToServer() — profileId=$profileId, pushing ${addons.size} addons" }
-                val params = buildJsonObject {
-                    put("p_profile_id", profileId)
-                    put("p_addons", json.encodeToJsonElement(addons))
-                    putSyncOriginClientId()
-                }
-                SupabaseProvider.client.postgrest.rpc("sync_push_addons", params)
+                send(profileId, addons)
                 log.d { "pushToServer() — success" }
             } catch (error: CancellationException) {
                 throw error

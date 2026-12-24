@@ -143,6 +143,8 @@ import tv.oboy.app.features.library.toggleLibraryWithFeedback
 import tv.oboy.app.features.library.toMetaPreview
 import tv.oboy.app.features.membership.MemberAccessRepository
 import tv.oboy.app.features.notifications.EpisodeReleaseNotificationsRepository
+import tv.oboy.app.features.music.MusicPlayer
+import tv.oboy.app.features.music.MusicUi
 import tv.oboy.app.features.p2p.P2pSettingsRepository
 import tv.oboy.app.features.usenet.UsenetPlayback
 import tv.oboy.app.features.party.PartyEvent
@@ -342,6 +344,7 @@ internal fun MainAppContent(
         tv.oboy.app.features.iptv.ProgrammeReminderHost()
         tv.oboy.app.features.iptv.LiveFailoverHost()
         tv.oboy.app.features.setup.SetupWizardHost()
+        tv.oboy.app.features.auth.AccountSignInHost()
         tv.oboy.app.features.multiview.MultiviewHost()
         if (ownsAppRuntime) {
             remember {
@@ -362,6 +365,7 @@ internal fun MainAppContent(
         var searchFocusRequestCount by remember { mutableStateOf(0) }
         val homeScrollToTopRequests = remember { MutableSharedFlow<Unit>(extraBufferCapacity = 1) }
         val searchScrollToTopRequests = remember { MutableSharedFlow<Unit>(extraBufferCapacity = 1) }
+        val musicScrollToTopRequests = remember { MutableSharedFlow<Unit>(extraBufferCapacity = 1) }
         val searchListState = rememberLazyListState()
         val libraryScrollToTopRequests = remember { MutableSharedFlow<Unit>(extraBufferCapacity = 1) }
         val settingsRootActionRequests = remember { MutableSharedFlow<Unit>(extraBufferCapacity = 1) }
@@ -536,6 +540,7 @@ internal fun MainAppContent(
         when (tab) {
             AppScreenTab.Home -> homeScrollToTopRequests.tryEmit(Unit)
             AppScreenTab.LiveTv -> Unit
+            AppScreenTab.Music -> musicScrollToTopRequests.tryEmit(Unit)
             AppScreenTab.Search -> {
                 searchFocusRequestCount++
                 searchScrollToTopRequests.tryEmit(Unit)
@@ -603,6 +608,22 @@ internal fun MainAppContent(
                 searchFocusRequestCount = 0
             }
         }
+    }
+
+    LaunchedEffect(ownsAppRuntime) {
+        if (!ownsAppRuntime) return@LaunchedEffect
+        launch { MusicUi.tabRequests.collect { if (selectedTab != AppScreenTab.Music) activateTab(AppScreenTab.Music) } }
+        launch { MusicUi.libraryRequests.collect { activateTab(AppScreenTab.Library) } }
+        launch {
+            MusicUi.addonRequests.collect {
+                activateTab(AppScreenTab.Settings)
+                navController.navigate(AddonsSettingsRoute(addonsSettingsTitle)) { launchSingleTop = true }
+            }
+        }
+    }
+
+    LaunchedEffect(currentRoute is PlayerRoute) {
+        if (currentRoute is PlayerRoute) MusicPlayer.yieldToVideo()
     }
 
     var profileSwitchLoading by remember { mutableStateOf(false) }
@@ -1535,12 +1556,14 @@ internal fun MainAppContent(
                         requests = remember(
                             homeScrollToTopRequests,
                             searchScrollToTopRequests,
+                            musicScrollToTopRequests,
                             libraryScrollToTopRequests,
                             settingsRootActionRequests,
                         ) {
                             AppTabRequests(
                                 homeScrollToTopRequests = homeScrollToTopRequests,
                                 searchScrollToTopRequests = searchScrollToTopRequests,
+                                musicScrollToTopRequests = musicScrollToTopRequests,
                                 libraryScrollToTopRequests = libraryScrollToTopRequests,
                                 settingsRootActionRequests = settingsRootActionRequests,
                             )
@@ -1621,6 +1644,20 @@ internal fun MainAppContent(
                                         )
                                     } else {
                                         requestedSettingsPageName = "Debrid"
+                                        activateTab(AppScreenTab.Settings)
+                                    }
+                                },
+                                onSearchClick = {
+                                    activateTab(AppScreenTab.Search)
+                                    searchFocusRequestCount++
+                                },
+                                onSearchBack = { activateTab(AppScreenTab.Home) },
+                                onMusicSettingsClick = {
+                                    if (useNativeNavigation && !isTabletLayout) {
+                                        activateTab(AppScreenTab.Settings)
+                                        navController.navigate(SettingsPageRoute(pageName = "Music", title = "Music"))
+                                    } else {
+                                        requestedSettingsPageName = "Music"
                                         activateTab(AppScreenTab.Settings)
                                     }
                                 },
@@ -2314,6 +2351,7 @@ internal fun MainAppContent(
             Box(Modifier.fillMaxSize().zIndex(12f)) {
                 tv.oboy.app.features.sports.SportsOverlayHost()
                 tv.oboy.app.features.iptv.TvGuideHost()
+                tv.oboy.app.features.music.MusicPlayerHost()
             }
 
             OboyToastHost(

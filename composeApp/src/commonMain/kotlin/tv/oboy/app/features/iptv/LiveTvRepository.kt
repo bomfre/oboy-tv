@@ -260,6 +260,15 @@ object LiveTvRepository {
     fun iptvConnections(): List<ServerConnection> =
         ServerRepository.enabledConnections().filter { it.providerId in IPTV_PROVIDER_IDS }
 
+    /** Reads favourites, folders and category changes again, after they came from your account. */
+    fun reloadChoices() {
+        customLoaded = false
+        customNow()
+        val favourites = ServerStorage.read(PREFS_FAVOURITES)?.split('\n')?.filter { it.isNotBlank() }?.toSet().orEmpty()
+        _state.update { it.copy(favourites = favourites, folders = loadFolders(), pinned = loadPinned()) }
+        recompute()
+    }
+
     /**
      * Loads channels for every IPTV source not loaded yet (or all of them when [force]).
      * Saved channel lists are shown straight away; lists older than the chosen refresh interval are refreshed quietly behind them.

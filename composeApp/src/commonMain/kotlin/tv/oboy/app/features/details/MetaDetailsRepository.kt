@@ -339,8 +339,7 @@ object MetaDetailsRepository {
     }
 
     private fun findMetaManifests(state: tv.oboy.app.features.addons.AddonsUiState, type: String, id: String): List<AddonManifest> =
-        state.addons
-            .enabledAddons()
+        tv.oboy.app.features.search.SearchSources.forMeta(state.addons.enabledAddons())
             .mapNotNull { it.manifest }
             .filter { manifest -> manifest.supportsResource("meta", type, id) }
 

@@ -17,7 +17,7 @@ object WatchLaterRepository {
     val items: StateFlow<List<LibraryItem>> = _items.asStateFlow()
     private var loadedProfile: Int? = null
 
-    private fun key(profile: Int) = "watchlater.p$profile"
+    internal fun key(profile: Int) = "watchlater.p$profile"
     private val serializer = ListSerializer(LibraryItem.serializer())
 
     fun ensureLoaded() {
@@ -28,6 +28,9 @@ object WatchLaterRepository {
             ?.let { runCatching { iptvJson.decodeFromString(serializer, it) }.getOrNull() }
             .orEmpty()
     }
+
+    /** Reads the saved list again, after it came from your account. */
+    fun reload() { loadedProfile = null; ensureLoaded() }
 
     fun contains(id: String): Boolean {
         ensureLoaded()
