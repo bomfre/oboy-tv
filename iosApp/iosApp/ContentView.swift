@@ -20,22 +20,16 @@ private enum OboyComposeHost {
     static func wrap(
         _ contentController: UIViewController,
         backgroundColor: UIColor = oboyBackgroundColor,
-        disablesInteractiveContentPopGesture: Bool = false,
-        ignoresSideSafeArea: Bool = false,
         verticalBar: VerticalBar? = nil,
-        hinge: Hinge? = nil,
-        onTabBarControllerAvailable: ((UITabBarController) -> Void)? = nil
+        hinge: Hinge? = nil
     ) -> RootComposeViewController {
         _ = registerPlayerBridge
         contentController.view.backgroundColor = backgroundColor
         return RootComposeViewController(
             contentController: contentController,
             backgroundColor: backgroundColor,
-            disablesInteractiveContentPopGesture: disablesInteractiveContentPopGesture,
-            ignoresSideSafeArea: ignoresSideSafeArea,
             verticalBar: verticalBar,
-            hinge: hinge,
-            onTabBarControllerAvailable: onTabBarControllerAvailable
+            hinge: hinge
         )
     }
 }
@@ -46,11 +40,8 @@ private enum OboyComposeHost {
 final class RootComposeViewController: UIViewController {
     private let contentController: UIViewController
     private let backgroundColor: UIColor
-    private let disablesInteractiveContentPopGesture: Bool
-    private let ignoresSideSafeArea: Bool
     private let verticalBar: VerticalBar?
     private let hinge: Hinge?
-    private let onTabBarControllerAvailable: ((UITabBarController) -> Void)?
     private var leadingConstraint: NSLayoutConstraint?
     private var trailingConstraint: NSLayoutConstraint?
     private var isHalfOpen = false
@@ -59,19 +50,13 @@ final class RootComposeViewController: UIViewController {
     init(
         contentController: UIViewController,
         backgroundColor: UIColor,
-        disablesInteractiveContentPopGesture: Bool,
-        ignoresSideSafeArea: Bool,
         verticalBar: VerticalBar?,
-        hinge: Hinge?,
-        onTabBarControllerAvailable: ((UITabBarController) -> Void)?
+        hinge: Hinge?
     ) {
         self.contentController = contentController
         self.backgroundColor = backgroundColor
-        self.disablesInteractiveContentPopGesture = disablesInteractiveContentPopGesture
-        self.ignoresSideSafeArea = ignoresSideSafeArea
         self.verticalBar = verticalBar
         self.hinge = hinge
-        self.onTabBarControllerAvailable = onTabBarControllerAvailable
         super.init(nibName: nil, bundle: nil)
     }
 
@@ -169,7 +154,6 @@ final class RootComposeViewController: UIViewController {
     }
 
     private var sideSafeAreaInsets: NSDirectionalEdgeInsets {
-        guard !ignoresSideSafeArea else { return .zero }
         let insets = view.safeAreaInsets
         let isRightToLeft = view.effectiveUserInterfaceLayoutDirection == .rightToLeft
         return NSDirectionalEdgeInsets(
@@ -214,36 +198,10 @@ final class RootComposeViewController: UIViewController {
         .fade
     }
 
-    override func viewWillAppear(_ animated: Bool) {
-        super.viewWillAppear(animated)
-        configureBackGestures(isVisible: true)
-    }
-
-    override func viewDidAppear(_ animated: Bool) {
-        super.viewDidAppear(animated)
-        configureBackGestures(isVisible: true)
-        if let tabBarController {
-            onTabBarControllerAvailable?(tabBarController)
-        }
-    }
-
-    override func viewWillDisappear(_ animated: Bool) {
-        configureBackGestures(isVisible: false)
-        super.viewWillDisappear(animated)
-    }
-
     func refreshImmersiveSystemUI() {
         setNeedsUpdateOfHomeIndicatorAutoHidden()
         setNeedsUpdateOfScreenEdgesDeferringSystemGestures()
         setNeedsStatusBarAppearanceUpdate()
-    }
-
-    private func configureBackGestures(isVisible: Bool) {
-        if #available(iOS 26.0, *) {
-            navigationController?.interactiveContentPopGestureRecognizer?.isEnabled = false
-        }
-        navigationController?.interactivePopGestureRecognizer?.isEnabled =
-            isVisible ? !disablesInteractiveContentPopGesture : true
     }
 
     private func immersiveController(in controller: UIViewController?) -> UIViewController? {
@@ -269,104 +227,32 @@ final class RootComposeViewController: UIViewController {
     }
 }
 
-// MARK: - UIKit fallback
-
 struct ComposeView: UIViewControllerRepresentable {
     func makeUIViewController(context: Context) -> UIViewController {
-        OboyComposeHost.wrap(MainViewControllerKt.MainViewController())
+        let verticalBar = VerticalBar()
+        let hinge = Hinge()
+        return OboyComposeHost.wrap(
+            MainViewControllerKt.MainViewController(verticalBar: verticalBar, hinge: hinge),
+            verticalBar: verticalBar,
+            hinge: hinge
+        )
     }
 
     func updateUIViewController(_ uiViewController: UIViewController, context: Context) {}
 }
 
-// MARK: - Native iOS navigation
-
-@available(iOS 16.0, *)
-struct RouteWrapper: Hashable, Identifiable {
-    let id = UUID()
-    let route: AppRoute
-
-    static func == (lhs: RouteWrapper, rhs: RouteWrapper) -> Bool {
-        lhs.id == rhs.id
-    }
-
-    func hash(into hasher: inout Hasher) {
-        hasher.combine(id)
-    }
-}
-
-@available(iOS 16.0, *)
-@MainActor
-final class TabNavigationCoordinator: ObservableObject {
-    @Published var path: [RouteWrapper] = []
-
-    func push(_ route: AppRoute, launchSingleTop: Bool) {
-        if launchSingleTop,
-           path.last?.route.navigationIdentity == route.navigationIdentity {
-            AppKt.disposeRoute(route: route)
-            return
-        }
-        path.append(RouteWrapper(route: route))
-    }
-
-    func pop() {
-        guard !path.isEmpty else { return }
-        var updatedPath = path
-        updatedPath.removeLast()
-        setPath(updatedPath)
-    }
-
-    func replace(_ route: AppRoute) {
-        var updatedPath = path
-        if updatedPath.isEmpty {
-            updatedPath.append(RouteWrapper(route: route))
-        } else {
-            updatedPath[updatedPath.index(before: updatedPath.endIndex)] = RouteWrapper(route: route)
-        }
-        setPath(updatedPath)
-    }
-
-    func popToRoot() {
-        setPath([])
-    }
-
-    /// Used by NavigationStack's path binding so interactive swipe-back and
-    /// programmatic mutations share the same Kotlin route-disposal behavior.
-    func setPath(_ newPath: [RouteWrapper]) {
-        let retainedIDs = Set(newPath.map(\.id))
-        let removedRoutes = path
-            .filter { !retainedIDs.contains($0.id) }
-            .map(\.route)
-
-        path = newPath
-        removedRoutes.forEach { AppKt.disposeRoute(route: $0) }
-    }
-}
-
-@available(iOS 16.0, *)
-enum OboyAppTab: String, CaseIterable, Hashable {
+/// The tabs of the app, in the order of the tab bar. Raw values match the shared code's names.
+enum OboyAppTab: String, CaseIterable {
     case home = "Home"
+    case liveTv = "LiveTv"
     case search = "Search"
     case library = "Library"
     case settings = "Settings"
 
-    var fallbackTitle: String {
-        String(localized: String.LocalizationValue(rawValue))
-    }
-
-    static func from(kotlinName: String?) -> OboyAppTab? {
-        switch kotlinName?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() {
-        case "home": return .home
-        case "search": return .search
-        case "library": return .library
-        case "settings", "profile": return .settings
-        default: return nil
-        }
-    }
-
     var iconAssetName: String {
         switch self {
         case .home: return "OboyTabHome"
+        case .liveTv: return "OboyTabLiveTv"
         case .search: return "OboyTabSearch"
         case .library: return "OboyTabLibrary"
         case .settings: return "OboyTabProfile"
@@ -376,10 +262,27 @@ enum OboyAppTab: String, CaseIterable, Hashable {
     var fallbackSystemImage: String {
         switch self {
         case .home: return "house.fill"
+        case .liveTv: return "tv"
         case .search: return "magnifyingglass"
         case .library: return "rectangle.stack.fill"
         case .settings: return "person.crop.circle.fill"
         }
+    }
+
+    private var titleKey: String? {
+        switch self {
+        case .home: return "OboyNativeTabTitleHome"
+        case .liveTv: return nil
+        case .search: return "OboyNativeTabTitleSearch"
+        case .library: return "OboyNativeTabTitleLibrary"
+        case .settings: return "OboyNativeTabTitleProfile"
+        }
+    }
+
+    /// The name in the app's language, as the shared code last published it.
+    var title: String {
+        titleKey.flatMap { UserDefaults.standard.string(forKey: $0) }
+            ?? (self == .liveTv ? "Live TV" : rawValue)
     }
 }
 
@@ -471,7 +374,6 @@ private enum OboyNativeTabIcon {
     }
 }
 
-@available(iOS 16.0, *)
 final class NativeTabIconStore: ObservableObject {
     private static let chromeDidChange = Notification.Name("OboyNativeTabChromeDidChange")
     private static let accentKey = "OboyNativeTabAccentColor"
@@ -480,7 +382,13 @@ final class NativeTabIconStore: ObservableObject {
     private static let profileURLKey = "OboyNativeProfileAvatarURL"
     private static let profileBackgroundKey = "OboyNativeProfileAvatarBackgroundColor"
 
+    private static let visibleKey = "OboyNativeTabBarVisible"
+    private static let enabledKey = "OboyLiquidGlassNativeTabBarEnabled"
+    private static let selectedTabKey = "OboyNativeSelectedTab"
+
     @Published private(set) var revision = 0
+    @Published private(set) var isTabBarVisible = false
+    @Published private(set) var selectedTab = OboyAppTab.home
     @Published private(set) var accentColor = UIColor(
         red: 0.96,
         green: 0.96,
@@ -507,6 +415,8 @@ final class NativeTabIconStore: ObservableObject {
         ) { [weak self] _ in
             self?.reload()
         }
+        // Left over from the last run; the app shows the bar again once Home is ready.
+        UserDefaults.standard.set(false, forKey: Self.visibleKey)
         reload()
     }
 
@@ -535,6 +445,8 @@ final class NativeTabIconStore: ObservableObject {
 
     private func reload() {
         let defaults = UserDefaults.standard
+        isTabBarVisible = defaults.bool(forKey: Self.visibleKey) && defaults.bool(forKey: Self.enabledKey)
+        selectedTab = defaults.string(forKey: Self.selectedTabKey).flatMap(OboyAppTab.init(rawValue:)) ?? .home
         accentColor = UIColor(hexString: defaults.string(forKey: Self.accentKey))
             ?? UIColor(red: 0.96, green: 0.96, blue: 0.96, alpha: 1)
 
@@ -563,994 +475,38 @@ final class NativeTabIconStore: ObservableObject {
     }
 }
 
-@available(iOS 16.0, *)
-@MainActor
-final class NativeProfileTabInteractionCoordinator: NSObject, UIGestureRecognizerDelegate {
-    var onLongPress: (() -> Void)?
-    private(set) var isHandlingLongPress = false
-    private(set) var suppressesProfileSelection = false
-    private weak var tabBarController: UITabBarController?
-    private var selectedIndexBeforeLongPress: Int?
-    private let competingRecognizers = NSHashTable<UIGestureRecognizer>.weakObjects()
-    private lazy var recognizer: UILongPressGestureRecognizer = {
-        let recognizer = UILongPressGestureRecognizer(
-            target: self,
-            action: #selector(handleLongPress(_:))
-        )
-        recognizer.minimumPressDuration = 0.45
-        recognizer.cancelsTouchesInView = true
-        recognizer.delegate = self
-        return recognizer
-    }()
+/// The system tab bar over the app: on iOS 26 and newer it is Apple's own Liquid Glass.
+struct SystemTabBar: UIViewRepresentable {
+    @ObservedObject var store: NativeTabIconStore
 
-    func attach(to tabBarController: UITabBarController) {
-        guard self.tabBarController !== tabBarController else { return }
-        self.tabBarController?.tabBar.removeGestureRecognizer(recognizer)
-        tabBarController.tabBar.addGestureRecognizer(recognizer)
-        self.tabBarController = tabBarController
-    }
+    func makeCoordinator() -> Coordinator { Coordinator() }
 
-    func gestureRecognizer(
-        _ gestureRecognizer: UIGestureRecognizer,
-        shouldReceive touch: UITouch
-    ) -> Bool {
-        guard gestureRecognizer === recognizer,
-              let tabBar = tabBarController?.tabBar,
-              let profileItem = tabBar.items?.last else {
-            return false
+    func makeUIView(context: Context) -> UITabBar {
+        let bar = UITabBar()
+        bar.items = OboyAppTab.allCases.enumerated().map { index, tab in
+            let item = UITabBarItem(title: tab.title, image: nil, tag: index)
+            item.accessibilityIdentifier = "tab-\(tab.rawValue)"
+            return item
         }
-        competingRecognizers.removeAllObjects()
-        guard #available(iOS 17.0, *),
-              let profileFrame = profileItem.frame(in: tabBar) else { return false }
-        return profileFrame.contains(touch.location(in: tabBar))
+        bar.delegate = context.coordinator
+        return bar
     }
 
-    func gestureRecognizer(
-        _ gestureRecognizer: UIGestureRecognizer,
-        shouldRecognizeSimultaneouslyWith otherGestureRecognizer: UIGestureRecognizer
-    ) -> Bool {
-        guard gestureRecognizer === recognizer || otherGestureRecognizer === recognizer else {
-            return false
-        }
-        competingRecognizers.add(
-            gestureRecognizer === recognizer ? otherGestureRecognizer : gestureRecognizer
-        )
-        return true
-    }
-
-    @objc private func handleLongPress(_ recognizer: UILongPressGestureRecognizer) {
-        switch recognizer.state {
-        case .began:
-            selectedIndexBeforeLongPress = tabBarController?.selectedIndex
-            isHandlingLongPress = true
-            suppressesProfileSelection = true
-            UIImpactFeedbackGenerator(style: .medium).impactOccurred()
-            onLongPress?()
-            competingRecognizers.allObjects.forEach { competingRecognizer in
-                competingRecognizer.isEnabled = false
-                competingRecognizer.isEnabled = true
-            }
-            if let selectedIndexBeforeLongPress {
-                tabBarController?.selectedIndex = selectedIndexBeforeLongPress
-            }
-        case .ended, .cancelled, .failed:
-            let selectedIndex = selectedIndexBeforeLongPress
-            isHandlingLongPress = false
-            DispatchQueue.main.async { [weak self] in
-                guard let self else { return }
-                if let selectedIndex {
-                    self.tabBarController?.selectedIndex = selectedIndex
-                }
-                self.selectedIndexBeforeLongPress = nil
-                self.suppressesProfileSelection = false
-            }
-        default:
-            break
-        }
-    }
-}
-
-@available(iOS 16.0, *)
-@MainActor
-final class AppNavigationCoordinator: ObservableObject {
-    @Published var selectedTab: OboyAppTab = .home
-    @Published private(set) var isMainContentMounted = false
-    @Published private(set) var isMainContentVisible = false
-    @Published private(set) var isAppReady = false
-    @Published private var localizedTabTitles: [OboyAppTab: String] = [:]
-    @Published private(set) var localizedSwitchProfileTitle = ""
-    @Published private(set) var localizedAddProfileTitle = ""
-    @Published var isProfileSwitcherPresented = false
-
-    let homeCoordinator = TabNavigationCoordinator()
-    let searchCoordinator = TabNavigationCoordinator()
-    let libraryCoordinator = TabNavigationCoordinator()
-    let settingsCoordinator = TabNavigationCoordinator()
-    let appGateController = AppGateController()
-    let profileSwitcherController = NativeProfileSwitcherController()
-    let profileTabInteraction = NativeProfileTabInteractionCoordinator()
-
-    init() {
-        profileTabInteraction.onLongPress = { [weak self] in
-            guard let self, self.isAppReady else { return }
-            self.isProfileSwitcherPresented = true
+    func updateUIView(_ bar: UITabBar, context: Context) {
+        _ = store.revision
+        bar.tintColor = store.accentColor
+        for (index, tab) in OboyAppTab.allCases.enumerated() {
+            guard let item = bar.items?[index] else { continue }
+            item.title = tab.title
+            item.image = store.image(for: tab, selected: false)
+            item.selectedImage = store.image(for: tab, selected: true)
+            if store.selectedTab == tab, bar.selectedItem !== item { bar.selectedItem = item }
         }
     }
 
-    private var allCoordinators: [TabNavigationCoordinator] {
-        [homeCoordinator, searchCoordinator, libraryCoordinator, settingsCoordinator]
-    }
-
-    func coordinator(for tab: OboyAppTab) -> TabNavigationCoordinator {
-        switch tab {
-        case .home: return homeCoordinator
-        case .search: return searchCoordinator
-        case .library: return libraryCoordinator
-        case .settings: return settingsCoordinator
-        }
-    }
-
-    func activateTab(named tabName: String) {
-        guard let tab = OboyAppTab.from(kotlinName: tabName) else { return }
-        if tab == .home || isAppReady {
-            selectedTab = tab
-        }
-    }
-
-    func title(for tab: OboyAppTab) -> String {
-        localizedTabTitles[tab] ?? tab.fallbackTitle
-    }
-
-    func updateTabTitles(
-        home: String,
-        search: String,
-        library: String,
-        profile: String,
-        switchProfile: String,
-        addProfile: String
-    ) {
-        localizedTabTitles = [
-            .home: home,
-            .search: search,
-            .library: library,
-            .settings: profile,
-        ]
-        localizedSwitchProfileTitle = switchProfile
-        localizedAddProfileTitle = addProfile
-    }
-
-    func updateAppReady(_ ready: Bool) {
-        isAppReady = ready
-        if !ready {
-            isProfileSwitcherPresented = false
-            allCoordinators.forEach { $0.popToRoot() }
-        }
-    }
-
-    func setMainContentMounted(_ mounted: Bool) {
-        isMainContentMounted = mounted
-        if !mounted {
-            isMainContentVisible = false
-            selectedTab = .home
-        }
-    }
-
-    func setMainContentVisible(_ visible: Bool) {
-        isMainContentVisible = visible
-    }
-
-    func openProfileManagement() {
-        isProfileSwitcherPresented = false
-        profileSwitcherController.requestManageProfiles()
-    }
-
-    func tab(for target: TabNavigationCoordinator) -> OboyAppTab? {
-        OboyAppTab.allCases.first { coordinator(for: $0) === target }
-    }
-
-    func push(
-        _ route: AppRoute,
-        from origin: TabNavigationCoordinator,
-        launchSingleTop: Bool
-    ) {
-        guard isAppReady else {
-            AppKt.disposeRoute(route: route)
-            return
-        }
-        let targetTab = OboyAppTab.from(kotlinName: route.preferredTabName)
-            ?? tab(for: origin)
-            ?? selectedTab
-        let target = coordinator(for: targetTab)
-        selectedTab = targetTab
-        target.push(route, launchSingleTop: launchSingleTop)
-    }
-
-    func replace(_ route: AppRoute, in target: TabNavigationCoordinator) {
-        guard isAppReady else {
-            AppKt.disposeRoute(route: route)
-            return
-        }
-        if let targetTab = tab(for: target) {
-            selectedTab = targetTab
-        }
-        target.replace(route)
-    }
-}
-
-@available(iOS 16.0, *)
-struct NativeNavComposeView: UIViewControllerRepresentable {
-    let tab: OboyAppTab
-    let usesNativeTabBar: Bool
-    let usesTabletFloatingTabBar: Bool
-    let coordinator: TabNavigationCoordinator
-    let appCoordinator: AppNavigationCoordinator
-
-    func makeUIViewController(context: Context) -> UIViewController {
-        let verticalBar = VerticalBar()
-        let controller = MainViewControllerKt.MainViewController(
-            initialTabName: tab.rawValue,
-            useNativeTabBar: usesNativeTabBar,
-            useTabletFloatingTabBar: usesTabletFloatingTabBar,
-            onNavigate: { route, launchSingleTop in
-                appCoordinator.push(
-                    route,
-                    from: coordinator,
-                    launchSingleTop: launchSingleTop.boolValue
-                )
-            },
-            onGoBack: {
-                coordinator.pop()
-            },
-            onReplace: { route in
-                appCoordinator.replace(route, in: coordinator)
-            },
-            onActivate: { tabName in
-                appCoordinator.activateTab(named: tabName)
-            },
-            onTabTitles: { home, search, library, profile, switchProfile, addProfile in
-                appCoordinator.updateTabTitles(
-                    home: home,
-                    search: search,
-                    library: library,
-                    profile: profile,
-                    switchProfile: switchProfile,
-                    addProfile: addProfile
-                )
-            },
-            appGateController: appCoordinator.appGateController,
-            verticalBar: verticalBar
-        )
-        return OboyComposeHost.wrap(
-            controller,
-            verticalBar: verticalBar,
-            onTabBarControllerAvailable: { tabBarController in
-                appCoordinator.profileTabInteraction.attach(to: tabBarController)
-            }
-        )
-    }
-
-    func updateUIViewController(_ uiViewController: UIViewController, context: Context) {}
-}
-
-@available(iOS 16.0, *)
-struct AppGateComposeView: UIViewControllerRepresentable {
-    let appCoordinator: AppNavigationCoordinator
-
-    func makeUIViewController(context: Context) -> UIViewController {
-        let verticalBar = VerticalBar()
-        let controller = MainViewControllerKt.AppGateViewController(
-            appGateController: appCoordinator.appGateController,
-            nativeProfileSwitcherController: appCoordinator.profileSwitcherController,
-            onActivate: { tabName in
-                appCoordinator.activateTab(named: tabName)
-            },
-            onAppReady: { ready in
-                appCoordinator.updateAppReady(ready.boolValue)
-            },
-            onMainContentMountChanged: { mounted in
-                appCoordinator.setMainContentMounted(mounted.boolValue)
-            },
-            onMainContentVisibleChanged: { visible in
-                appCoordinator.setMainContentVisible(visible.boolValue)
-            },
-            verticalBar: verticalBar
-        )
-        controller.view.isOpaque = false
-        return OboyComposeHost.wrap(controller, backgroundColor: .clear, verticalBar: verticalBar)
-    }
-
-    func updateUIViewController(_ uiViewController: UIViewController, context: Context) {}
-}
-
-@available(iOS 16.0, *)
-struct DetailComposeView: UIViewControllerRepresentable {
-    let route: AppRoute
-    let coordinator: TabNavigationCoordinator
-    let appCoordinator: AppNavigationCoordinator
-    let libraryToolbarItem: LibraryToolbarItem
-
-    func makeUIViewController(context: Context) -> UIViewController {
-        let verticalBar = VerticalBar()
-        let hinge = Hinge()
-        let controller = MainViewControllerKt.ScreenViewController(
-            route: route,
-            onNavigate: { newRoute, launchSingleTop in
-                appCoordinator.push(
-                    newRoute,
-                    from: coordinator,
-                    launchSingleTop: launchSingleTop.boolValue
-                )
-            },
-            onGoBack: {
-                coordinator.pop()
-            },
-            onReplace: { newRoute in
-                appCoordinator.replace(newRoute, in: coordinator)
-            },
-            onActivate: { tabName in
-                appCoordinator.activateTab(named: tabName)
-            },
-            appGateController: appCoordinator.appGateController,
-            verticalBar: verticalBar,
-            hinge: hinge,
-            libraryToolbarItem: libraryToolbarItem
-        )
-        return OboyComposeHost.wrap(
-            controller,
-            disablesInteractiveContentPopGesture: route is PlayerRoute,
-            ignoresSideSafeArea: route is PlayerRoute,
-            verticalBar: verticalBar,
-            hinge: route is PlayerRoute ? hinge : nil
-        )
-    }
-
-    func updateUIViewController(_ uiViewController: UIViewController, context: Context) {}
-}
-
-@available(iOS 16.0, *)
-struct TabContentView: View {
-    let tab: OboyAppTab
-    let usesNativeTabBar: Bool
-    let usesTabletFloatingTabBar: Bool
-    @ObservedObject var coordinator: TabNavigationCoordinator
-    @ObservedObject var appCoordinator: AppNavigationCoordinator
-
-    var body: some View {
-        NavigationStack(
-            path: Binding(
-                get: { coordinator.path },
-                set: { coordinator.setPath($0) }
-            )
-        ) {
-            NativeNavComposeView(
-                tab: tab,
-                usesNativeTabBar: usesNativeTabBar,
-                usesTabletFloatingTabBar: usesTabletFloatingTabBar,
-                coordinator: coordinator,
-                appCoordinator: appCoordinator
-            )
-            .ignoresSafeArea(.all)
-            .navigationTitle(appCoordinator.title(for: tab))
-            .navigationBarHidden(true)
-            .navigationDestination(for: RouteWrapper.self) { wrapper in
-                if appCoordinator.selectedTab == tab {
-                    DetailDestinationView(
-                        wrapper: wrapper,
-                        coordinator: coordinator,
-                        appCoordinator: appCoordinator
-                    )
-                    // A native replace keeps the same NavigationStack depth.
-                    // Keying by the wrapper forces SwiftUI to replace the
-                    // embedded Compose controller instead of reusing the old
-                    // screen with the new route's toolbar preferences.
-                    .id(wrapper.id)
-                } else {
-                    Color.clear
-                }
-            }
-        }
-        // Tab-bar visibility is a preference emitted by the active navigation
-        // stack. Applying it here keeps the authentication/profile gate truly
-        // full-screen on iOS 26, where a modifier on TabView itself is ignored.
-        .toolbar(
-            usesNativeTabBar && appCoordinator.isMainContentVisible && coordinator.path.isEmpty
-                ? Visibility.visible
-                : Visibility.hidden,
-            for: .tabBar
-        )
-    }
-}
-
-@available(iOS 16.0, *)
-private struct NativeToolbarReadabilityFade: View {
-    var body: some View {
-        Rectangle()
-            .fill(
-                LinearGradient(
-                    stops: [
-                        .init(color: Color(uiColor: oboyBackgroundColor), location: 0),
-                        .init(color: Color(uiColor: oboyBackgroundColor).opacity(0.78), location: 0.55),
-                        .init(color: Color(uiColor: oboyBackgroundColor).opacity(0), location: 1),
-                    ],
-                    startPoint: .top,
-                    endPoint: .bottom
-                )
-            )
-            .frame(height: 120)
-            .ignoresSafeArea(edges: .top)
-            .allowsHitTesting(false)
-            .accessibilityHidden(true)
-    }
-}
-
-@available(iOS 16.0, *)
-private struct DetailDestinationView: View {
-    let wrapper: RouteWrapper
-    @ObservedObject var coordinator: TabNavigationCoordinator
-    @ObservedObject var appCoordinator: AppNavigationCoordinator
-    @StateObject private var libraryToolbar = LibraryToolbarModel()
-
-    private var usesComposeNavigationHeader: Bool {
-        wrapper.route is DetailRoute || wrapper.route is StreamRoute
-    }
-
-    private var respectsNativeNavigationSafeArea: Bool {
-        wrapper.route is FolderDetailRoute
-    }
-
-    private var hidesNativeNavigationBar: Bool {
-        wrapper.route.hidesNavigationBar
-    }
-
-    private var showsReadabilityFade: Bool {
-        !hidesNativeNavigationBar && !usesComposeNavigationHeader && !(wrapper.route is CalendarRoute)
-    }
-
-    private var content: some View {
-        ZStack(alignment: .top) {
-            if respectsNativeNavigationSafeArea {
-                DetailComposeView(
-                    route: wrapper.route,
-                    coordinator: coordinator,
-                    appCoordinator: appCoordinator,
-                    libraryToolbarItem: libraryToolbar.item
-                )
-                .ignoresSafeArea(.all, edges: [.horizontal, .bottom])
-            } else {
-                DetailComposeView(
-                    route: wrapper.route,
-                    coordinator: coordinator,
-                    appCoordinator: appCoordinator,
-                    libraryToolbarItem: libraryToolbar.item
-                )
-                .ignoresSafeArea(.all)
-            }
-
-            if showsReadabilityFade {
-                NativeToolbarReadabilityFade()
-            }
-        }
-        .navigationTitle(wrapper.route.title ?? "")
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbarRole(usesComposeNavigationHeader ? .editor : .automatic)
-        .toolbar {
-            if usesComposeNavigationHeader {
-                ToolbarItem(placement: .principal) {
-                    Color.clear.frame(width: 1, height: 1)
-                }
-            }
-            if libraryToolbar.isVisible {
-                ToolbarItem(placement: .primaryAction) {
-                    Button {
-                        libraryToolbar.item.toggle()
-                    } label: {
-                        Label(
-                            libraryToolbar.label,
-                            image: libraryToolbar.isSaved ? "Bookmark" : "Add"
-                        )
-                    }
-                }
-            }
-            if wrapper.route is CalendarRoute {
-                ToolbarItem(placement: .primaryAction) {
-                    CalendarViewModeButton()
-                }
-            }
-        }
-        .toolbar(.hidden, for: .tabBar)
-        .toolbar(
-            hidesNativeNavigationBar ? Visibility.hidden : Visibility.visible,
-            for: .navigationBar
-        )
-        .verticalBarDisabled(wrapper.route is PlayerRoute)
-    }
-
-    @ViewBuilder
-    var body: some View {
-        if #available(iOS 26.0, *), !usesComposeNavigationHeader {
-            content.navigationSubtitle(wrapper.route.subtitle ?? "")
-        } else {
-            content
-        }
-    }
-}
-
-@available(iOS 16.0, *)
-private final class LibraryToolbarModel: ObservableObject {
-    let item = LibraryToolbarItem()
-    @Published private(set) var isVisible = false
-    @Published private(set) var isSaved = false
-    @Published private(set) var label = ""
-
-    init() {
-        item.observe { [weak self] in
-            guard let self else { return }
-            isVisible = item.isVisible
-            isSaved = item.isSaved
-            label = item.label
-        }
-    }
-}
-
-@available(iOS 16.0, *)
-private struct CalendarViewModeButton: View {
-    @State private var showsAgenda = CalendarRepository.shared.viewMode() == CalendarViewMode.agenda
-
-    var body: some View {
-        Button {
-            showsAgenda = CalendarRepository.shared.toggleViewMode() == CalendarViewMode.agenda
-        } label: {
-            Image(showsAgenda ? "CalendarMonth" : "ViewAgenda")
-        }
-    }
-}
-
-private extension View {
-    @ViewBuilder
-    func verticalBarDisabled(_ disabled: Bool) -> some View {
-        if #available(iOS 27.1, *), disabled {
-            toolbarVerticalBehavior(.disabled)
-        } else {
-            self
-        }
-    }
-}
-
-@available(iOS 26.0, *)
-private struct NativeProfileItem: Identifiable, Equatable {
-    let id: Int32
-    let name: String
-    let avatarColor: UIColor
-    let avatarBackgroundColor: UIColor
-    let avatarURL: URL?
-    let pinEnabled: Bool
-    let active: Bool
-
-    init(_ option: NativeProfileOption) {
-        id = option.profileIndex
-        name = option.name
-        avatarColor = UIColor(hexString: option.avatarColorHex)
-            ?? UIColor(red: 30 / 255, green: 136 / 255, blue: 229 / 255, alpha: 1)
-        avatarBackgroundColor = UIColor(hexString: option.avatarBackgroundColorHex)
-            ?? avatarColor.withAlphaComponent(0.16)
-        avatarURL = option.avatarImageUrl.flatMap(URL.init(string:))
-        pinEnabled = option.pinEnabled
-        active = option.active
-    }
-}
-
-@available(iOS 26.0, *)
-@MainActor
-private final class NativeProfileSwitcherViewModel: ObservableObject {
-    @Published private(set) var profiles: [NativeProfileItem] = []
-    @Published private(set) var isLoaded = false
-    @Published private(set) var canAddProfile = false
-    @Published var lockedProfile: NativeProfileItem?
-    @Published var pin = ""
-    @Published var errorMessage: String?
-    @Published private(set) var isSubmitting = false
-
-    private let controller: NativeProfileSwitcherController
-
-    init(controller: NativeProfileSwitcherController) {
-        self.controller = controller
-        apply(controller.currentState())
-    }
-
-    func startObserving() {
-        controller.observeState { [weak self] state in
-            self?.apply(state)
-        }
-    }
-
-    func stopObserving() {
-        controller.stopObserving()
-    }
-
-    func choose(_ profile: NativeProfileItem, onComplete: @escaping () -> Void) {
-        if profile.pinEnabled && !profile.active {
-            lockedProfile = profile
-            pin = ""
-            errorMessage = nil
-        } else {
-            submit(profile, pin: nil, onComplete: onComplete)
-        }
-    }
-
-    func updatePin(_ value: String) {
-        pin = String(value.filter(\.isNumber).prefix(4))
-        errorMessage = nil
-    }
-
-    func unlock(onComplete: @escaping () -> Void) {
-        guard let lockedProfile, pin.count == 4 else { return }
-        submit(lockedProfile, pin: pin, onComplete: onComplete)
-    }
-
-    func cancelUnlock() {
-        lockedProfile = nil
-        pin = ""
-        errorMessage = nil
-    }
-
-    private func apply(_ state: NativeProfileSwitcherState) {
-        profiles = state.profiles.map(NativeProfileItem.init)
-        isLoaded = state.isLoaded
-        canAddProfile = state.canAddProfile
-    }
-
-    private func submit(
-        _ profile: NativeProfileItem,
-        pin: String?,
-        onComplete: @escaping () -> Void
-    ) {
-        guard !isSubmitting else { return }
-        isSubmitting = true
-        errorMessage = nil
-        controller.chooseProfile(profileIndex: profile.id, pin: pin) { [weak self] result in
-            Task { @MainActor [weak self] in
-                guard let self else { return }
-                self.isSubmitting = false
-                if result.unlocked {
-                    onComplete()
-                } else if let message = result.message, !message.isEmpty {
-                    self.errorMessage = message
-                } else if result.retryAfterSeconds > 0 {
-                    self.errorMessage = "Try again in \(result.retryAfterSeconds) seconds."
-                } else {
-                    self.errorMessage = "Incorrect PIN."
-                }
-            }
-        }
-    }
-}
-
-@available(iOS 26.0, *)
-private struct NativeProfileAvatarView: View {
-    let profile: NativeProfileItem
-
-    var body: some View {
-        ZStack {
-            Circle().fill(Color(uiColor: profile.avatarBackgroundColor))
-            if let avatarURL = profile.avatarURL {
-                AsyncImage(url: avatarURL) { phase in
-                    if let image = phase.image {
-                        image
-                            .resizable()
-                            .scaledToFill()
-                    } else {
-                        initial
-                    }
-                }
-            } else {
-                initial
-            }
-        }
-        .clipShape(Circle())
-        .overlay {
-            Circle().strokeBorder(
-                Color(uiColor: profile.avatarColor).opacity(profile.active ? 1 : 0.45),
-                lineWidth: profile.active ? 2.5 : 1.5
-            )
-        }
-    }
-
-    private var initial: some View {
-        Text(profile.name.trimmingCharacters(in: .whitespacesAndNewlines).prefix(1).uppercased())
-            .font(.system(size: 20, weight: .bold, design: .rounded))
-            .foregroundStyle(Color(uiColor: profile.avatarColor))
-    }
-}
-
-@available(iOS 26.0, *)
-private struct NativeProfileSwitcherView: View {
-    @Environment(\.dismiss) private var dismiss
-    @StateObject private var model: NativeProfileSwitcherViewModel
-    let title: String
-    let addProfileTitle: String
-    let onManageProfiles: () -> Void
-
-    init(
-        controller: NativeProfileSwitcherController,
-        title: String,
-        addProfileTitle: String,
-        onManageProfiles: @escaping () -> Void
-    ) {
-        _model = StateObject(
-            wrappedValue: NativeProfileSwitcherViewModel(controller: controller)
-        )
-        self.title = title
-        self.addProfileTitle = addProfileTitle
-        self.onManageProfiles = onManageProfiles
-    }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Text(title)
-                .font(.headline)
-
-            if model.isLoaded {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(alignment: .top, spacing: 14) {
-                        ForEach(model.profiles) { profile in
-                            Button {
-                                model.choose(profile, onComplete: dismiss.callAsFunction)
-                            } label: {
-                                VStack(spacing: 6) {
-                                    NativeProfileAvatarView(profile: profile)
-                                        .frame(width: 52, height: 52)
-                                        .overlay(alignment: .bottomTrailing) {
-                                            if profile.pinEnabled {
-                                                Image(systemName: "lock.fill")
-                                                    .font(.system(size: 9, weight: .bold))
-                                                    .foregroundStyle(.white)
-                                                    .frame(width: 18, height: 18)
-                                                    .background(.black.opacity(0.72), in: Circle())
-                                            }
-                                        }
-
-                                    Text(profile.name)
-                                        .font(.caption)
-                                        .lineLimit(1)
-                                        .frame(width: 64)
-                                }
-                            }
-                            .buttonStyle(.plain)
-                            .disabled(model.isSubmitting)
-                        }
-
-                        if model.canAddProfile {
-                            Button {
-                                onManageProfiles()
-                            } label: {
-                                VStack(spacing: 6) {
-                                    Image(systemName: "plus")
-                                        .font(.system(size: 19, weight: .semibold))
-                                        .frame(width: 52, height: 52)
-                                        .background(.secondary.opacity(0.12), in: Circle())
-                                    Text(addProfileTitle)
-                                        .font(.caption)
-                                        .multilineTextAlignment(.center)
-                                        .frame(width: 64)
-                                }
-                            }
-                            .buttonStyle(.plain)
-                        }
-                    }
-                }
-            } else {
-                ProgressView()
-                    .frame(maxWidth: .infinity)
-            }
-
-            if let lockedProfile = model.lockedProfile {
-                Divider()
-                Text("Enter PIN for \(lockedProfile.name)")
-                    .font(.subheadline.weight(.semibold))
-
-                SecureField("4-digit PIN", text: Binding(
-                    get: { model.pin },
-                    set: model.updatePin
-                ))
-                .keyboardType(.numberPad)
-                .textContentType(.password)
-                .multilineTextAlignment(.center)
-                .font(.title3.monospacedDigit())
-                .padding(.horizontal, 12)
-                .frame(height: 42)
-                .background(.secondary.opacity(0.1), in: RoundedRectangle(cornerRadius: 12))
-
-                if let errorMessage = model.errorMessage {
-                    Text(errorMessage)
-                        .font(.caption)
-                        .foregroundStyle(.red)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-
-                HStack {
-                    Button("Cancel", action: model.cancelUnlock)
-                    Spacer()
-                    Button("Unlock") {
-                        model.unlock(onComplete: dismiss.callAsFunction)
-                    }
-                    .disabled(model.pin.count != 4 || model.isSubmitting)
-                }
-            }
-        }
-        .padding(18)
-        .frame(minWidth: 250, idealWidth: 330, maxWidth: 360)
-        .presentationCompactAdaptation(.popover)
-        .presentationSizing(.fitted)
-        .onAppear(perform: model.startObserving)
-        .onDisappear(perform: model.stopObserving)
-    }
-}
-
-@available(iOS 16.0, *)
-struct NativeNavContentView: View {
-    @StateObject private var appCoordinator = AppNavigationCoordinator()
-    @StateObject private var iconStore = NativeTabIconStore()
-
-    private var usesNativeTabBar: Bool {
-        guard UIDevice.current.userInterfaceIdiom == .phone else {
-            return false
-        }
-        if #available(iOS 26.0, *) {
-            return true
-        }
-        return false
-    }
-
-    private var usesTabletFloatingTabBar: Bool {
-        UIDevice.current.userInterfaceIdiom == .pad
-    }
-
-    private var tabSelection: Binding<OboyAppTab> {
-        Binding(
-            get: { appCoordinator.selectedTab },
-            set: { newTab in
-                if newTab == .settings &&
-                    appCoordinator.profileTabInteraction.suppressesProfileSelection {
-                    return
-                }
-                if newTab == appCoordinator.selectedTab {
-                    NativeTabBridgeKt.nativeTabSelect(tabName: newTab.rawValue)
-                    return
-                }
-                if appCoordinator.isAppReady || newTab == .home {
-                    appCoordinator.selectedTab = newTab
-                }
-            }
-        )
-    }
-
-    private var legacyTabs: some View {
-        TabView(selection: tabSelection) {
-            ForEach(OboyAppTab.allCases, id: \.self) { tab in
-                TabContentView(
-                    tab: tab,
-                    usesNativeTabBar: usesNativeTabBar,
-                    usesTabletFloatingTabBar: usesTabletFloatingTabBar,
-                    coordinator: appCoordinator.coordinator(for: tab),
-                    appCoordinator: appCoordinator
-                )
-                .tabItem {
-                    Label {
-                        Text(appCoordinator.title(for: tab))
-                    } icon: {
-                        Image(
-                            uiImage: iconStore.image(
-                                for: tab,
-                                selected: appCoordinator.selectedTab == tab
-                            )
-                        )
-                        .id(
-                            "\(tab.rawValue)-\(iconStore.revision)-" +
-                                "\(appCoordinator.selectedTab == tab)"
-                        )
-                    }
-                }
-                .tag(tab)
-            }
-        }
-        .tint(Color(uiColor: iconStore.accentColor))
-    }
-
-    @available(iOS 26.0, *)
-    private var nativeTabs: some View {
-        TabView(selection: tabSelection) {
-            ForEach(OboyAppTab.allCases, id: \.self) { tab in
-                if tab == .settings {
-                    Tab(value: tab) {
-                        TabContentView(
-                            tab: tab,
-                            usesNativeTabBar: usesNativeTabBar,
-                            usesTabletFloatingTabBar: usesTabletFloatingTabBar,
-                            coordinator: appCoordinator.coordinator(for: tab),
-                            appCoordinator: appCoordinator
-                        )
-                    } label: {
-                        Label {
-                            Text(appCoordinator.title(for: tab))
-                        } icon: {
-                            Image(
-                                uiImage: iconStore.image(
-                                    for: tab,
-                                    selected: appCoordinator.selectedTab == tab
-                                )
-                            )
-                            .id(
-                                "\(tab.rawValue)-\(iconStore.revision)-" +
-                                    "\(appCoordinator.selectedTab == tab)"
-                            )
-                        }
-                    }
-                    .popover(
-                        isPresented: $appCoordinator.isProfileSwitcherPresented,
-                        attachmentAnchor: .rect(.bounds),
-                        arrowEdge: .bottom
-                    ) {
-                        NativeProfileSwitcherView(
-                            controller: appCoordinator.profileSwitcherController,
-                            title: appCoordinator.localizedSwitchProfileTitle,
-                            addProfileTitle: appCoordinator.localizedAddProfileTitle,
-                            onManageProfiles: appCoordinator.openProfileManagement
-                        )
-                    }
-                } else {
-                    Tab(value: tab) {
-                        TabContentView(
-                            tab: tab,
-                            usesNativeTabBar: usesNativeTabBar,
-                            usesTabletFloatingTabBar: usesTabletFloatingTabBar,
-                            coordinator: appCoordinator.coordinator(for: tab),
-                            appCoordinator: appCoordinator
-                        )
-                    } label: {
-                        Label {
-                            Text(appCoordinator.title(for: tab))
-                        } icon: {
-                            Image(
-                                uiImage: iconStore.image(
-                                    for: tab,
-                                    selected: appCoordinator.selectedTab == tab
-                                )
-                            )
-                            .id(
-                                "\(tab.rawValue)-\(iconStore.revision)-" +
-                                    "\(appCoordinator.selectedTab == tab)"
-                            )
-                        }
-                    }
-                }
-            }
-        }
-        .tint(Color(uiColor: iconStore.accentColor))
-        .tabBarMinimizeBehavior(.automatic)
-    }
-
-    @ViewBuilder
-    var body: some View {
-        ZStack {
-            Group {
-                if appCoordinator.isMainContentMounted {
-                    if #available(iOS 26.0, *), usesNativeTabBar {
-                        nativeTabs
-                    } else {
-                        legacyTabs
-                    }
-                } else {
-                    Color(uiColor: oboyBackgroundColor)
-                        .ignoresSafeArea(.all)
-                }
-            }
-            .zIndex(0)
-
-            AppGateComposeView(appCoordinator: appCoordinator)
-                .ignoresSafeArea(.all)
-                .allowsHitTesting(!appCoordinator.isAppReady)
-                .accessibilityHidden(appCoordinator.isAppReady)
-                .zIndex(1)
+    final class Coordinator: NSObject, UITabBarDelegate {
+        func tabBar(_ tabBar: UITabBar, didSelect item: UITabBarItem) {
+            NativeTabBridgeKt.nativeTabSelect(tabName: OboyAppTab.allCases[item.tag].rawValue)
         }
     }
 }
@@ -1558,20 +514,22 @@ struct NativeNavContentView: View {
 struct ContentView: View {
     @Environment(\.scenePhase) private var scenePhase
     @ObservedObject private var systemUI = SystemUI.shared
+    @StateObject private var tabIcons = NativeTabIconStore()
 
     var body: some View {
-        Group {
-            if #available(iOS 16.0, *) {
-                NativeNavContentView()
-                    .accessibilityHidden(systemUI.pictureInPictureMessage != nil)
-                    .allowsHitTesting(systemUI.pictureInPictureMessage == nil)
-            } else {
-                ComposeView()
-                    .ignoresSafeArea(.all)
-                    .accessibilityHidden(systemUI.pictureInPictureMessage != nil)
-                    .allowsHitTesting(systemUI.pictureInPictureMessage == nil)
+        ZStack(alignment: .bottom) {
+            ComposeView()
+                .ignoresSafeArea(.all)
+            if tabIcons.isTabBarVisible {
+                SystemTabBar(store: tabIcons)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .ignoresSafeArea(.keyboard)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }
+        .animation(.easeInOut(duration: 0.25), value: tabIcons.isTabBarVisible)
+        .accessibilityHidden(systemUI.pictureInPictureMessage != nil)
+        .allowsHitTesting(systemUI.pictureInPictureMessage == nil)
         .persistentSystemOverlays(systemUI.isPlayerImmersive ? .hidden : .automatic)
         .statusBarHidden(systemUI.isPlayerImmersive)
         .overlay {

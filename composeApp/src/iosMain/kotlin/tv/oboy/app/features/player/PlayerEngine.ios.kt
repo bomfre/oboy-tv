@@ -116,6 +116,11 @@ actual fun PlatformPlayerSurface(
                 bridge.seekBy(offsetMs)
             }
 
+            override fun setStreamRecord(path: String?): Boolean {
+                bridge.setStreamRecord(path.orEmpty())
+                return true
+            }
+
             override fun retry() {
                 bridge.retry()
             }

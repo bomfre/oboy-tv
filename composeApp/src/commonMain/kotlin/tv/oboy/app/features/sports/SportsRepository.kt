@@ -260,12 +260,12 @@ object SportsRepository {
             val name = foldedName(ch)
             val hit = if (e.headToHead) homeNames.any(name::contains) && awayNames.any(name::contains)
             else keywords.any { it.length >= 3 && name.contains(it) } && LiveGenre.of(ch.group) == LiveGenre.SPORTS
-            if (hit) out.putIfAbsent(ch.key, ch)
+            if (hit) out.getOrPut(ch.key) { ch }
         }
         for (b in e.broadcasts) {
             val key = IptvNames.channelKey(b)
             if (key.length < 3) continue
-            for (ch in all) if (ch.key == key || ch.key.startsWith(key)) out.putIfAbsent(ch.key, ch)
+            for (ch in all) if (ch.key == key || ch.key.startsWith(key)) out.getOrPut(ch.key) { ch }
         }
         val list = out.values.toList()
         quickCache[e.key] = all.size to list
@@ -292,7 +292,7 @@ object SportsRepository {
         val all = LiveTvRepository.allChannels()
         if (all.isEmpty()) return emptyList()
         val out = LinkedHashMap<String, LiveChannel>()
-        quickChannelsFor(e, all).forEach { out.putIfAbsent(it.key, it) }
+        quickChannelsFor(e, all).forEach { out.getOrPut(it.key) { it } }
         val homeNames = e.home?.let(::names).orEmpty()
         val awayNames = e.away?.let(::names).orEmpty()
         val keywords = (e.league.keywords + e.league.name).map(IptvSearch::fold)
@@ -313,7 +313,7 @@ object SportsRepository {
                         if (words.any(title::contains)) ch else null
                     }
                 }
-            }.awaitAll().filterNotNull().forEach { out.putIfAbsent(it.key, it) }
+            }.awaitAll().filterNotNull().forEach { out.getOrPut(it.key) { it } }
         }
         return out.values.take(limit)
     }

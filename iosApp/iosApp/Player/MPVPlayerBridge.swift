@@ -66,6 +66,7 @@ final class MPVPlayerBridgeImpl: NSObject, OboyPlayerBridge {
         playerVC?.keepsPlaybackInBackground ?? false
     }
     func retry() { playerVC?.retryPlayback() }
+    func setStreamRecord(path: String) { playerVC?.setStreamRecord(path) }
     func updateNowPlayingMetadata(
         title: String,
         subtitle: String?,
@@ -841,6 +842,11 @@ final class MPVPlayerViewController: UIViewController {
         guard mpv != nil else { return }
         var s = Double(speed)
         mpv_set_property(mpv, "speed", MPV_FORMAT_DOUBLE, &s)
+    }
+
+    func setStreamRecord(_ path: String) {
+        guard mpv != nil else { return }
+        setStringProperty("stream-record", path)
     }
 
     func setMuted(_ muted: Bool) {

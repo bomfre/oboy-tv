@@ -1,5 +1,6 @@
 package tv.oboy.app.features.settings
 
+import tv.oboy.app.core.ui.isLiquidGlassNativeTabBarSupported
 import tv.oboy.app.core.sync.decodeSyncBoolean
 import tv.oboy.app.core.sync.decodeSyncString
 import tv.oboy.app.core.sync.encodeSyncBoolean
@@ -75,7 +76,8 @@ actual object ThemeSettingsStorage {
         return if (defaults.objectForKey(key) != null) {
             defaults.boolForKey(key)
         } else {
-            null
+            // The system's own glass tab bar is the one to start with where iOS has it.
+            isLiquidGlassNativeTabBarSupported()
         }
     }
 

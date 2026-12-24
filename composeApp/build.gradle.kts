@@ -260,6 +260,7 @@ val iosDistributionSourceDir = if (iosDistribution == "full") {
 } else {
     "src/iosAppStore/kotlin"
 }
+val buildsOnMac = System.getProperty("os.name").startsWith("Mac")
 val iosFrameworkBundleId = "tv.oboy.media"
 val oboyEngineAppleFramework = rootProject.file("../nuvio-engine/platform/apple/NuvioEngine.xcframework")
 val oboyUsenetAppleFramework = rootProject.file("../nuvio-usenet-engine/build/ios/NuvioUsenet.xcframework")
@@ -421,7 +422,8 @@ kotlin {
         val oboyEngineSliceDirectory = oboyEngineAppleFramework.resolve(oboyEngineSlice)
         val oboyUsenetSliceDirectory = oboyUsenetAppleFramework.resolve(oboyEngineSlice)
         iosTarget.compilations.getByName("main") {
-            cinterops {
+            // Binding the C headers needs Xcode; other systems can still check the Kotlin code.
+            if (buildsOnMac) cinterops {
                 create("commoncrypto") {
                     defFile(project.file("src/nativeInterop/cinterop/commoncrypto.def"))
                     compilerOpts("-I${project.projectDir}/src/nativeInterop/cinterop")

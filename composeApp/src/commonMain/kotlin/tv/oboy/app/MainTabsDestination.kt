@@ -67,7 +67,12 @@ internal fun MainTabsDestination(
     onProfileSelected: (OboyProfile) -> Unit,
     onAddProfileRequested: () -> Unit,
 ) {
-    PlatformBackHandler(enabled = rootRouteActive, onBack = onBack)
+    // iPhone apps don't close themselves: an edge swipe only leads from another tab back to Home.
+    if (isIos) {
+        PlatformBackHandler(enabled = rootRouteActive && selectedTab != AppScreenTab.Home) { onTabSelected(AppScreenTab.Home) }
+    } else {
+        PlatformBackHandler(enabled = rootRouteActive, onBack = onBack)
+    }
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val isTabletLayout = useTabletFloatingTabBar || maxWidth >= 768.dp

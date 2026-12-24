@@ -24,6 +24,8 @@ interface OboyPlayerBridge {
     fun setSystemControlHandler(handler: PlayerSystemControlHandler?)
     fun getKeepsPlaybackInBackground(): Boolean
     fun retry()
+    /** Copies the stream into the file at [path] while it plays; an empty path stops. */
+    fun setStreamRecord(path: String)
     fun updateNowPlayingMetadata(
         title: String,
         subtitle: String?,
