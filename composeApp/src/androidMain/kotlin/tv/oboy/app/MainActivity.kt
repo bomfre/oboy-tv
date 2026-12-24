@@ -158,6 +158,7 @@ open class MainActivity : AppCompatActivity() {
         TraktSyncStorage.initialize(applicationContext)
         PlatformMdbListAuthPersistence.initialize(applicationContext)
         ServerStorage.initialize(applicationContext)
+        tv.oboy.app.features.music.AndroidMusicEngine.appContext = applicationContext
         PlatformMdbListSyncStorage.initialize(applicationContext)
         SimklAuthStorage.initialize(applicationContext)
         SimklSyncStorage.initialize(applicationContext)

@@ -20,6 +20,7 @@ import androidx.compose.material.icons.filled.Hub
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Layers
 import androidx.compose.material.icons.filled.Link
+import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.NetworkCheck
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Person
@@ -159,6 +160,11 @@ internal enum class SettingsPage(
         category = SettingsCategory.Watch,
         parentPage = Root,
     ),
+    Music(
+        titleRes = Res.string.compose_settings_page_music,
+        category = SettingsCategory.Watch,
+        parentPage = Root,
+    ),
     Backup(
         titleRes = Res.string.compose_settings_page_backup,
         category = SettingsCategory.System,
@@ -292,6 +298,7 @@ internal val SettingsPage.icon: ImageVector
         SettingsPage.Advanced -> Icons.Default.Build
         SettingsPage.Backup -> Icons.Default.Backup
         SettingsPage.Sports -> Icons.Default.EmojiEvents
+        SettingsPage.Music -> Icons.Default.MusicNote
         SettingsPage.Notifications -> Icons.Rounded.Notifications
         SettingsPage.ContinueWatching -> Icons.Default.History
         SettingsPage.PosterCustomization -> Icons.Default.RoundedCorner

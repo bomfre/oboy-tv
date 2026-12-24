@@ -1,0 +1,264 @@
+package tv.oboy.app.features.music
+
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
+import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
+import androidx.compose.material.icons.automirrored.rounded.QueueMusic
+import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.FavoriteBorder
+import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.MusicNote
+import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.RemoveCircleOutline
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import coil3.compose.AsyncImage
+import tv.oboy.app.core.ui.DialogSurface
+import tv.oboy.app.core.ui.OboyBottomSheetActionRow
+import tv.oboy.app.core.ui.OboyLazyRow
+import tv.oboy.app.core.ui.OboyModalBottomSheet
+import tv.oboy.app.core.ui.OboyToastController
+import tv.oboy.app.core.ui.oboy
+import tv.oboy.app.core.ui.oboySafeBottomPadding
+
+internal fun musicTime(ms: Long): String {
+    val seconds = (ms / 1000).coerceAtLeast(0)
+    val rest = (seconds % 60).toString().padStart(2, '0')
+    return if (seconds >= 3600) "${seconds / 3600}:${(seconds % 3600 / 60).toString().padStart(2, '0')}:$rest" else "${seconds / 60}:$rest"
+}
+
+@Composable
+internal fun MusicArtwork(url: String?, size: Dp?, modifier: Modifier = Modifier, shape: Shape = RoundedCornerShape(10.dp), icon: ImageVector = Icons.Rounded.MusicNote) {
+    val tokens = MaterialTheme.oboy
+    Box(
+        modifier.then(if (size != null) Modifier.size(size) else Modifier).clip(shape).background(tokens.colors.surfaceElevated),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(icon, null, tint = tokens.colors.textMuted, modifier = Modifier.fillMaxSize(0.4f))
+        if (url != null) AsyncImage(url, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+    }
+}
+
+/** One song: tap plays it, and holding it or the dots open its menu. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+internal fun MusicTrackRow(
+    track: MusicTrack,
+    current: Boolean,
+    onClick: () -> Unit,
+    onMenu: () -> Unit,
+    modifier: Modifier = Modifier,
+    number: Int? = null,
+) {
+    val tokens = MaterialTheme.oboy
+    Row(
+        modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+            .combinedClickable(onClick = onClick, onLongClick = onMenu)
+            .padding(horizontal = 8.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        if (number != null) {
+            Text(
+                number.toString(), Modifier.width(24.dp), textAlign = TextAlign.Center,
+                style = MaterialTheme.typography.bodyMedium, color = tokens.colors.textMuted,
+            )
+        }
+        MusicArtwork(track.artwork, 48.dp)
+        Column(Modifier.weight(1f)) {
+            Text(
+                track.title, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium,
+                color = if (current) tokens.colors.accent else tokens.colors.textPrimary,
+            )
+            Text(
+                track.artist, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                style = MaterialTheme.typography.bodySmall, color = tokens.colors.textMuted,
+            )
+        }
+        if (track.durationSec > 0) {
+            Text(musicTime(track.durationSec * 1000L), style = MaterialTheme.typography.bodySmall, color = tokens.colors.textMuted)
+        }
+        IconButton(onClick = onMenu, modifier = Modifier.size(36.dp)) {
+            Icon(Icons.Rounded.MoreVert, "More for ${track.title}", tint = tokens.colors.textMuted)
+        }
+    }
+}
+
+@Composable
+internal fun MusicItemCard(item: MusicItem, onClick: () -> Unit, icon: ImageVector? = null) {
+    val tokens = MaterialTheme.oboy
+    val artist = item.kind == MusicItemKind.ARTIST
+    val width = if (artist) 112.dp else 140.dp
+    Column(
+        Modifier.width(width).clip(RoundedCornerShape(topStart = 14.dp, topEnd = 14.dp)).clickable(onClick = onClick),
+        horizontalAlignment = if (artist) Alignment.CenterHorizontally else Alignment.Start,
+    ) {
+        MusicArtwork(
+            item.artwork, width, shape = if (artist) CircleShape else RoundedCornerShape(14.dp),
+            icon = icon ?: if (artist) Icons.Rounded.Person else Icons.Rounded.MusicNote,
+        )
+        Text(
+            item.title, Modifier.padding(top = 8.dp), maxLines = 1, overflow = TextOverflow.Ellipsis,
+            style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, color = tokens.colors.textPrimary,
+        )
+        if (item.subtitle.isNotEmpty()) {
+            Text(item.subtitle, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall, color = tokens.colors.textMuted)
+        }
+    }
+}
+
+@Composable
+internal fun MusicSectionTitle(text: String, modifier: Modifier = Modifier) {
+    Text(
+        text, modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+        style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.oboy.colors.textPrimary,
+    )
+}
+
+/** A titled row: songs in columns of four that move sideways, or cards. */
+@Composable
+internal fun MusicSectionRow(section: MusicSection, currentKey: String?, onTrackMenu: (MusicTrack) -> Unit) {
+    Column {
+        MusicSectionTitle(section.title)
+        if (section.tracks.isNotEmpty()) {
+            OboyLazyRow(contentPadding = PaddingValues(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                itemsIndexed(section.tracks.chunked(4)) { column, tracks ->
+                    Column(Modifier.width(320.dp)) {
+                        tracks.forEachIndexed { row, track ->
+                            MusicTrackRow(
+                                track, current = track.key == currentKey,
+                                onClick = { MusicPlayer.play(section.tracks, column * 4 + row) },
+                                onMenu = { onTrackMenu(track) },
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        if (section.items.isNotEmpty()) {
+            OboyLazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                items(section.items) { item -> MusicItemCard(item, onClick = { MusicHome.open(MusicPage.Item(item)) }) }
+            }
+        }
+    }
+}
+
+/** What can be done with a song. [playlistId] is set when it is shown inside one of the person's playlists. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun MusicTrackSheet(track: MusicTrack, playlistId: String? = null, onDismiss: () -> Unit) {
+    val library by MusicLibrary.state.collectAsState()
+    var picking by remember { mutableStateOf(false) }
+    var naming by remember { mutableStateOf(false) }
+    if (naming) {
+        MusicNameDialog("New playlist", "", "Create", onDismiss) { name ->
+            MusicLibrary.createPlaylist(name, track)
+            OboyToastController.show("Added to $name")
+        }
+        return
+    }
+    fun act(message: String? = null, action: () -> Unit) {
+        action()
+        message?.let { OboyToastController.show(it) }
+        onDismiss()
+    }
+    OboyModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = oboySafeBottomPadding(12.dp))) {
+            Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                MusicArtwork(track.artwork, 52.dp)
+                Column {
+                    Text(track.title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium)
+                    Text(track.artist, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.oboy.colors.textMuted)
+                }
+            }
+            if (picking) {
+                OboyBottomSheetActionRow(icon = Icons.AutoMirrored.Rounded.PlaylistAdd, title = "New playlist", onClick = { naming = true })
+                library.playlists.forEach { p ->
+                    OboyBottomSheetActionRow(icon = Icons.AutoMirrored.Rounded.QueueMusic, title = p.name, onClick = {
+                        act("Added to ${p.name}") { MusicLibrary.addToPlaylist(p.id, track) }
+                    })
+                }
+            } else {
+                val liked = library.isLiked(track)
+                OboyBottomSheetActionRow(icon = Icons.AutoMirrored.Rounded.PlaylistPlay, title = "Play next", onClick = { act("Plays next") { MusicPlayer.playNext(track) } })
+                OboyBottomSheetActionRow(icon = Icons.AutoMirrored.Rounded.QueueMusic, title = "Add to queue", onClick = { act("Added to the queue") { MusicPlayer.addToQueue(track) } })
+                OboyBottomSheetActionRow(
+                    icon = if (liked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+                    title = if (liked) "Remove from Liked songs" else "Add to Liked songs",
+                    onClick = { act { MusicLibrary.toggleLike(track) } },
+                )
+                OboyBottomSheetActionRow(icon = Icons.AutoMirrored.Rounded.PlaylistAdd, title = "Add to playlist", onClick = { picking = true })
+                if (playlistId != null) {
+                    OboyBottomSheetActionRow(icon = Icons.Rounded.RemoveCircleOutline, title = "Remove from this playlist", onClick = {
+                        act { MusicLibrary.removeFromPlaylist(playlistId, track) }
+                    })
+                }
+                if (track.artistId != null) {
+                    OboyBottomSheetActionRow(icon = Icons.Rounded.Person, title = "Go to ${track.artist}", onClick = {
+                        act {
+                            MusicUi.closePlayer()
+                            MusicHome.open(MusicPage.Item(MusicItem(MusicItemKind.ARTIST, track.source, track.artistId, track.artist)))
+                            MusicUi.showTab()
+                        }
+                    })
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun MusicNameDialog(title: String, initial: String, action: String, onDismiss: () -> Unit, onDone: (String) -> Unit) {
+    var name by remember { mutableStateOf(initial) }
+    DialogSurface(onDismissRequest = onDismiss, title = title) {
+        OutlinedTextField(name, { name = it }, singleLine = true, label = { Text("Name") }, modifier = Modifier.fillMaxWidth())
+        Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.End) {
+            TextButton(onClick = onDismiss) { Text("Cancel") }
+            TextButton(enabled = name.isNotBlank(), onClick = { onDone(name.trim()); onDismiss() }) { Text(action) }
+        }
+    }
+}

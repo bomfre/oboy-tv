@@ -20,6 +20,7 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.unit.Dp
@@ -140,6 +141,7 @@ fun HomeScreen(
     continueWatchingDisintegrationRequest: DisintegrationRequest<String>? = null,
     onFolderClick: ((collectionId: String, folderId: String) -> Unit)? = null,
     onInitialContentRendered: (() -> Unit)? = null,
+    onSearchClick: (() -> Unit)? = null,
 ) {
     LaunchedEffect(Unit) {
         AddonRepository.initialize()
@@ -1168,7 +1170,7 @@ fun HomeScreen(
 
             if (freboyLayout) {
                 if (!showHeroSlot) {
-                    item(key = "home_freboy_header", contentType = "freboy_header") { FreboyHomeHeader() }
+                    item(key = "home_freboy_header", contentType = "freboy_header") { FreboyHomeHeader(onSearchClick = onSearchClick) }
                 } else {
                     item(key = "home_filter", contentType = "home_filter") {
                         HomeFilterPicker(Modifier.padding(start = 24.dp, top = 12.dp))
@@ -1369,6 +1371,9 @@ fun HomeScreen(
                     tv.oboy.app.features.sports.SportsHomeSection(Modifier.padding(top = 8.dp))
                 }
             }
+        }
+        if (onSearchClick != null && !tv.oboy.app.core.tv.DeviceMode.isTv && !freboyPhoneHome) {
+            HomeSearchButton(onSearchClick, Modifier.align(Alignment.TopEnd))
         }
     }
 }
