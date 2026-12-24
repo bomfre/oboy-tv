@@ -72,4 +72,12 @@ class AppStateSyncTest {
             joinAppState("watchlater.p1", """[{"id":"a","n":1}]""", """[{"id":"a","n":2},{"id":"b"}]"""),
         )
     }
+
+    @Test
+    fun `liked songs from both are joined and the source tells equal ids apart`() {
+        assertEquals(
+            """{"liked":[{"id":"1","source":"a"},{"id":"1","source":"b"}]}""",
+            joinAppState("music.library", """{"liked":[{"id":"1","source":"a"}]}""", """{"liked":[{"id":"1","source":"a"},{"id":"1","source":"b"}]}"""),
+        )
+    }
 }

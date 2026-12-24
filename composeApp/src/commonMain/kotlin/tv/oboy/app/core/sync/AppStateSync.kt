@@ -47,7 +47,7 @@ internal fun appStateHash(value: String?): String = value?.let { "${it.length}:$
 private val lineLists = setOf("iptv.live.favourites", "iptv.live.pinned")
 
 /** Lists and maps kept as JSON. */
-private val jsonLists = setOf("iptv.live.folders", "iptv.live.custom", "iptv.xmltv", "sports.settings")
+private val jsonLists = setOf("iptv.live.folders", "iptv.live.custom", "iptv.xmltv", "sports.settings", "music.addons", "music.library")
 
 /** Both sides' lists in one, for a device and an account that meet for the first time. Null when there is nothing to join. */
 internal fun joinAppState(key: String, account: String?, device: String?): String? {
@@ -62,7 +62,9 @@ private fun joinJson(account: JsonElement, device: JsonElement): JsonElement = w
     account is JsonObject && device is JsonObject ->
         JsonObject(device + account.mapValues { (key, value) -> device[key]?.let { joinJson(value, it) } ?: value })
     account is JsonArray && device is JsonArray -> {
-        fun id(entry: JsonElement) = (entry as? JsonObject)?.get("id") ?: entry
+        // Songs from two sources, or two copies of one addon, can carry the same id.
+        fun id(entry: JsonElement) =
+            (entry as? JsonObject)?.get("id")?.let { listOf(it, entry["source"], entry["url"]) } ?: entry
         val known = account.map(::id).toSet()
         JsonArray(account + device.filter { id(it) !in known })
     }
@@ -119,6 +121,7 @@ internal object AppStateSync {
         "iptv.live.favourites", "iptv.live.pinned", "iptv.live.folders", "iptv.live.custom", "iptv.live.behaviour",
         "iptv.xmltv", "sports.settings", "home.style", "home.sources", "opensubtitles.settings",
         "ai.settings", "autoplay.limits", "parental.settings", "setup.done",
+        "music.addons", "music.settings", "music.library",
     ) + (1..MAX_PROFILES).map(WatchLaterRepository::key)
 
     /** Compares with the account and settles every difference. Throws when the server can't be reached. */
@@ -181,5 +184,8 @@ internal fun reloadAppState() {
     tv.oboy.app.features.ai.AiTranslate.reload()
     tv.oboy.app.features.streams.StreamAutoPlayLimits.reload()
     tv.oboy.app.features.parental.ParentalControls.reload()
+    tv.oboy.app.features.music.MusicAddons.reload()
+    tv.oboy.app.features.music.MusicPreferences.reload()
+    tv.oboy.app.features.music.MusicLibrary.reload()
     tv.oboy.app.features.setup.SetupWizard.closeIfDone()
 }
