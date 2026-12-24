@@ -203,6 +203,15 @@ object LibraryRepository {
         ) != null
     }
 
+    /** Adds this device's own library titles to the account; titles already there keep the account's version. */
+    internal suspend fun copyIntoAccount(profileId: Int) {
+        if (!loadFromDisk(profileId)) return
+        val local = localState.snapshot().items
+        if (local.isEmpty()) return
+        val known = syncAdapter.pullSnapshot(profileId, librarySnapshotPageSize).map { libraryItemKey(it.id, it.type) }.toSet()
+        syncAdapter.pushItems(profileId, local.filter { libraryItemKey(it.id, it.type) !in known })
+    }
+
     suspend fun pullFromServer(
         profileId: Int,
         refreshIntent: TrackingRefreshIntent = TrackingRefreshIntent.AUTOMATIC,

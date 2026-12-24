@@ -163,6 +163,49 @@ object ProfileRepository {
         }
     }
 
+    /**
+     * Guest to account: adds this device's profiles that the account doesn't have yet, and shows the account's own
+     * version of the rest. Throws when the server can't be reached, so signing in can be tried again.
+     */
+    internal suspend fun joinAccount(userId: String) {
+        val local = _state.value.profiles
+        fun known(profiles: List<OboyProfile>) = profiles.map { it.profileIndex }.toSet()
+        suspend fun remote() = SupabaseProvider.client.postgrest.rpc("sync_pull_profiles")
+            .decodeList<OboyProfile>().sortedBy { it.profileIndex }
+
+        var profiles = remote()
+        val missing = local.filter { it.profileIndex !in known(profiles) }
+        if (missing.isNotEmpty()) {
+            SupabaseProvider.client.postgrest.rpc("sync_push_profiles", buildJsonObject {
+                put("p_client_max_profiles", MAX_PROFILES)
+                put("p_profiles", json.encodeToJsonElement(missing.map { profile ->
+                    ProfilePushPayload(
+                        profileIndex = profile.profileIndex,
+                        name = profile.name,
+                        avatarColorHex = profile.avatarColorHex,
+                        usesPrimaryAddons = profile.usesPrimaryAddons,
+                        usesPrimaryPlugins = profile.usesPrimaryPlugins,
+                        avatarId = profile.avatarId,
+                        avatarUrl = profile.avatarUrl,
+                        profileBackgroundId = profile.profileBackgroundId,
+                        profileBackgroundUrl = profile.profileBackgroundUrl,
+                    )
+                }))
+                putSyncOriginClientId()
+            })
+            profiles = remote()
+        }
+        loadedCacheForUserId = userId
+        _state.value = _state.value.copy(
+            profiles = profiles,
+            isLoaded = true,
+            activeProfile = profiles.find { it.profileIndex == activeProfileIndex } ?: profiles.firstOrNull(),
+        )
+    }
+
+    /** Files the profiles under the account now signed in. */
+    internal fun saveForAccount() = persist()
+
     suspend fun preload(profileIndex: Int) {
         coroutineScope {
             launch { runCatching { WatchedRepository.preload(profileIndex) } }

@@ -81,6 +81,7 @@ object ProfileSettingsSync {
     private var skipNextPushSignature: String? = null
 
     private var observeJob: Job? = null
+    private var appStateJob: Job? = null
 
     fun startObserving() {
         if (observeJob?.isActive == true) return
@@ -88,11 +89,14 @@ object ProfileSettingsSync {
         ProviderCredentialSync.startObserving()
         MediaServerSync.startObserving()
         observeLocalChangesAndPush()
+        appStateJob = scope.launch { AppStateSync.watchLocalChanges() }
     }
 
     fun clearAccountState() {
         observeJob?.cancel()
         observeJob = null
+        appStateJob?.cancel()
+        appStateJob = null
         skipNextPushSignature = null
         ProviderCredentialSync.clearAccountState()
         MediaServerSync.clearAccountState()
@@ -161,6 +165,16 @@ object ProfileSettingsSync {
                 isServerSyncInFlight = false
             }
         }
+    }
+
+    /** Saves this device's settings to an account that has none for the profile yet. */
+    internal suspend fun copyIntoAccount(profileId: Int) {
+        val blob = exportSettingsBlob()
+        val existing = SupabaseProvider.client.postgrest.rpc("sync_pull_profile_settings_blob", buildJsonObject {
+            put("p_profile_id", profileId)
+            put("p_platform", MOBILE_SYNC_PLATFORM)
+        }).decodeList<SettingsBlobResponse>().firstOrNull()?.settingsJson
+        if (existing == null) pushToRemoteLocked(profileId, blob)
     }
 
     suspend fun pushCurrentProfileToRemote(): Boolean {

@@ -169,6 +169,27 @@ object AddonRepository {
         }
     }
 
+    /** Adds this device's addons to the account's list, after the ones already there. */
+    internal suspend fun copyIntoAccount(profileId: Int) {
+        if (isUsingPrimaryAddonsFromSecondaryProfile()) return
+        initialize()
+        val remote = SupabaseProvider.client.postgrest.from("addons").select {
+            filter { eq("profile_id", profileId) }
+            order("sort_order", Order.ASCENDING)
+        }.decodeList<AddonRow>()
+        val known = remote.map { ensureManifestSuffix(it.url) }.toSet()
+        val added = _uiState.value.addons.distinctBy { it.manifestUrl }.filter { it.manifestUrl !in known }
+        if (added.isEmpty()) return
+        val all = remote.map { AddonPushItem(it.url, it.name.orEmpty(), it.enabled) } + added.map {
+            AddonPushItem(it.manifestUrl, it.userSetName?.takeIf(String::isNotBlank) ?: it.manifest?.name ?: "", it.enabled)
+        }
+        SupabaseProvider.client.postgrest.rpc("sync_push_addons", buildJsonObject {
+            put("p_profile_id", profileId)
+            put("p_addons", json.encodeToJsonElement(all.mapIndexed { index, item -> item.copy(sortOrder = index) }))
+            putSyncOriginClientId()
+        })
+    }
+
     suspend fun awaitManifestsLoaded() {
         if (_uiState.value.addons.isEmpty()) return
         uiState.first { state ->

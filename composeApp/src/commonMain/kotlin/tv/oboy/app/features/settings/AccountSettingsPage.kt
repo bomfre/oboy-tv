@@ -9,7 +9,12 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -27,6 +32,10 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import tv.oboy.app.core.auth.AuthRepository
 import tv.oboy.app.core.auth.AuthState
+import tv.oboy.app.core.auth.isAnonymous
+import tv.oboy.app.features.auth.AccountSignIn
+import tv.oboy.app.features.auth.MIN_PASSWORD_LENGTH
+import tv.oboy.app.features.auth.accountFieldColors
 import tv.oboy.app.core.build.AppFeaturePolicy
 import tv.oboy.app.core.ui.OboyPrimaryButton
 import tv.oboy.app.core.ui.OboyStatusModal
@@ -38,6 +47,12 @@ import oboy.composeapp.generated.resources.Res
 import oboy.composeapp.generated.resources.action_cancel
 import oboy.composeapp.generated.resources.compose_settings_page_account
 import oboy.composeapp.generated.resources.auth_account_deletion_failed
+import oboy.composeapp.generated.resources.auth_new_password
+import oboy.composeapp.generated.resources.settings_account_change_password
+import oboy.composeapp.generated.resources.settings_account_guest_description
+import oboy.composeapp.generated.resources.settings_account_password_changed
+import oboy.composeapp.generated.resources.settings_account_sign_in_or_create
+import oboy.composeapp.generated.resources.settings_account_unavailable
 import oboy.composeapp.generated.resources.settings_account_delete_account
 import oboy.composeapp.generated.resources.settings_account_delete_account_description
 import oboy.composeapp.generated.resources.settings_account_delete_confirm_message
@@ -71,7 +86,8 @@ private fun AccountSettingsBody(
     var isDeletingAccount by remember { mutableStateOf(false) }
     var deleteErrorMessage by remember { mutableStateOf<String?>(null) }
     val deleteAccountFallbackMessage = stringResource(Res.string.auth_account_deletion_failed)
-    val canDeleteAccount = AppFeaturePolicy.accountDeletionEnabled && authState is AuthState.Authenticated
+    val canDeleteAccount = AppFeaturePolicy.accountDeletionEnabled && !authState.isAnonymous && authState is AuthState.Authenticated
+    val isGuest = authState.isAnonymous
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         OboySurfaceCard {
@@ -94,6 +110,17 @@ private fun AccountSettingsBody(
                         },
                         valueColor = MaterialTheme.colorScheme.primary,
                     )
+                    if (state.isAnonymous) {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(
+                            text = stringResource(
+                                if (AccountSignIn.isAvailable) Res.string.settings_account_guest_description
+                                else Res.string.settings_account_unavailable,
+                            ),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                     state.email?.takeUnless { state.isAnonymous }?.let { email ->
                         Spacer(modifier = Modifier.height(8.dp))
                         AccountInfoRow(
@@ -112,10 +139,20 @@ private fun AccountSettingsBody(
             }
         }
 
-        OboyPrimaryButton(
-            text = stringResource(Res.string.settings_account_sign_out),
-            onClick = { showSignOutConfirm = true },
-        )
+        if (isGuest) {
+            if (AccountSignIn.isAvailable) {
+                OboyPrimaryButton(
+                    text = stringResource(Res.string.settings_account_sign_in_or_create),
+                    onClick = AccountSignIn::open,
+                )
+            }
+        } else {
+            ChangePasswordCard()
+            OboyPrimaryButton(
+                text = stringResource(Res.string.settings_account_sign_out),
+                onClick = { showSignOutConfirm = true },
+            )
+        }
 
         if (canDeleteAccount) {
             DeleteAccountCard(
@@ -171,6 +208,44 @@ private fun AccountSettingsBody(
             }
         },
     )
+}
+
+@Composable
+private fun ChangePasswordCard() {
+    val scope = rememberCoroutineScope()
+    val error by AuthRepository.error.collectAsStateWithLifecycle()
+    var password by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    var changed by remember { mutableStateOf(false) }
+    OboySurfaceCard {
+        OutlinedTextField(
+            value = password,
+            onValueChange = { password = it; changed = false; AuthRepository.clearError() },
+            label = { Text(stringResource(Res.string.auth_new_password)) },
+            singleLine = true,
+            visualTransformation = PasswordVisualTransformation(),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+            colors = accountFieldColors(),
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        FilledTonalButton(
+            enabled = !busy && password.length >= MIN_PASSWORD_LENGTH,
+            onClick = {
+                busy = true
+                scope.launch {
+                    changed = AuthRepository.changePassword(password).isSuccess
+                    if (changed) password = ""
+                    busy = false
+                }
+            },
+        ) { Text(stringResource(Res.string.settings_account_change_password)) }
+        val message = if (changed) stringResource(Res.string.settings_account_password_changed) else error
+        message?.let {
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(it, color = if (changed) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error)
+        }
+    }
 }
 
 @Composable

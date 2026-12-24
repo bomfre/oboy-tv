@@ -130,6 +130,25 @@ actual object PluginRepository {
         _uiState.value = PluginsUiState()
     }
 
+    actual suspend fun copyIntoAccount(profileId: Int) {
+        if (resolveEffectiveProfileId(profileId) != profileId) return
+        ensureStateLoadedForProfile(profileId)
+        val remote = SupabaseProvider.client.postgrest.from("plugins").select {
+            filter { eq("profile_id", profileId) }
+            order("sort_order", Order.ASCENDING)
+        }.decodeList<PluginRow>().map { it.url }
+        val local = _uiState.value.repositories.filter { it.manifestUrl !in remote }
+        if (local.isEmpty()) return
+        val names = local.associate { it.manifestUrl to it.name }
+        val all = (remote + local.map { it.manifestUrl }).mapIndexed { index, url ->
+            PluginPushItem(url = url, name = names[url].orEmpty(), enabled = true, sortOrder = index)
+        }
+        SupabaseProvider.client.postgrest.rpc("sync_push_plugins", buildJsonObject {
+            put("p_profile_id", profileId)
+            put("p_plugins", json.encodeToJsonElement(all))
+        })
+    }
+
     actual suspend fun pullFromServer(profileId: Int) {
         val effectiveProfileId = resolveEffectiveProfileId(profileId)
         ensureStateLoadedForProfile(effectiveProfileId)

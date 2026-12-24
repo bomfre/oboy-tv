@@ -20,6 +20,8 @@ import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
@@ -91,6 +93,23 @@ object CollectionSyncService {
             isSyncingFromRemote = false
             log.e(e) { "pullFromServer — FAILED" }
         }
+    }
+
+    /** Adds this device's collections to the account's. */
+    internal suspend fun copyIntoAccount(profileId: Int) {
+        val local = json.parseToJsonElement(CollectionRepository.exportToJson()) as? JsonArray ?: return
+        val remote = SupabaseProvider.client.postgrest
+            .rpc("sync_pull_collections", buildJsonObject { put("p_profile_id", profileId) })
+            .decodeList<SupabaseCollectionBlob>().firstOrNull()?.collectionsJson as? JsonArray ?: JsonArray(emptyList())
+        fun id(element: JsonElement) = (element as? JsonObject)?.get("id")
+        val known = remote.map(::id).toSet()
+        val added = local.filter { id(it) !in known }
+        if (added.isEmpty()) return
+        SupabaseProvider.client.postgrest.rpc("sync_push_collections", buildJsonObject {
+            put("p_profile_id", profileId)
+            put("p_collections_json", JsonArray(remote + added))
+            putSyncOriginClientId()
+        })
     }
 
     fun triggerPush() {

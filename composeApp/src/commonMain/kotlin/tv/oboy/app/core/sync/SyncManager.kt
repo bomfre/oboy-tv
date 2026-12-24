@@ -422,6 +422,7 @@ object SyncManager {
             } finally {
                 WatchProgressSourceCoordinator.resumeAutomaticTransitions()
             }
+            syncAppState()
             synchronized(pullStateLock) {
                 activityPullFreshness = activityPullFreshness.recordIfSuccessful(
                     profileId = profileId,
@@ -451,6 +452,16 @@ object SyncManager {
             ProfileSyncRequestResult.Replaced -> {
                 log.d { "Full profile sync replaced stale profile request with profile=$profileId reason=$reason" }
             }
+        }
+    }
+
+    private suspend fun syncAppState() {
+        try {
+            AppStateSync.sync()
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Throwable) {
+            log.e(error) { "Couldn't sync app choices" }
         }
     }
 
@@ -492,6 +503,7 @@ object SyncManager {
                     log.e(error) { "Activity sync step failed profile=$profileId step=$step" }
                 },
             )
+            syncAppState()
             synchronized(pullStateLock) {
                 activityPullFreshness = activityPullFreshness.recordIfSuccessful(
                     profileId = profileId,

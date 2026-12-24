@@ -342,6 +342,7 @@ internal fun MainAppContent(
         tv.oboy.app.features.iptv.ProgrammeReminderHost()
         tv.oboy.app.features.iptv.LiveFailoverHost()
         tv.oboy.app.features.setup.SetupWizardHost()
+        tv.oboy.app.features.auth.AccountSignInHost()
         tv.oboy.app.features.multiview.MultiviewHost()
         if (ownsAppRuntime) {
             remember {

@@ -429,6 +429,12 @@ object WatchProgressRepository {
         source: WatchProgressSource,
     ): Boolean = isActiveOperation(profileId, generation) && activeSource == source
 
+    /** Adds this device's own watch progress to the account; the newer position wins. */
+    internal suspend fun copyIntoAccount(profileId: Int) {
+        ensureLoaded()
+        localEntriesSnapshot().chunked(500).forEach { syncAdapter.push(profileId = profileId, entries = it) }
+    }
+
     suspend fun pullFromServer(profileId: Int) {
         refreshForSource(
             profileId = profileId,

@@ -353,6 +353,13 @@ object WatchedRepository {
                 activeGeneration = sourceGeneration,
             )
 
+    /** Adds this device's own watched marks to the account; the newer mark wins. */
+    internal suspend fun copyIntoAccount(profileId: Int) {
+        ensureLoaded()
+        val items = itemsStore.read { oboyItems, _, _, _ -> oboyItems.values.toList() }
+        items.chunked(watchedItemsPageSize).forEach { syncAdapter.push(profileId = profileId, items = it) }
+    }
+
     suspend fun pullFromServer(profileId: Int) {
         TrackingProviderRegistry.ensureLoaded()
         TrackingSettingsRepository.ensureLoaded()

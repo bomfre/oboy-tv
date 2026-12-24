@@ -131,6 +131,18 @@ object HomeCatalogSettingsSyncService {
         }
     }
 
+    /** Saves this device's home layout to an account that has none for the profile yet. */
+    internal suspend fun copyIntoAccount(profileId: Int) {
+        val local = HomeCatalogSettingsRepository.exportToSyncPayload()
+        if (local.items.isEmpty() || fetchRemoteBlob(profileId) != null) return
+        SupabaseProvider.client.postgrest.rpc("sync_push_home_catalog_settings", buildJsonObject {
+            put("p_profile_id", profileId)
+            put("p_platform", HOME_CATALOG_SHARED_SYNC_PLATFORM)
+            put("p_settings_json", json.encodeToJsonElement(SyncHomeCatalogPayload.serializer(), local))
+            putSyncOriginClientId()
+        })
+    }
+
     fun triggerPush() {
         val requestedToken = currentPullToken()
         if (requestedToken == null || !hasCompletedInitialPull(requestedToken)) {

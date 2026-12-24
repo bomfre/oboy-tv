@@ -59,8 +59,9 @@ internal fun officialConfiguration() = ServerConfiguration(
     publishableKey = SupabaseConfig.ANON_KEY.trim().ifBlank { "offline" },
     capabilities = ServerCapabilities(
         emailPasswordAuth = hasOfficialBackend,
-        tvLogin = hasOfficialBackend,
-        watchParty = hasOfficialBackend,
+        // Oboy TV's own account server (supabase/migrations) has email accounts and sync only.
+        tvLogin = false,
+        watchParty = false,
     ),
     isCustom = false,
     fallbackBackendUrl = SupabaseConfig.FALLBACK_URL.trim().trimEnd('/').takeIf { it.isNotBlank() },
