@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.LiveTv
-import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.EmojiEvents
@@ -52,6 +51,7 @@ import oboy.composeapp.generated.resources.compose_nav_music
 import oboy.composeapp.generated.resources.compose_nav_profile
 import oboy.composeapp.generated.resources.compose_nav_search
 import oboy.composeapp.generated.resources.sidebar_library
+import oboy.composeapp.generated.resources.sidebar_music
 import oboy.composeapp.generated.resources.sidebar_search
 import org.jetbrains.compose.resources.stringResource
 
@@ -119,7 +119,7 @@ internal fun MainTabsDestination(
             FloatingNavigationItem(
                 selected = selectedTab == AppScreenTab.Music,
                 onClick = { onTabSelected(AppScreenTab.Music) },
-                icon = Icons.Filled.MusicNote,
+                drawable = Res.drawable.sidebar_music,
                 label = stringResource(Res.string.compose_nav_music),
             ),
             FloatingNavigationItem(
@@ -171,7 +171,7 @@ internal fun MainTabsDestination(
                         NavItem(
                             selected = selectedTab == AppScreenTab.Music,
                             onClick = { onTabSelected(AppScreenTab.Music) },
-                            icon = Icons.Filled.MusicNote,
+                            icon = Res.drawable.sidebar_music,
                             contentDescription = stringResource(Res.string.compose_nav_music),
                             label = if (freboyPhone) stringResource(Res.string.compose_nav_music) else null,
                         )
@@ -235,7 +235,7 @@ internal fun MainTabsDestination(
                     val menuItems = listOf(
                         tv.oboy.app.core.tv.SideMenuItem(stringResource(Res.string.compose_nav_home), selectedTab == AppScreenTab.Home, { onTabSelected(AppScreenTab.Home) }, icon = Icons.Filled.Home),
                         tv.oboy.app.core.tv.SideMenuItem("Live TV", selectedTab == AppScreenTab.LiveTv, { onTabSelected(AppScreenTab.LiveTv) }, icon = Icons.Filled.LiveTv),
-                        tv.oboy.app.core.tv.SideMenuItem(stringResource(Res.string.compose_nav_music), selectedTab == AppScreenTab.Music, { onTabSelected(AppScreenTab.Music) }, icon = Icons.Filled.MusicNote),
+                        tv.oboy.app.core.tv.SideMenuItem(stringResource(Res.string.compose_nav_music), selectedTab == AppScreenTab.Music, { onTabSelected(AppScreenTab.Music) }, drawable = Res.drawable.sidebar_music),
                         // The side menu has room for both, and a remote reaches Search most easily here.
                         tv.oboy.app.core.tv.SideMenuItem(stringResource(Res.string.compose_nav_search), selectedTab == AppScreenTab.Search, { onTabSelected(AppScreenTab.Search) }, drawable = Res.drawable.sidebar_search),
                         tv.oboy.app.core.tv.SideMenuItem(stringResource(Res.string.compose_nav_library), selectedTab == AppScreenTab.Library, { onTabSelected(AppScreenTab.Library) }, drawable = Res.drawable.sidebar_library),

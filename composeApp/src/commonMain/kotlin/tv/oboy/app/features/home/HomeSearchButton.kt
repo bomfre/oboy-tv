@@ -22,27 +22,35 @@ import oboy.composeapp.generated.resources.compose_nav_search
 import oboy.composeapp.generated.resources.sidebar_search
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
+import tv.oboy.app.core.ui.OboyTokens
+import tv.oboy.app.core.ui.accentBrush
+import tv.oboy.app.core.ui.gradientMask
 import tv.oboy.app.core.ui.oboy
 import tv.oboy.app.core.ui.oboyPlatformExtraTopPadding
+import tv.oboy.app.core.ui.themePalette
 
 /** Opens Search. [floating] is the one in the upper right corner of Home, over the banner. */
 @Composable
 internal fun HomeSearchButton(onClick: () -> Unit, modifier: Modifier = Modifier, floating: Boolean = true) {
     val statusBar = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val colors = MaterialTheme.oboy.colors
     Box(
         modifier
             .then(if (floating) Modifier.padding(top = statusBar + oboyPlatformExtraTopPadding + 22.dp, end = 16.dp) else Modifier)
             .size(width = if (floating) 52.dp else 40.dp, height = 40.dp)
             .clip(RoundedCornerShape(20.dp))
-            .background(if (floating) Color(0xFF26313A).copy(alpha = 0.82f) else Color.White.copy(alpha = 0.08f))
+            // Over the banner it looks like the selected tab: the theme's accent on a dark base that stays readable.
+            .then(if (floating) Modifier.background(Color(0xFF14181C).copy(alpha = 0.72f)) else Modifier)
+            .background(if (floating) colors.accent.copy(alpha = OboyTokens.Opacity.selected) else Color.White.copy(alpha = 0.08f))
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         Icon(
             painterResource(Res.drawable.sidebar_search),
             contentDescription = stringResource(Res.string.compose_nav_search),
-            tint = if (floating) Color.White else MaterialTheme.oboy.colors.textPrimary,
-            modifier = Modifier.size(24.dp),
+            tint = if (floating) Color.White else colors.textPrimary,
+            modifier = Modifier.size(if (floating) 26.dp else 24.dp)
+                .then(if (floating) Modifier.gradientMask(MaterialTheme.themePalette.accentBrush()) else Modifier),
         )
     }
 }
