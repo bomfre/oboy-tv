@@ -41,9 +41,9 @@ appId: tv.oboy.app
 - waitForAnimationToEnd:
     timeout: 8000
 - takeScreenshot: shots/08-live
-- tapOn: "Search"
+- tapOn: "Music"
 - waitForAnimationToEnd
-- takeScreenshot: shots/09-search
+- takeScreenshot: shots/09-music
 - tapOn: "Library"
 - waitForAnimationToEnd
 - takeScreenshot: shots/10-library

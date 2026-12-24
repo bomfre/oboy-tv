@@ -52,7 +52,7 @@ jobs:
         run: |
           mkdir -p ~/.gradle
           {
-            echo "org.gradle.jvmargs=-Xmx7168M -Dfile.encoding=UTF-8 -XX:MaxMetaspaceSize=768M"
+            echo "org.gradle.jvmargs=-Xmx5120M -Dfile.encoding=UTF-8 -XX:MaxMetaspaceSize=768M"
             echo "kotlin.native.jvmArgs=-Xmx4608M"
             echo "org.gradle.configuration-cache=false"
           } >> ~/.gradle/gradle.properties
@@ -119,13 +119,8 @@ jobs:
           (while sleep 120; do date -u; sysctl vm.swapusage; ps -Ao rss,etime,comm -m | head -4; done > out/memory.txt 2>&1) &
           monitor=$!
           trap 'kill $monitor' EXIT
-          if ! ./scripts/build-ios-ipa.sh 2>&1 | tee ipa.log; then
-            grep -qE 'OutOfMemoryError|Java heap space|daemon disappeared|GC overhead' ipa.log || exit 1
-            echo "Out of memory: building again without the whole-program optimisations."
-            cp ipa.log out/first-try.log
-            ./gradlew --stop || true
-            OBOY_IOS_LIGHT_LINK=true ./scripts/build-ios-ipa.sh 2>&1 | tee ipa.log
-          fi
+          # These Macs have 7 GB of memory, too little for the whole-program optimisations.
+          OBOY_IOS_LIGHT_LINK=true ./scripts/build-ios-ipa.sh 2>&1 | tee ipa.log
 
       - name: Keep the ipa results
         if: always() && matrix.kind == 'ipa'
