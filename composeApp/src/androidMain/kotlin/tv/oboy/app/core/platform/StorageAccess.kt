@@ -8,9 +8,11 @@ import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.provider.Settings
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
+import tv.oboy.app.core.tv.DeviceMode
 
 /**
  * Asks for storage access the way this Android version wants it: a permission question up to
@@ -47,7 +49,15 @@ internal actual fun rememberStorageAccessRequest(onResult: (Boolean) -> Unit): (
                         false
                     }
                 }
-                if (!opened) onResult(false)
+                when {
+                    !opened -> onResult(false)
+                    // TVs list every app there, and the highlight starts on another one.
+                    DeviceMode.isTv -> Toast.makeText(
+                        OboyFiles.requireContext(),
+                        "Find Oboy TV in this list, press OK to allow it, then press Back.",
+                        Toast.LENGTH_LONG,
+                    ).show()
+                }
             }
         }
     }

@@ -206,7 +206,7 @@ private fun FileBrowserDialog(browse: Browse, onDismiss: () -> Unit, onPicked: (
                         item(key = "allow") {
                             Entry(
                                 Icons.Rounded.Lock, "Allow storage access",
-                                if (askedAgain) "Still off. In the TV's settings: Apps, Special app access, All files access, Oboy TV."
+                                if (askedAgain) "Still off. Press OK, find Oboy TV in the list, press OK to allow it, then press Back."
                                 else "Needed for folders outside Oboy TV's own.",
                             ) { ask() }
                         }
