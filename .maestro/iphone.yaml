@@ -1,0 +1,61 @@
+# Walks through a first start on the iPhone simulator: setup, a test playlist, the tabs, and playing a channel.
+appId: tv.oboy.app
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: "Welcome to Oboy TV"
+    timeout: 90000
+- takeScreenshot: shots/01-welcome
+- tapOn: "Set up Oboy TV"
+- waitForAnimationToEnd
+- takeScreenshot: shots/02-profile
+- tapOn: "Next"
+- waitForAnimationToEnd
+- takeScreenshot: shots/03-look
+- tapOn: "Next"
+- waitForAnimationToEnd
+- tapOn: "Next"
+- waitForAnimationToEnd
+- takeScreenshot: shots/04-folders
+- tapOn: "Next"
+- waitForAnimationToEnd
+- tapOn: ".*M3U.*"
+- tapOn: "Playlist link.*"
+- inputText: "http://127.0.0.1:8123/playlist.m3u"
+- takeScreenshot: shots/05-source
+- hideKeyboard:
+    optional: true
+- tapOn: "Add"
+- extendedWaitUntil:
+    visible: "Added.*"
+    timeout: 30000
+- takeScreenshot: shots/06-added
+- tapOn: "Next"
+- waitForAnimationToEnd
+- tapOn: "Start watching"
+- waitForAnimationToEnd:
+    timeout: 8000
+- takeScreenshot: shots/07-home
+- tapOn: "Live TV"
+- waitForAnimationToEnd:
+    timeout: 8000
+- takeScreenshot: shots/08-live
+- tapOn: "Search"
+- waitForAnimationToEnd
+- takeScreenshot: shots/09-search
+- tapOn: "Library"
+- waitForAnimationToEnd
+- takeScreenshot: shots/10-library
+- tapOn: "Live TV"
+- waitForAnimationToEnd
+- tapOn:
+    text: ".*Test News.*"
+    optional: true
+- extendedWaitUntil:
+    notVisible: "Live TV"
+    timeout: 15000
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 8000
+- takeScreenshot: shots/11-player

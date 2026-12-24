@@ -1,6 +1,7 @@
 name: Oboy TV iPhone
 
-# Builds the unsigned iPhone app (.ipa for sideloading) and starts it in the iPhone simulator.
+# Builds the unsigned iPhone app (.ipa for sideloading) and walks through it in the iPhone simulator.
+# Results of branch builds go to a draft release that only the repository's owner can see.
 on:
   push:
     branches: [claude/project-thread-oj8082]
@@ -11,20 +12,33 @@ concurrency:
   cancel-in-progress: true
 
 permissions:
-  contents: read
+  contents: write
 
 env:
   DEVELOPER_DIR: /Applications/Xcode_27.1.app/Contents/Developer
   OBOY_IOS_DISTRIBUTION: full
+  DRAFT_TAG: iphone-build-check
+  GH_TOKEN: ${{ github.token }}
   GRADLE_OPTS: -Dfile.encoding=UTF-8
   KOTLIN_DAEMON_JVMARGS: -Xmx2048M
-  ORG_GRADLE_PROJECT_org.gradle.jvmargs: -Xmx4608M -Dfile.encoding=UTF-8 -XX:MaxMetaspaceSize=768M
-  ORG_GRADLE_PROJECT_kotlin.native.jvmArgs: -Xmx4608M
 
 jobs:
-  compile:
+  draft:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Make sure the draft release exists
+        run: |
+          gh release view "$DRAFT_TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1 ||
+            gh release create "$DRAFT_TAG" --repo "$GITHUB_REPOSITORY" --draft --prerelease --title "iPhone build check" --notes "Automatic iPhone build results. Not for publishing."
+
+  build:
+    needs: draft
+    strategy:
+      fail-fast: false
+      matrix:
+        kind: [ipa, simulator]
     runs-on: xcode-27
-    timeout-minutes: 60
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -32,20 +46,69 @@ jobs:
           distribution: temurin
           java-version: 21
       - uses: gradle/actions/setup-gradle@v4
-        with:
-          cache-read-only: false
       - uses: actions/cache@v4
         with:
           path: ~/.konan
           key: konan-${{ runner.os }}-${{ hashFiles('gradle/libs.versions.toml') }}
-      - run: ls -d /Applications/Xcode*; xcodebuild -version
+      - name: Fit the build into the machine's memory
+        run: |
+          mkdir -p ~/.gradle
+          {
+            echo "org.gradle.jvmargs=-Xmx4608M -Dfile.encoding=UTF-8 -XX:MaxMetaspaceSize=768M"
+            echo "kotlin.native.jvmArgs=-Xmx4608M"
+            echo "org.gradle.configuration-cache=false"
+          } >> ~/.gradle/gradle.properties
+          mkdir -p out
+          ls -d /Applications/Xcode*; xcodebuild -version
       - run: ./scripts/prepare-ios-dependencies.sh
-      - name: Check the shared code compiles for iPhone
+
+      - name: Build the .ipa
+        if: matrix.kind == 'ipa'
         run: |
           set -o pipefail
-          ./gradlew :composeApp:compileKotlinIosArm64 --no-configuration-cache 2>&1 | tee compile.log
-      - if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: compile-log
-          path: compile.log
+          IOS_IPA_OUTPUT_DIR="$PWD/out" ./scripts/build-ios-ipa.sh 2>&1 | tee build.log
+
+      - name: Build for the simulator
+        if: matrix.kind == 'simulator'
+        run: |
+          set -o pipefail
+          xcodebuild -project iosApp/iosApp.xcodeproj -scheme iosApp -configuration Debug \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build/ios-sim \
+            ARCHS=arm64 CODE_SIGNING_ALLOWED=NO build 2>&1 | tee build.log
+
+      - name: Walk through the app
+        if: matrix.kind == 'simulator'
+        run: |
+          set -x
+          (cd testFixtures/live && python3 -m http.server 8123 > /dev/null 2>&1 &)
+          device=$(xcrun simctl list devices available -j | python3 -c "
+          import json, sys
+          d = json.load(sys.stdin)['devices']
+          names = [(r, x) for r in sorted(d) if 'iOS' in r for x in d[r] if x['name'].startswith('iPhone')]
+          print(names[-1][1]['udid'])")
+          xcrun simctl boot "$device"
+          xcrun simctl bootstatus "$device" -b
+          # The keychain needs a signature, even in the simulator.
+          codesign --force --deep --sign - build/ios-sim/Build/Products/Debug-iphonesimulator/Oboy.app
+          xcrun simctl install "$device" build/ios-sim/Build/Products/Debug-iphonesimulator/Oboy.app
+          xcrun simctl launch --stdout="$PWD/out/app.log" --stderr="$PWD/out/app-err.log" "$device" tv.oboy.app
+          sleep 25
+          xcrun simctl io "$device" screenshot out/00-launch.png
+          curl -fsSL https://get.maestro.mobile.dev | bash
+          mkdir -p shots
+          MAESTRO_CLI_NO_ANALYTICS=1 MAESTRO_DRIVER_STARTUP_TIMEOUT=240000 ~/.maestro/bin/maestro --device "$device" test .maestro/iphone.yaml > out/maestro.log 2>&1
+          status=$?
+          xcrun simctl io "$device" screenshot out/99-end.png
+          find . -path ./build -prune -o -path '*shots/*.png' -print -exec cp {} out/ \;
+          cp ~/Library/Logs/DiagnosticReports/Oboy* out/ 2>/dev/null || true
+          exit $status
+
+      - name: Keep the results
+        if: always()
+        run: |
+          mkdir -p out
+          grep -E 'error:|^e: |FAILED|What went wrong|Undefined symbol|BUILD ' -A3 build.log > out/errors.txt || true
+          tail -n 400 build.log >> out/errors.txt || true
+          zip -qr "results-${{ matrix.kind }}.zip" out -x '*.ipa'
+          gh release upload "$DRAFT_TAG" "results-${{ matrix.kind }}.zip" --repo "$GITHUB_REPOSITORY" --clobber
+          if [ -f out/OboyTV-iPhone.ipa ]; then gh release upload "$DRAFT_TAG" out/OboyTV-iPhone.ipa --repo "$GITHUB_REPOSITORY" --clobber; fi

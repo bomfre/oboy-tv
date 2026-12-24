@@ -1,0 +1,7 @@
+#EXTM3U
+#EXTINF:-1 tvg-id="one" group-title="Sports",Test Sports 1
+http://127.0.0.1:8123/sample.ts?1
+#EXTINF:-1 tvg-id="two" group-title="News",Test News
+http://127.0.0.1:8123/sample.ts?2
+#EXTINF:-1 tvg-id="three" group-title="Kids",Test Kids
+http://127.0.0.1:8123/sample.ts?3
