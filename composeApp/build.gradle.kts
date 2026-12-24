@@ -472,6 +472,11 @@ kotlin {
             baseName = "ComposeApp"
             isStatic = true
             freeCompilerArgs += listOf("-Xbinary=bundleId=$iosFrameworkBundleId")
+            // The whole-program passes need more memory than small build machines have.
+            if (System.getenv("OBOY_IOS_LIGHT_LINK") == "true") {
+                freeCompilerArgs += "-Xdisable-phases=BuildDFG,RemoveRedundantCallsToStaticInitializersPhase," +
+                    "PreCodegenInliner,DevirtualizationAnalysis,Devirtualization,DCEPhase,EscapeAnalysis,GHAPhase"
+            }
             if (iosDistribution == "full") {
                 linkerOpts(
                     "-lc++",
