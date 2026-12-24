@@ -70,13 +70,8 @@ object MusicAddons {
 
     private fun params(addon: MusicAddon) = MusicAddonProtocol.params(addon, MusicPreferences.settings.value.quality)
 
-    internal suspend fun search(addon: MusicAddon, query: String, title: String = "", artist: String = ""): List<MusicSection> {
-        val extra = buildMap {
-            put("q", query)
-            if (title.isNotEmpty()) put("title", title)
-            if (artist.isNotEmpty()) put("artist", artist)
-        }
-        val root = MusicAddonProtocol.getJson(musicUrl(addon.url, listOf("search"), params(addon) + extra)) ?: return emptyList()
+    internal suspend fun search(addon: MusicAddon, query: String): List<MusicSection> {
+        val root = MusicAddonProtocol.getJson(musicUrl(addon.url, listOf("search"), params(addon) + ("q" to query))) ?: return emptyList()
         fun items(key: String, kind: MusicItemKind) = root.list(key).mapNotNull { MusicAddonProtocol.item(addon.source, kind, it) }
         val name = addon.name
         return listOf(
@@ -120,26 +115,79 @@ object MusicAddons {
     }
 
     /**
-     * Finds a playable link for [track]: from the addon it belongs to, else from each enabled addon
-     * in order. [skip] holds the addons whose link already failed for this song.
+     * Finds a playable link for [track] by asking the addons in the order of [musicAddonOrder].
+     * [failedLinks] counts the links of an addon that didn't play for this song: after one, a lower quality
+     * is asked for, and after two the addon is passed over. [patient] gives addons that didn't answer a
+     * second, longer chance, since a small server can need most of a minute to wake up.
      */
-    internal suspend fun resolve(track: MusicTrack, skip: Set<String> = emptySet()): MusicStream? {
-        val own = forSource(track.source)
-        val order = listOfNotNull(own) + enabled().filter { it.source != own?.source }
-        for (addon in order) {
-            if (addon.source in skip) continue
-            val stream = attempt {
-                withTimeoutOrNull(ADDON_TIMEOUT_MS) {
-                    val match = if (addon.source == track.source) track else find(addon, track)
-                    match?.let { stream(addon, it) }
-                }
-            }.getOrNull()
-            if (stream != null) return stream
+    internal suspend fun lookUp(track: MusicTrack, failedLinks: Map<String, Int> = emptyMap(), patient: Boolean = true): MusicLookup {
+        val problems = linkedMapOf<String, String>()
+        suspend fun ask(addon: MusicAddon, timeoutMs: Long): MusicStream? {
+            val answer = attempt {
+                withTimeoutOrNull(timeoutMs) { Answer(ask(addon, track, failedLinks[addon.source] ?: 0)) }
+                    ?: throw MusicAddonException("It didn't answer in time.", status = null)
+            }
+            answer.getOrNull()?.stream?.let { return it }
+            problems[addon.name] = when (val error = answer.exceptionOrNull()) {
+                null -> MISSING
+                is MusicAddonException -> error.message.orEmpty()
+                else -> "It couldn't be reached."
+            }
+            return null
         }
+        val order = musicAddonOrder(track, _addons.value, MusicPreferences.settings.value.strictAddonOrder)
+        val (usable, spent) = order.partition { (failedLinks[it.source] ?: 0) < 2 }
+        spent.forEach { problems[it.name] = "It has the song, but its link doesn't play." }
+        for (addon in usable) ask(addon, ADDON_TIMEOUT_MS)?.let { return MusicLookup(it) }
+        if (patient) {
+            for (addon in usable.filter { problems[it.name] !in setOf(MISSING, NOT_LOSSLESS) }) ask(addon, SLOW_ADDON_TIMEOUT_MS)?.let { return MusicLookup(it) }
+        }
+        return MusicLookup(null, problems)
+    }
+
+    /** Lets "answered, but has nothing" be told apart from "didn't answer". */
+    private class Answer(val stream: MusicStream?)
+
+    private suspend fun ask(addon: MusicAddon, track: MusicTrack, failedLinks: Int): MusicStream? {
+        val qualities = MusicAddonProtocol.qualities(addon, MusicPreferences.settings.value.quality)
+        val losslessOnly = addon.pickedQuality == null && MusicPreferences.settings.value.quality == MusicQuality.LOSSLESS_ONLY
+        var problem: Exception? = null
+        var match = track.takeIf { it.source == addon.source }
+        for ((index, quality) in qualities.drop(failedLinks.coerceAtMost(qualities.lastIndex)).withIndex()) {
+            // Only an addon that offers qualities can have a different list of songs for each.
+            if (match == null && (index == 0 || addon.qualityOptions.isNotEmpty())) match = find(addon, track, quality)
+            val found = match ?: continue
+            try {
+                val stream = stream(addon, found, quality, freshLink = failedLinks > 0) ?: continue
+                if (losslessOnly && stream.lossless == false) throw MusicAddonException(NOT_LOSSLESS)
+                return stream
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                problem = e
+            }
+        }
+        problem?.let { throw it }
         return null
     }
 
-    private suspend fun find(addon: MusicAddon, track: MusicTrack): MusicTrack? {
+    /** What each song is called on each addon, so that playing it again doesn't search again. */
+    private val matches = linkedMapOf<String, MusicTrack>()
+
+    private suspend fun find(addon: MusicAddon, track: MusicTrack, quality: String): MusicTrack? {
+        val key = "${addon.source}|${track.key}"
+        matches[key]?.let { return it }
+        return search(addon, track, addon.defaults + ("quality" to quality))?.also {
+            if (matches.size >= MAX_MATCHES) matches.remove(matches.keys.first())
+            matches[key] = it.copy(streamUrl = null)
+        }
+    }
+
+    private suspend fun search(addon: MusicAddon, track: MusicTrack, params: Map<String, String>): MusicTrack? {
+        if (addon.has("isrc") && track.isrc != null) {
+            attempt { MusicAddonProtocol.getJson(musicUrl(addon.url, listOf("resolve-isrc"), params + ("isrc" to track.isrc))) }
+                .getOrNull()?.text("trackId", "id")?.let { return track.copy(source = addon.source, id = it, streamUrl = null) }
+        }
         if (addon.has("resolve")) {
             val request = buildMap {
                 track.isrc?.let { put("isrc", it) }
@@ -147,19 +195,48 @@ object MusicAddons {
                 put("artist", track.artist)
                 if (track.durationSec > 0) put("durationMs", (track.durationSec * 1000L).toString())
             }
-            attempt { MusicAddonProtocol.getJson(musicUrl(addon.url, listOf("resolve"), params(addon) + request)) }
+            attempt { MusicAddonProtocol.getJson(musicUrl(addon.url, listOf("resolve"), params + request)) }
                 .getOrNull()?.let { MusicAddonProtocol.track(addon.source, it.obj("item") ?: it) }
                 ?.let { return it }
         }
-        val query = "${MusicMatcher.baseTitle(track.title)} ${track.artist}".trim()
-        val found = search(addon, query, track.title, track.artist).flatMap { it.tracks }
-        return MusicMatcher.best(track, found)
+        val title = MusicMatcher.searchTitle(track.title)
+        // The title alone finds songs whose artist is written differently there; the match is still checked.
+        for (query in listOf("$title ${track.artist}".trim(), title).distinct()) {
+            val extra = mapOf("q" to query, "title" to track.title, "artist" to track.artist)
+            val root = MusicAddonProtocol.getJsonPatiently(musicUrl(addon.url, listOf("search"), params + extra)) ?: continue
+            MusicMatcher.best(track, root.list("tracks").mapNotNull { MusicAddonProtocol.track(addon.source, it) })?.let { return it }
+        }
+        return null
     }
 
-    private suspend fun stream(addon: MusicAddon, track: MusicTrack): MusicStream? {
-        track.streamUrl?.let { return MusicStream(url = it, sourceName = addon.name, addonId = addon.source) }
-        val root = MusicAddonProtocol.getJson(musicUrl(addon.url, listOf("stream", track.id), params(addon))) ?: return null
+    private suspend fun stream(addon: MusicAddon, track: MusicTrack, quality: String, freshLink: Boolean): MusicStream? {
+        if (!freshLink) track.streamUrl?.let { return MusicStream(url = it, sourceName = addon.name, addonId = addon.source) }
+        val root = MusicAddonProtocol.getJsonPatiently(musicUrl(addon.url, listOf("stream", track.id), addon.defaults + ("quality" to quality)))
+            ?: return null
         return MusicAddonProtocol.stream(addon, root)
+    }
+
+    private const val MISSING = "It doesn't have this song."
+    private const val NOT_LOSSLESS = "It has this song, but not in lossless."
+    private const val MAX_MATCHES = 300
+    private const val SLOW_ADDON_TIMEOUT_MS = 45_000L
+}
+
+/** A link for a song, or for each addon by name why there is none. */
+internal data class MusicLookup(val stream: MusicStream?, val problems: Map<String, String> = emptyMap())
+
+/**
+ * The addons to ask for [track], first choice first. With [strict] off, the addon the song was found in goes
+ * before the others. When that addon is switched off it is still the last resort: only it knows the song by id.
+ */
+internal fun musicAddonOrder(track: MusicTrack, addons: List<MusicAddon>, strict: Boolean): List<MusicAddon> {
+    val own = addons.firstOrNull { it.source == track.source }
+    val on = addons.filter { it.enabled }
+    return when {
+        own == null -> on
+        !own.enabled -> on + own
+        strict -> on
+        else -> listOf(own) + (on - own)
     }
 }
 

@@ -14,6 +14,9 @@ object MusicUi {
     private val _tabRequests = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     /** Someone asked for the Music tab from outside it. */
     val tabRequests: SharedFlow<Unit> = _tabRequests.asSharedFlow()
+    private val _libraryRequests = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    /** Going back from a page that was opened from Library. */
+    val libraryRequests: SharedFlow<Unit> = _libraryRequests.asSharedFlow()
     private val _addonRequests = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     /** Someone asked for the Addons settings page, to add a music addon. */
     val addonRequests: SharedFlow<Unit> = _addonRequests.asSharedFlow()
@@ -21,5 +24,6 @@ object MusicUi {
     fun openPlayer() { _playerOpen.value = true }
     fun closePlayer() { _playerOpen.value = false }
     fun showTab() { _tabRequests.tryEmit(Unit) }
+    fun showLibrary() { _libraryRequests.tryEmit(Unit) }
     fun openAddons() { closePlayer(); _addonRequests.tryEmit(Unit) }
 }

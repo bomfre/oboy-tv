@@ -613,6 +613,7 @@ internal fun MainAppContent(
     LaunchedEffect(ownsAppRuntime) {
         if (!ownsAppRuntime) return@LaunchedEffect
         launch { MusicUi.tabRequests.collect { if (selectedTab != AppScreenTab.Music) activateTab(AppScreenTab.Music) } }
+        launch { MusicUi.libraryRequests.collect { activateTab(AppScreenTab.Library) } }
         launch {
             MusicUi.addonRequests.collect {
                 activateTab(AppScreenTab.Settings)

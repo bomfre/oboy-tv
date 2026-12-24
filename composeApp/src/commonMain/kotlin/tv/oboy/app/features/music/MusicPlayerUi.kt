@@ -47,6 +47,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -208,7 +209,7 @@ private fun MusicControls(state: MusicPlayerState, track: MusicTrack, queueShown
             val liked = library.isLiked(track)
             IconButton(onClick = { MusicLibrary.toggleLike(track) }) {
                 Icon(
-                    if (liked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder, if (liked) "Remove from Liked songs" else "Add to Liked songs",
+                    if (liked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder, if (liked) "Remove from Library" else "Add to Library",
                     tint = if (liked) tokens.colors.accent else tokens.colors.textPrimary,
                 )
             }
@@ -216,6 +217,7 @@ private fun MusicControls(state: MusicPlayerState, track: MusicTrack, queueShown
         if (state.error != null) {
             Text(state.error, color = tokens.colors.danger, style = MaterialTheme.typography.bodyMedium)
             if (state.needsAddon) Button(onClick = MusicUi::openAddons) { Text("Open Addons") }
+            else OutlinedButton(onClick = MusicPlayer::resume) { Text("Try again") }
         }
         Slider(
             value = dragging ?: fraction(state),

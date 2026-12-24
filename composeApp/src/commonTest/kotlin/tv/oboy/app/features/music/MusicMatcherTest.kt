@@ -50,4 +50,23 @@ class MusicMatcherTest {
     fun theSameRecordingCodeAlwaysMatches() {
         assertTrue(matches(song("A", "B", isrc = "GBAYE0601498"), song("Something else", "C", isrc = "gbaye0601498")))
     }
+
+    @Test
+    fun searchesWithTheApostropheAndWithoutExtras() {
+        assertEquals("Don't Approach Me", MusicMatcher.searchTitle("Don't Approach Me (feat. Eminem)"))
+        assertEquals("Stay With Me", MusicMatcher.searchTitle("Stay With Me - Remastered"))
+        assertEquals("(What's the Story)", MusicMatcher.searchTitle("(What's the Story)"))
+        assertTrue(matches(song("Don't Approach Me (feat. Eminem)", "Xzibit", 277), song("Dont Approach Me", "Xzibit ft. Eminem", 278)))
+        assertTrue(!matches(song("Stay With Me", "Sam Smith"), song("Stay", "Sam Smith")))
+    }
+
+    @Test
+    fun readsFileLikeTitles() {
+        val wanted = song("Live Forever", "Oasis", 276)
+        assertTrue(matches(wanted, song("03 - Live Forever", "Oasis", 276)))
+        assertTrue(matches(wanted, song("Oasis - Live Forever", "Oasis")))
+        assertTrue(matches(wanted, song("03. Oasis - Live Forever", "")))
+        assertTrue(!matches(wanted, song("Oasis - Live Forever (Live)", "Oasis")))
+        assertTrue(!matches(song("Problems", "Jay-Z"), song("99 Problems", "Jay-Z")))
+    }
 }

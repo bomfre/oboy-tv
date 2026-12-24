@@ -48,7 +48,7 @@ internal fun LazyListScope.musicAddonsItem() {
             Text("Music addons", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.oboy.colors.textPrimary)
             Text(
                 if (addons.isEmpty()) "Paste a music addon's link in the box above. Addons made for Eclipse Music or BitChord work, except ones locked to those apps."
-                else "Songs are looked for from the top of this list down.",
+                else "The addon at the top is asked for a song first. Use the arrows to change the order.",
                 style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.oboy.colors.textMuted,
             )
             addons.forEachIndexed { index, addon -> MusicAddonCard(addon, first = index == 0, last = index == addons.lastIndex) }

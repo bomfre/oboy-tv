@@ -88,4 +88,34 @@ class MusicAddonProtocolTest {
         assertEquals(MusicTrack(CATALOGUE_SOURCE, "3135556", "Harder", "Daft Punk", "Discovery", 224, "https://c/1.jpg", artistId = "27", previewUrl = "https://p/1.mp3"), track)
         assertNull(track.forStorage().previewUrl)
     }
+
+    @Test
+    fun asksABusyAddonAgainButNotForever() {
+        assertEquals(5_000, MusicAddonProtocol.retryDelayMs(503, 5, 1))
+        assertEquals(15_000, MusicAddonProtocol.retryDelayMs(429, 600, 1))
+        assertEquals(4_000, MusicAddonProtocol.retryDelayMs(502, null, 2))
+        assertEquals(2_000, MusicAddonProtocol.retryDelayMs(null, null, 1))
+        assertEquals(null, MusicAddonProtocol.retryDelayMs(503, 5, 3))
+        assertEquals(null, MusicAddonProtocol.retryDelayMs(403, null, 1))
+    }
+
+    @Test
+    fun triesOtherQualitiesWhenThereIsNoLossless() {
+        val plain = MusicAddon(url = "https://a.example", id = "a", name = "A")
+        assertEquals(listOf("LOSSLESS", "HIGH"), MusicAddonProtocol.qualities(plain, MusicQuality.BEST))
+        val options = plain.copy(qualityOptions = listOf("flac", "320", "128").map { MusicQualityOption(it, it) })
+        assertEquals(listOf("flac", "320", "128"), MusicAddonProtocol.qualities(options, MusicQuality.BEST))
+        assertEquals(listOf("320", "128", "flac"), MusicAddonProtocol.qualities(options.copy(pickedQuality = "320"), MusicQuality.BEST))
+    }
+
+    @Test
+    fun tellsLosslessFromLossy() {
+        assertEquals(true, MusicAddonProtocol.isLossless("FLAC 16-bit 44.1 kHz"))
+        assertEquals(true, MusicAddonProtocol.isLossless("HI_RES"))
+        assertEquals(false, MusicAddonProtocol.isLossless("mp3 320kbps"))
+        assertEquals(false, MusicAddonProtocol.isLossless("AAC"))
+        assertEquals(null, MusicAddonProtocol.isLossless("Original"))
+        val plain = MusicAddon(url = "https://a.example", id = "a", name = "A")
+        assertEquals(listOf("LOSSLESS"), MusicAddonProtocol.qualities(plain, MusicQuality.LOSSLESS_ONLY))
+    }
 }

@@ -1,5 +1,7 @@
 package tv.oboy.app.features.music
 
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
@@ -13,6 +15,34 @@ import tv.oboy.app.features.addons.httpRequestRaw
 internal object MusicAddonProtocol {
     private const val MAX_BODY = 4 * 1024 * 1024
 
+    /** Like [getJson], but asks again when the addon is busy, still preparing the song or stumbling. */
+    suspend fun getJsonPatiently(url: String): JsonObject? {
+        var attempt = 1
+        while (true) {
+            try {
+                return getJson(url)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                val wait = retryDelayMs((e as? MusicAddonException)?.status, (e as? MusicAddonException)?.retryAfterSec, attempt) ?: throw e
+                delay(wait)
+                attempt++
+            }
+        }
+    }
+
+    /** How long to wait before asking again; null when asking again won't help. A null [status] is a lost connection. */
+    internal fun retryDelayMs(status: Int?, retryAfterSec: Int?, attempt: Int): Long? {
+        val tries = when (status) {
+            null, 429, 500, 502, 503, 504 -> 3
+            // Some addons also answer 401 when their own source is briefly busy.
+            401 -> 2
+            else -> 1
+        }
+        if (attempt >= tries) return null
+        return retryAfterSec?.let { it.coerceIn(1, 15) * 1000L } ?: (attempt * 2000L)
+    }
+
     /** Fetches JSON; null means the addon doesn't hold what was asked for. */
     suspend fun getJson(url: String): JsonObject? {
         val response = httpRequestRaw(
@@ -20,15 +50,18 @@ internal object MusicAddonProtocol {
             maxResponseBodyBytes = MAX_BODY,
         )
         if (response.status == 404) return null
+        val status = response.status
+        val retryAfter = response.headers.entries.firstOrNull { it.key.equals("Retry-After", true) }?.value?.trim()?.toIntOrNull()
         if (response.status == 401 || response.status == 403) {
             val challenge = response.headers.entries.firstOrNull { it.key.equals("WWW-Authenticate", true) }?.value.orEmpty()
             throw MusicAddonException(
                 if (challenge.contains("BitChord", ignoreCase = true)) ONLY_BITCHORD
                 else "This addon refused the request. It may need its own sign-in or only work in another app.",
+                status,
             )
         }
-        if (response.status == 429) throw MusicAddonException("This addon is getting too many requests. Try again in a minute.")
-        if (response.status !in 200..299) throw MusicAddonException("The addon answered with an error (${response.status}).")
+        if (response.status == 429) throw MusicAddonException("This addon is getting too many requests. Try again in a minute.", status, retryAfter)
+        if (response.status !in 200..299) throw MusicAddonException("The addon answered with an error ($status).", status, retryAfter)
         return runCatching { musicJson.parseToJsonElement(response.body) }.getOrNull() as? JsonObject
     }
 
@@ -83,18 +116,31 @@ internal object MusicAddonProtocol {
 
     /** What goes with every request: the addon's defaults, with the quality the person wants. */
     fun params(addon: MusicAddon, quality: MusicQuality): Map<String, String> {
-        val wanted = addon.pickedQuality ?: qualityValue(addon.qualityOptions.map { it.value }, quality)
-        return addon.defaults + ("quality" to wanted)
+        return addon.defaults + ("quality" to qualities(addon, quality).first())
+    }
+
+    /** The qualities to try for a song, the wanted one first: many songs don't exist in lossless. */
+    fun qualities(addon: MusicAddon, quality: MusicQuality): List<String> {
+        val options = addon.qualityOptions.map { it.value }
+        val wanted = addon.pickedQuality ?: qualityValue(options, quality)
+        if (addon.pickedQuality == null && quality == MusicQuality.LOSSLESS_ONLY) return listOf(wanted)
+        val others = if (options.isEmpty()) listOf(if (quality == MusicQuality.HIGH) "LOW" else "HIGH") else {
+            // Lower qualities before higher ones; addons list the best first or last, so both sides are tried.
+            val at = options.indexOf(wanted)
+            options.drop(at + 1) + options.take(at.coerceAtLeast(0)).reversed()
+        }
+        return (listOf(wanted) + others).distinct().take(3)
     }
 
     internal fun qualityValue(options: List<String>, quality: MusicQuality): String {
         if (options.isEmpty()) return when (quality) {
-            MusicQuality.BEST -> "LOSSLESS"
+            MusicQuality.BEST, MusicQuality.LOSSLESS_ONLY -> "LOSSLESS"
             MusicQuality.HIGH -> "HIGH"
             MusicQuality.DATA_SAVER -> "LOW"
         }
         val words = when (quality) {
-            MusicQuality.BEST -> return options.first()
+            MusicQuality.BEST, MusicQuality.LOSSLESS_ONLY ->
+                return options.firstOrNull { isLossless(it) == true } ?: options.first()
             MusicQuality.HIGH -> listOf("high", "320", "normal", "standard")
             MusicQuality.DATA_SAVER -> listOf("low", "96", "128", "min")
         }
@@ -150,6 +196,7 @@ internal object MusicAddonProtocol {
         return MusicStream(
             url = url, mimeType = mime, headers = headers, sourceName = addon.name,
             quality = describeQuality(o), addonId = addon.source,
+            lossless = isLossless(listOfNotNull(o.text("codec"), o.text("format"), describeQuality(o)).joinToString(" ")),
         )
     }
 
@@ -157,6 +204,14 @@ internal object MusicAddonProtocol {
         val value = o["encrypted"] as? JsonPrimitive ?: return false
         value.booleanOrNull?.let { return it }
         return value.content.lowercase() !in setOf("", "false", "none", "null", "0")
+    }
+
+    private val losslessWords = Regex("""\b(flac|alac|wav|aiff?|lossless|hi[- ]?res|master|dsd)\b""")
+    private val lossyWords = Regex("""\b(mp3|aac|m4a|ogg|vorbis|opus|lossy|high|low|normal|standard|(32|48|64|96|128|160|192|256|320)\s*k?(bps)?)\b""")
+
+    internal fun isLossless(description: String): Boolean? {
+        val text = description.lowercase().replace('_', ' ')
+        return if (losslessWords.containsMatchIn(text)) true else if (lossyWords.containsMatchIn(text)) false else null
     }
 
     internal fun describeQuality(o: JsonObject): String {
@@ -174,4 +229,4 @@ internal object MusicAddonProtocol {
     const val ONLY_BITCHORD = "This addon only works inside the BitChord app, so Oboy TV can't use it."
 }
 
-internal class MusicAddonException(message: String) : Exception(message)
+internal class MusicAddonException(message: String, val status: Int? = 0, val retryAfterSec: Int? = null) : Exception(message)

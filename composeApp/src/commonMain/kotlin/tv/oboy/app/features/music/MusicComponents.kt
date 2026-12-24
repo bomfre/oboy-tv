@@ -2,7 +2,6 @@ package tv.oboy.app.features.music
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -26,6 +25,8 @@ import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
+import androidx.compose.material.icons.rounded.LibraryAdd
+import androidx.compose.material.icons.rounded.LibraryAddCheck
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Person
@@ -128,13 +129,19 @@ internal fun MusicTrackRow(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun MusicItemCard(item: MusicItem, onClick: () -> Unit, icon: ImageVector? = null) {
     val tokens = MaterialTheme.oboy
     val artist = item.kind == MusicItemKind.ARTIST
     val width = if (artist) 112.dp else 140.dp
+    var menu by remember { mutableStateOf(false) }
+    // Only what comes from the catalogue or an addon has a menu; the person's own playlists have a page with theirs.
+    val hasMenu = item.canBeSaved && item.source != LOCAL_SOURCE
+    if (menu) MusicItemSheet(item, onOpen = onClick, onDismiss = { menu = false })
     Column(
-        Modifier.width(width).clip(RoundedCornerShape(topStart = 14.dp, topEnd = 14.dp)).clickable(onClick = onClick),
+        Modifier.width(width).clip(RoundedCornerShape(topStart = 14.dp, topEnd = 14.dp))
+            .combinedClickable(onClick = onClick, onLongClick = if (hasMenu) { { menu = true } } else null),
         horizontalAlignment = if (artist) Alignment.CenterHorizontally else Alignment.Start,
     ) {
         MusicArtwork(
@@ -228,8 +235,8 @@ internal fun MusicTrackSheet(track: MusicTrack, playlistId: String? = null, onDi
                 OboyBottomSheetActionRow(icon = Icons.AutoMirrored.Rounded.QueueMusic, title = "Add to queue", onClick = { act("Added to the queue") { MusicPlayer.addToQueue(track) } })
                 OboyBottomSheetActionRow(
                     icon = if (liked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
-                    title = if (liked) "Remove from Liked songs" else "Add to Liked songs",
-                    onClick = { act { MusicLibrary.toggleLike(track) } },
+                    title = if (liked) "Remove from Library" else "Add to Library",
+                    onClick = { act(if (liked) "Removed from Library" else "Added to Liked songs in Library") { MusicLibrary.toggleLike(track) } },
                 )
                 OboyBottomSheetActionRow(icon = Icons.AutoMirrored.Rounded.PlaylistAdd, title = "Add to playlist", onClick = { picking = true })
                 if (playlistId != null) {
@@ -249,6 +256,38 @@ internal fun MusicTrackSheet(track: MusicTrack, playlistId: String? = null, onDi
             }
         }
     }
+}
+
+/** What can be done with an album or playlist from the catalogue or an addon. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun MusicItemSheet(item: MusicItem, onOpen: () -> Unit, onDismiss: () -> Unit) {
+    val library by MusicLibrary.state.collectAsState()
+    val saved = library.isSaved(item)
+    OboyModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        Column(Modifier.padding(bottom = oboySafeBottomPadding(12.dp))) {
+            Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                MusicArtwork(item.artwork, 52.dp)
+                Column {
+                    Text(item.title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium)
+                    if (item.subtitle.isNotEmpty()) {
+                        Text(item.subtitle, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.oboy.colors.textMuted)
+                    }
+                }
+            }
+            OboyBottomSheetActionRow(
+                icon = if (saved) Icons.Rounded.LibraryAddCheck else Icons.Rounded.LibraryAdd,
+                title = if (saved) "Remove from Library" else "Add to Library",
+                onClick = { toggleSavedWithToast(item, saved); onDismiss() },
+            )
+            OboyBottomSheetActionRow(icon = Icons.AutoMirrored.Rounded.QueueMusic, title = "Open", onClick = { onDismiss(); onOpen() })
+        }
+    }
+}
+
+internal fun toggleSavedWithToast(item: MusicItem, saved: Boolean) {
+    MusicLibrary.toggleSaved(item)
+    OboyToastController.show(if (saved) "Removed from Library" else "Added to Library")
 }
 
 @Composable

@@ -35,6 +35,8 @@ internal class AndroidMusicEngine(
 ) : MusicEngine {
     private val main = Handler(Looper.getMainLooper())
     private val http = DefaultHttpDataSource.Factory().setAllowCrossProtocolRedirects(true)
+        // Lossless files from a small or far-away server can take much longer than the usual 8 seconds to begin.
+        .setConnectTimeoutMs(20_000).setReadTimeoutMs(45_000)
     private val player: ExoPlayer = ExoPlayer.Builder(context)
         .setMediaSourceFactory(DefaultMediaSourceFactory(DefaultDataSource.Factory(context, http)))
         .setAudioAttributes(

@@ -2,21 +2,31 @@ package tv.oboy.app.features.settings
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.Extension
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import tv.oboy.app.core.ui.OboyToastController
+import tv.oboy.app.core.ui.SourcePriorityList
+import tv.oboy.app.core.ui.SourcePriorityRow
+import tv.oboy.app.core.ui.movedInOrder
+import tv.oboy.app.core.ui.oboy
 import tv.oboy.app.features.music.MusicAddons
 import tv.oboy.app.features.music.MusicLibrary
 import tv.oboy.app.features.music.MusicPreferences
 import tv.oboy.app.features.music.MusicQuality
+import tv.oboy.app.features.music.MusicSearchSource
+import tv.oboy.app.features.music.musicSearchSources
+import tv.oboy.app.features.music.withSearchSource
 
 internal fun LazyListScope.musicSettingsContent(isTablet: Boolean, onAddonsClick: () -> Unit) {
     item(key = "music_settings") { MusicSettingsBody(isTablet, onAddonsClick) }
@@ -53,11 +63,60 @@ private fun MusicSettingsBody(isTablet: Boolean, onAddonsClick: () -> Unit) {
                 ) { on -> MusicPreferences.update { it.copy(playPreviews = on) } }
             }
         }
+        SettingsSection("Addon priority", isTablet) {
+            SettingsGroup(isTablet) {
+                if (addons.size < 2) {
+                    Text(
+                        "With two or more music addons, you choose here which one is asked for a song first.",
+                        Modifier.padding(16.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.oboy.colors.textMuted,
+                    )
+                } else {
+                    Text(
+                        "Every song is asked from number 1 first. If it can't play it, the next one is asked.",
+                        Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 4.dp),
+                        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.oboy.colors.textMuted,
+                    )
+                    SourcePriorityList(
+                        addons.map { SourcePriorityRow(it.url, it.name, "Switched off".takeUnless { _ -> it.enabled }, it.enabled) },
+                        onMove = MusicAddons::move, modifier = Modifier.padding(start = 16.dp, end = 8.dp, bottom = 8.dp),
+                    )
+                    SettingsGroupDivider(isTablet)
+                    SettingsSwitchRow(
+                        title = "Always use this order",
+                        description = "Off plays a song you found in one addon from that addon first",
+                        checked = settings.strictAddonOrder, isTablet = isTablet,
+                    ) { on -> MusicPreferences.update { it.copy(strictAddonOrder = on) } }
+                }
+            }
+        }
+        val sources = musicSearchSources(addons.filter { it.enabled }, settings)
+        if (sources.size > 1) SettingsSection("Search order", isTablet) {
+            SettingsGroup(isTablet) {
+                Text(
+                    "Results from number 1 are shown first. Switch one off to leave it out when you search everything.",
+                    Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 4.dp),
+                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.oboy.colors.textMuted,
+                )
+                SourcePriorityList(
+                    sources.map { SourcePriorityRow(it.key, it.name, enabled = it.included) },
+                    onMove = { key, by ->
+                        MusicPreferences.update { it.copy(searchOrder = movedInOrder(sources.map(MusicSearchSource::key), key, by)) }
+                    },
+                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
+                    onToggle = { key, on -> MusicPreferences.update { it.withSearchSource(key, on) } },
+                )
+            }
+        }
         SettingsSection("Playback", isTablet) {
             SettingsGroup(isTablet) {
                 SettingsChipRow(
                     title = "Sound quality",
-                    description = "Asked of every addon set to Automatic. Best uses the most data.",
+                    description = when (settings.quality) {
+                        MusicQuality.BEST -> "Plays lossless when an addon has it, and the next best quality when it doesn't"
+                        MusicQuality.LOSSLESS_ONLY -> "Skips songs that your addons only have in a lower quality"
+                        MusicQuality.HIGH -> "Good sound with less data than lossless"
+                        MusicQuality.DATA_SAVER -> "Uses the least data"
+                    } + ". An addon with its own quality picked on the Addons page keeps that.",
                     isTablet = isTablet,
                 ) {
                     MusicQuality.entries.forEach { q ->
