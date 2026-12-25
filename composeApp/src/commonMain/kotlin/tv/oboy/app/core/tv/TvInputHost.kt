@@ -35,8 +35,10 @@ internal object TvBringIntoView : BringIntoViewSpec {
     override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float {
         val spare = containerSize - size
         if (spare <= 0f) return if (offset > 0f || offset + size < containerSize) offset else 0f
-        val before = min(containerSize * 0.12f, spare / 2)
-        val after = min(containerSize * 0.18f, spare / 2)
+        // Something clicked with the mouse is in sight already: moving the page would only pull it away.
+        val room = if (RemoteHighlight.visible) 1f else 0f
+        val before = min(containerSize * 0.12f, spare / 2) * room
+        val after = min(containerSize * 0.18f, spare / 2) * room
         return when {
             offset < before -> offset - before
             offset + size > containerSize - after -> offset + size - (containerSize - after)
