@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import tv.oboy.app.core.tv.DeviceMode
 import kotlin.time.Clock
 
 enum class MusicRepeat { OFF, ALL, ONE }
@@ -59,6 +60,13 @@ object MusicPlayer : MusicEngineListener {
     fun play(tracks: List<MusicTrack>, startIndex: Int = 0, shuffle: Boolean = false) {
         if (tracks.isEmpty()) return
         val start = startIndex.coerceIn(tracks.indices)
+        // With a remote the small bar below a long list is hard to reach, so the full player opens by itself.
+        if (DeviceMode.isTv) {
+            MusicUi.openPlayer()
+            val now = _state.value
+            // OK on the song that is on already goes back to it rather than starting it again.
+            if (!shuffle && now.stream != null && now.track?.key == tracks[start].key && now.queue == tracks) return
+        }
         failures = 0
         unshuffled = if (shuffle) tracks else null
         val queue = if (shuffle) listOf(tracks[start]) + (tracks.filterIndexed { i, _ -> i != start }).shuffled() else tracks

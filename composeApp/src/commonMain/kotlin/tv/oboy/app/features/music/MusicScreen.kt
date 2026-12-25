@@ -284,8 +284,10 @@ private fun MusicItemPage(item: MusicItem, onTrackMenu: (MusicTrack) -> Unit) {
 private fun MusicDownloadedPage(onTrackMenu: (MusicTrack) -> Unit) {
     val downloads by DownloadsRepository.uiState.collectAsState()
     val tracks = remember(downloads) { downloads.completedItems.mapNotNull { it.musicTrack } }
+    val saved by MusicDownloads.state.collectAsState()
     MusicTracksPage(
-        localItem("downloaded", "Downloaded songs", tracks), tracks,
+        localItem("downloaded", "Downloads", tracks), tracks,
+        topSection = MusicSection("downloaded-items", "Albums and playlists", items = saved.items.map { it.item }).takeIf { !it.isEmpty },
         emptyText = "Songs you download show up here and play without the internet.", onTrackMenu = onTrackMenu,
         downloadable = true,
     )
@@ -338,6 +340,8 @@ private fun MusicTracksPage(
     item: MusicItem,
     tracks: List<MusicTrack>,
     sections: List<MusicSection> = emptyList(),
+    /** Shown above the songs. */
+    topSection: MusicSection? = null,
     status: MusicRows = MusicRows(),
     emptyText: String?,
     numbered: Boolean = false,
@@ -389,6 +393,10 @@ private fun MusicTracksPage(
             }
         }
         musicStatus(if (tracks.isEmpty()) status else MusicRows(sections = listOf(MusicSection("", ""))), emptyText, onRetry)
+        if (topSection != null) {
+            item(key = "page_top_section") { MusicSectionRow(topSection, player.track?.key, onTrackMenu) }
+            if (tracks.isNotEmpty()) item(key = "page_songs_title") { MusicSectionTitle("Songs") }
+        }
         itemsIndexed(tracks) { index, track ->
             MusicTrackRow(
                 track, current = track.key == player.track?.key, number = if (numbered) index + 1 else null,
