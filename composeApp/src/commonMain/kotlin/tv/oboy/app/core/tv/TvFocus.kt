@@ -3,7 +3,9 @@ package tv.oboy.app.core.tv
 import kotlinx.coroutines.launch
 import tv.oboy.app.features.player.PlayerKeyBridge
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.gestures.ScrollableState
@@ -175,7 +177,12 @@ object RemoteHighlight {
 private fun Modifier.desktopArrows(): Modifier {
     if (!PlayerKeyBridge.desktop) return this
     val focusManager = LocalFocusManager.current
-    return onKeyEvent { event ->
+    val input = LocalInputModeManager.current
+    // After a click Compose hides what is highlighted until it is told that keys are used again.
+    return onPreviewKeyEvent { event ->
+        if (event.type == KeyEventType.KeyDown && input.inputMode != InputMode.Keyboard) input.requestInputMode(InputMode.Keyboard)
+        false
+    }.onKeyEvent { event ->
         if (event.type != KeyEventType.KeyDown) return@onKeyEvent false
         val direction = when (event.key) {
             Key.DirectionLeft -> FocusDirection.Left

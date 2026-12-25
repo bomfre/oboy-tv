@@ -52,6 +52,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -63,6 +64,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import tv.oboy.app.core.tv.TvClockText
+import tv.oboy.app.core.tv.RemoteHighlight
 import tv.oboy.app.core.tv.TvEdge
 import tv.oboy.app.core.tv.TvKeyHint
 import tv.oboy.app.core.tv.TvPanel
@@ -112,11 +114,17 @@ internal fun TvMusicMain(
     if (naming) MusicNameDialog("New playlist", "", "Create", { naming = false }) { MusicLibrary.createPlaylist(it) }
     PlatformBackHandler(enabled = active && tab != TvMusicTab.HOME) { tab = TvMusicTab.HOME }
 
+    // The big panel arrives with the charts, above what is already there: the page starts with it in sight.
+    val featured = featured(rows, library)
+    var onPills by remember { mutableStateOf(false) }
+    LaunchedEffect(featured != null, tab) { if (listState.firstVisibleItemIndex <= 1) listState.scrollToItem(0) }
+    LaunchedEffect(onPills) { if (onPills) listState.animateScrollToItem(0) }
+
     val genres = rows.sections.filter { s -> s.items.isNotEmpty() && s.items.all { it.kind == MusicItemKind.GENRE } }
     Column(Modifier.fillMaxSize().padding(start = 12.dp, top = 16.dp)) {
         Row(
-            Modifier.fillMaxWidth().padding(start = 6.dp, end = TvEdge), verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            Modifier.fillMaxWidth().onFocusChanged { onPills = it.hasFocus && RemoteHighlight.visible }.padding(start = 6.dp, end = TvEdge),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             TvMusicTab.entries.forEach { t -> TvPill(t.label, { tab = t }, icon = t.icon, selected = tab == t) }
             Spacer(Modifier.weight(1f))
@@ -129,7 +137,6 @@ internal fun TvMusicMain(
         LazyColumn(Modifier.weight(1f).fillMaxWidth(), listState, contentPadding = PaddingValues(bottom = 90.dp)) {
             when (tab) {
                 TvMusicTab.HOME -> {
-                    val featured = featured(rows, library)
                     if (featured != null) item(key = "featured") { Featured(featured, onTrackMenu) }
                     if (addons.none { it.enabled }) item(key = "addon") { AddonNote(settings.playPreviews && settings.showCatalogue, onAddonsClick) }
                     if (library.recent.isNotEmpty()) section(MusicSection("recent", "Recently played", tracks = library.recent), "Your music", player.track?.key, onTrackMenu)

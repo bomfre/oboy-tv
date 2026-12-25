@@ -313,7 +313,7 @@ private fun MultiviewTile(channel: LiveChannel, number: Int, withSound: Boolean,
     Box(
         Modifier.fillMaxSize()
             .background(Color.Black, RoundedCornerShape(8.dp))
-            .border(if (withSound) 2.dp else 1.dp, if (withSound) Color.White else Color.White.copy(alpha = 0.15f), RoundedCornerShape(8.dp)),
+            .border(if (withSound) 2.dp else 1.dp, if (withSound) Color.White.copy(alpha = if (DeviceMode.usesRemote) 0.5f else 1f) else Color.White.copy(alpha = 0.15f), RoundedCornerShape(8.dp)),
     ) {
         when (val r = resolved) {
             null -> Unit

@@ -76,6 +76,8 @@ import tv.oboy.app.features.iptv.LiveChannel
 import tv.oboy.app.features.iptv.LivePreview
 import tv.oboy.app.features.iptv.LivePreviewGate
 import tv.oboy.app.features.iptv.LiveTvPlayback
+import tv.oboy.app.features.iptv.LiveGuide
+import tv.oboy.app.features.iptv.LiveProgramme
 import tv.oboy.app.features.iptv.LiveTvRepository
 import tv.oboy.app.features.multiview.Multiview
 
@@ -214,7 +216,7 @@ internal fun TvSportsScreen(onBack: () -> Unit) {
                         }
                     }
                     if (tab == TvSportsTab.NETWORKS) {
-                        (playing?.channel ?: lookingAt)?.let { TvRowTitle(it.name) }
+                        (playing?.channel ?: lookingAt)?.let { OnChannel(it, live.gamesOn[LiveTvRepository.favouriteKey(it)]?.title) }
                     } else if (shown != null) {
                         ScoreCard(shown, settings.hideScores)
                         WhereToWatch(shown, onChannels[shown.key].orEmpty(), playing?.channel)
@@ -375,6 +377,31 @@ private fun WhereToWatch(e: SportEvent, quick: List<LiveChannel>, playing: LiveC
             if (more.isNotEmpty()) Text(
                 "Also on " + more.take(3).joinToString { it.name }, style = MaterialTheme.typography.bodySmall, color = tokens.colors.textMuted, maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
+        }
+    }
+}
+
+/** What the highlighted channel shows now and next, under its picture. */
+@Composable
+private fun OnChannel(channel: LiveChannel, game: String?) {
+    val tokens = MaterialTheme.oboy
+    val guide by produceState(emptyList<LiveProgramme>(), channel.id) {
+        value = emptyList()
+        delay(200)
+        if (LiveGuide.supports(channel)) value = LiveGuide.nowNext(channel)
+    }
+    val now = guide.firstOrNull()
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        TvRowTitle(channel.name)
+        game?.let { Text(it, style = MaterialTheme.typography.labelLarge, color = tokens.colors.accent, maxLines = 2, overflow = TextOverflow.Ellipsis) }
+        now?.let {
+            Text(it.title, style = MaterialTheme.typography.titleSmall, color = tokens.colors.textPrimary, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            it.description?.takeIf(String::isNotBlank)?.let { text ->
+                Text(text, style = MaterialTheme.typography.bodySmall, color = tokens.colors.textSecondary, maxLines = 4, overflow = TextOverflow.Ellipsis)
+            }
+        }
+        guide.getOrNull(1)?.let {
+            Text("Next: ${it.title}", style = MaterialTheme.typography.labelMedium, color = tokens.colors.textMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }

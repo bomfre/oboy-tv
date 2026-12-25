@@ -51,7 +51,7 @@ jobs:
           mkdir -p ~/.android; [ -f ~/.android/adbkey ] || $ANDROID_HOME/platform-tools/adb keygen ~/.android/adbkey; $ANDROID_HOME/platform-tools/adb start-server
           nohup $ANDROID_HOME/emulator/emulator -avd tv -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 3072 > emu.log 2>&1 &
           export PATH=$PATH:$ANDROID_HOME/platform-tools
-          timeout 420 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done' || (tail -30 emu.log; exit 1)
+          timeout 420 bash -c 'until [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d "\r")" = 1 ]; do sleep 3; done' || (tail -30 emu.log; exit 1)
           sleep 15; adb install tv.apk
       - name: Drive
         run: export PATH=$PATH:$ANDROID_HOME/platform-tools; pip install pillow > /dev/null; (cd .github/tv; nohup python3 server.py > /dev/null 2>&1 &); sleep 2; adb reverse tcp:8099 tcp:8099; python3 .github/tv/drive.py

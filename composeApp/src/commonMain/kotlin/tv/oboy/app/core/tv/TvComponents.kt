@@ -2,6 +2,7 @@ package tv.oboy.app.core.tv
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -20,6 +21,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
@@ -168,6 +170,8 @@ internal fun TvPill(
     Row(
         modifier
             .height(32.dp)
+            // The accent can be white too, so the ring tells the highlight from the chosen one.
+            .tvFocusRing(source, CircleShape)
             .clip(CircleShape)
             .background(background)
             .hoverable(source)
@@ -227,5 +231,7 @@ internal fun TvType(content: @Composable () -> Unit) {
             labelSmall = now.labelSmall.copy(fontFamily = family),
         )
     }
-    MaterialTheme(typography = all, content = content)
+    // MaterialTheme brings its own press effect, which would replace the remote's highlight.
+    val highlight = LocalIndication.current
+    MaterialTheme(typography = all) { CompositionLocalProvider(LocalIndication provides highlight, content = content) }
 }

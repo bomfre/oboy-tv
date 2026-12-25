@@ -77,6 +77,12 @@ fun MusicScreen(
     onAddonsClick: () -> Unit = {},
     onSettingsClick: () -> Unit = {},
 ) {
+    if (usesTvInterface()) TvType { MusicPages(modifier, scrollToTopRequests, onAddonsClick, onSettingsClick) }
+    else MusicPages(modifier, scrollToTopRequests, onAddonsClick, onSettingsClick)
+}
+
+@Composable
+private fun MusicPages(modifier: Modifier, scrollToTopRequests: Flow<Unit>, onAddonsClick: () -> Unit, onSettingsClick: () -> Unit) {
     val pages by MusicHome.pages.collectAsState()
     val active = LocalScreenActive.current
     val saved = rememberSaveableStateHolder()
@@ -95,7 +101,7 @@ fun MusicScreen(
         when (val page = pages.lastOrNull()) {
             // Kept, so that coming back from an album shows the same search.
             null -> saved.SaveableStateProvider("main") {
-                if (usesTvInterface()) TvType { TvMusicMain(listState, onAddonsClick, onSettingsClick, onTrackMenu = { menuTrack = it }) }
+                if (usesTvInterface()) TvMusicMain(listState, onAddonsClick, onSettingsClick, onTrackMenu = { menuTrack = it })
                 else MusicMain(listState, onAddonsClick, onSettingsClick, onTrackMenu = { menuTrack = it })
             }
             else -> saved.SaveableStateProvider("${pages.size}:$page") {
