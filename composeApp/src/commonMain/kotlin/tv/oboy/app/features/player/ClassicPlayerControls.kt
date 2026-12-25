@@ -309,7 +309,7 @@ internal fun PlayerScreenRuntime.ClassicPlayerControls(
         )
         Column(Modifier.fillMaxSize().padding(start = 32.dp, end = 32.dp, top = 20.dp, bottom = 24.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                if (!tv.oboy.app.core.tv.DeviceMode.isTv) ClassicButton(Icons.AutoMirrored.Rounded.ArrowBack, "Back", onClick = {
+                ClassicButton(Icons.AutoMirrored.Rounded.ArrowBack, "Back", onClick = {
                     flushWatchProgress()
                     args.onBack()
                 })

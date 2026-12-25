@@ -344,7 +344,6 @@ fun LibraryScreen(
     }.collectAsStateWithLifecycle(emptyList())
     var menuTrack by remember { mutableStateOf<tv.oboy.app.features.music.MusicTrack?>(null) }
     var namingPlaylist by remember { mutableStateOf(false) }
-    val downloadedMusic by tv.oboy.app.features.music.MusicDownloads.state.collectAsStateWithLifecycle()
     val downloadedSongs = remember(downloadsUiState) { downloadsUiState.completedItems.mapNotNull { it.musicTrack } }
     menuTrack?.let { tv.oboy.app.features.music.MusicTrackSheet(it, onDismiss = { menuTrack = null }) }
     if (namingPlaylist) {
@@ -452,7 +451,7 @@ fun LibraryScreen(
             }
 
             if (sourceMode == LibraryViewMode.Music) {
-                libraryMusic(musicLibrary, downloadedSongs, downloadedMusic.items.map { it.item }, playingTrackKey, onTrackMenu = { menuTrack = it }, onNewPlaylist = { namingPlaylist = true })
+                libraryMusic(musicLibrary, downloadedSongs, playingTrackKey, onTrackMenu = { menuTrack = it }, onNewPlaylist = { namingPlaylist = true })
                 items(addonMusicRows, key = { "music-addon:${it.key}" }) { section ->
                     HomeCatalogRowSection(
                         section = section,

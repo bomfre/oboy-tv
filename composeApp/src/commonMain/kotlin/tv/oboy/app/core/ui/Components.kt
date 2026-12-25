@@ -288,10 +288,11 @@ fun OboyBackButton(
     buttonSize: Dp = OboyTokens.Space.s40,
     iconSize: Dp = OboyTokens.Icon.md,
     contentDescription: String = stringResource(Res.string.action_back),
+    /** Whether it also shows on a TV, where the remote has its own Back button. */
+    onTv: Boolean = false,
 ) {
     if (LocalUseNativeNavigation.current && !LocalNativeNavigationBarHidden.current) return
-    // A remote has its own Back button.
-    if (DeviceMode.isTv) return
+    if (DeviceMode.isTv && !onTv) return
 
     Box(
         modifier = modifier

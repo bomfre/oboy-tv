@@ -15,6 +15,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.LiveTv
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.PlayCircle
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
@@ -208,7 +209,8 @@ internal fun MainTabsDestination(
         ) { innerPadding ->
             Box(modifier = Modifier.fillMaxSize()) {
                 val musicState by MusicPlayer.state.collectAsStateWithLifecycle()
-                val musicBarHeight = if (musicState.track != null) MusicMiniPlayerHeight else 0.dp
+                val musicOn = musicState.track != null
+                val musicBarHeight = if (musicOn) MusicMiniPlayerHeight else 0.dp
                 val tabBarOverlay = if (useNativeBottomTabs) 49.dp else if (!isTabletLayout && navStyle != NavBarStyle.CLASSIC) 72.dp else 0.dp
                 CompositionLocalProvider(
                     LocalOboyBottomNavigationOverlayPadding provides tabBarOverlay + musicBarHeight,
@@ -266,7 +268,22 @@ internal fun MainTabsDestination(
                         tv.oboy.app.core.tv.SideMenuItem(stringResource(Res.string.compose_nav_search), selectedTab == AppScreenTab.Search, { select(AppScreenTab.Search) }, drawable = Res.drawable.sidebar_search),
                         tv.oboy.app.core.tv.SideMenuItem(stringResource(Res.string.compose_nav_library), selectedTab == AppScreenTab.Library, { select(AppScreenTab.Library) }, drawable = Res.drawable.sidebar_library),
                     )
-                    val railItems = if (freboyRail) {
+                    // The way back to the music from anywhere: the bar below the page is far away with a remote.
+                    val nowPlaying = if (tv.oboy.app.core.tv.DeviceMode.isTv && musicOn) {
+                        listOf(
+                            tv.oboy.app.core.tv.SideMenuItem(
+                                "Now playing", false,
+                                {
+                                    tv.oboy.app.features.music.MusicUi.openPlayer()
+                                    sideMenu.close()
+                                },
+                                icon = androidx.compose.material.icons.Icons.Filled.PlayCircle,
+                            ),
+                        )
+                    } else {
+                        emptyList()
+                    }
+                    val railItems = nowPlaying + if (freboyRail) {
                         menuItems + tv.oboy.app.core.tv.SideMenuItem(
                             "Sports", false, { tv.oboy.app.features.sports.SportsOverlay.open() },
                             icon = androidx.compose.material.icons.Icons.Filled.EmojiEvents,
