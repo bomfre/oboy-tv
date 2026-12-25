@@ -5,6 +5,7 @@ import androidx.compose.foundation.Indication
 import androidx.compose.runtime.Composable
 import androidx.compose.foundation.IndicationNodeFactory
 import androidx.compose.foundation.interaction.FocusInteraction
+import androidx.compose.foundation.interaction.HoverInteraction
 import androidx.compose.foundation.interaction.InteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.ui.Modifier
@@ -42,21 +43,25 @@ private object TvRoundFocusIndication : IndicationNodeFactory {
 
 /** The press effect for big round buttons: the usual one, or a round highlight on a TV. */
 @Composable
-fun roundIndication(): Indication = if (DeviceMode.isTv) TvRoundFocusIndication else LocalIndication.current
+fun roundIndication(): Indication = if (DeviceMode.usesRemote) TvRoundFocusIndication else LocalIndication.current
 
 private class TvFocusNode(private val source: InteractionSource, private val round: Boolean = false) : Modifier.Node(), DrawModifierNode {
     private var focusCount = 0
     private var pressed = false
+    private var hovered = false
 
     override fun onAttach() {
         focusCount = 0
         pressed = false
+        hovered = false
         coroutineScope.launch {
             source.interactions.collect { interaction ->
                 when (interaction) {
                     is FocusInteraction.Focus -> focusCount++
                     is FocusInteraction.Unfocus -> focusCount = (focusCount - 1).coerceAtLeast(0)
                     is PressInteraction.Press -> pressed = true
+                    is HoverInteraction.Enter -> hovered = true
+                    is HoverInteraction.Exit -> hovered = false
                     is PressInteraction.Release, is PressInteraction.Cancel -> pressed = false
                 }
                 invalidateDraw()
@@ -67,7 +72,8 @@ private class TvFocusNode(private val source: InteractionSource, private val rou
     override fun ContentDrawScope.draw() {
         drawContent()
         if (pressed) drawRect(Color.White.copy(alpha = 0.16f))
-        if (focusCount == 0) return
+        else if (hovered && !RemoteHighlight.visible) drawRect(Color.White.copy(alpha = 0.07f))
+        if (focusCount == 0 || !RemoteHighlight.visible) return
         val stroke = 3.dp.toPx()
         val line = 2.dp.toPx()
         // Small things are pills and circles; larger ones are cards and rows.

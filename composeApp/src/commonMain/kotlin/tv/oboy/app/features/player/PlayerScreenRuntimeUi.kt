@@ -991,6 +991,8 @@ internal fun PlayerScreenRuntime.handlePlayerKey(event: androidx.compose.ui.inpu
             else -> handleMediaKey(event.key)
         }
     }
+    // A controller or the arrow keys pick something in an open panel.
+    if (tv.oboy.app.core.tv.DeviceMode.usesRemote && isPanelOpen) return false
     val ctrl = event.isCtrlPressed || event.isMetaPressed
     if (ctrl && isLive && (event.key == Key.DirectionUp || event.key == Key.DirectionDown)) {
         tv.oboy.app.features.iptv.LiveTvPlayback.zap(if (event.key == Key.DirectionUp) -1 else 1)

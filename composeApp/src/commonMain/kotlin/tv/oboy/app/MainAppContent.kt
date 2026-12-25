@@ -1759,6 +1759,7 @@ internal fun MainAppContent(
                             }
                         },
                         onAddProfileRequested = onSwitchProfile,
+                        onExitClick = { showExitConfirmation = true },
                     )
                 }
                 entry<DetailRoute> { route ->

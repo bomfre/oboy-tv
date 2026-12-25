@@ -1,6 +1,7 @@
 package tv.oboy.app.core.tv
 
 import kotlinx.coroutines.launch
+import tv.oboy.app.features.player.PlayerKeyBridge
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.foundation.focusable
@@ -90,13 +91,12 @@ fun TvFocusKeeper(
     settles: Boolean = false,
     content: @Composable BoxScope.() -> Unit,
 ) {
-    if (!DeviceMode.isTv) {
-        Box(modifier, propagateMinConstraints = propagateMinConstraints, content = content)
-        return
-    }
+    // One place for the content whether or not a remote is used, so switching to the TV interface on a
+    // computer keeps the page that is open.
+    val on = DeviceMode.usesRemote
     val parentLayer = LocalTvLayer.current
     val myLayer = remember(layer, parentLayer) { if (layer) Any() else parentLayer }
-    if (layer) {
+    if (on && layer) {
         DisposableEffect(myLayer) {
             myLayer?.let(TvLayers.stack::add)
             onDispose { myLayer?.let(TvLayers.stack::remove) }
@@ -105,7 +105,7 @@ fun TvFocusKeeper(
     val mayFocus = (layer || LocalTvActive.current) && active
     var focusInside by remember { mutableStateOf(false) }
     val onTop = TvLayers.stack.lastOrNull() == myLayer
-    LaunchedEffect(mayFocus, onTop, focusInside) {
+    if (on) LaunchedEffect(mayFocus, onTop, focusInside) {
         if (!mayFocus || !onTop || focusInside) return@LaunchedEffect
         // Lists put their items in place a frame after the page itself.
         repeat(2) { withFrameNanos { } }
@@ -119,8 +119,8 @@ fun TvFocusKeeper(
             wait = (wait * 2).coerceAtMost(1000L)
         }
     }
-    var settled by rememberSaveable { mutableStateOf(!settles) }
-    LaunchedEffect(mayFocus, onTop, settled) {
+    var settled by if (on) rememberSaveable { mutableStateOf(!settles) } else remember { mutableStateOf(true) }
+    if (on) LaunchedEffect(mayFocus, onTop, settled) {
         if (settled || !mayFocus || !onTop) return@LaunchedEffect
         repeat(SETTLE_CHECKS) {
             delay(SETTLE_EVERY_MS)
@@ -129,7 +129,8 @@ fun TvFocusKeeper(
         settled = true
     }
     Box(
-        modifier
+        if (!on) modifier else modifier
+            .then(if (parentLayer == null || layer) Modifier.desktopArrows() else Modifier)
             .onPreviewKeyEvent { settled = true; false }
             .onFocusChanged { focusInside = it.hasFocus }
             .focusRequester(requester)
@@ -145,7 +146,7 @@ fun TvFocusKeeper(
 /** Puts the highlight on [content] once when it appears, without keeping it there. */
 @Composable
 fun TvInitialFocus(content: @Composable () -> Unit) {
-    if (!DeviceMode.isTv) {
+    if (!DeviceMode.usesRemote) {
         content()
         return
     }
@@ -157,7 +158,34 @@ fun TvInitialFocus(content: @Composable () -> Unit) {
             delay(60)
         }
     }
-    Box(Modifier.focusRequester(requester).focusGroup()) { content() }
+    Box(Modifier.desktopArrows().focusRequester(requester).focusGroup()) { content() }
+}
+
+/** Whether the highlight shows on a computer: from the first arrow key until the mouse moves. */
+object RemoteHighlight {
+    var onDesktop by mutableStateOf(false)
+        private set
+    val visible: Boolean get() = DeviceMode.isTv || onDesktop
+    fun keyUsed() { if (DeviceMode.remoteOnDesktop) onDesktop = true }
+    fun mouseUsed() { onDesktop = false }
+}
+
+/** Android moves the highlight with the arrows by itself; on a computer only Tab does, so it is done here. */
+@Composable
+private fun Modifier.desktopArrows(): Modifier {
+    if (!PlayerKeyBridge.desktop) return this
+    val focusManager = LocalFocusManager.current
+    return onKeyEvent { event ->
+        if (event.type != KeyEventType.KeyDown) return@onKeyEvent false
+        val direction = when (event.key) {
+            Key.DirectionLeft -> FocusDirection.Left
+            Key.DirectionRight -> FocusDirection.Right
+            Key.DirectionUp -> FocusDirection.Up
+            Key.DirectionDown -> FocusDirection.Down
+            else -> return@onKeyEvent false
+        }
+        focusManager.moveFocus(direction)
+    }
 }
 
 /**
@@ -184,7 +212,7 @@ class TvSidePane {
 
 /** For the container of a [TvSidePane]. Its entries must be direct clickable descendants. */
 fun Modifier.tvSidePane(pane: TvSidePane, onRight: () -> Unit): Modifier =
-    if (!DeviceMode.isTv) this
+    if (!DeviceMode.usesRemote) this
     else this
         .onFocusChanged { if (!it.hasFocus) pane.close() }
         .onKeyEvent { event ->
@@ -203,7 +231,7 @@ fun Modifier.tvSidePane(pane: TvSidePane, onRight: () -> Unit): Modifier =
 
 /** For every entry of a [TvSidePane]; the [selected] one gets the highlight when the pane opens. */
 fun Modifier.tvSidePaneEntry(pane: TvSidePane, selected: Boolean): Modifier =
-    if (!DeviceMode.isTv) this
+    if (!DeviceMode.usesRemote) this
     else this
         .then(if (selected) Modifier.focusRequester(pane.requester) else Modifier)
         // Set here too: a scrolling column in between hides the pane's own setting from its entries.
@@ -211,7 +239,7 @@ fun Modifier.tvSidePaneEntry(pane: TvSidePane, selected: Boolean): Modifier =
 
 /** For the page beside a pane: Left moves within the page first, then calls [openPane]. */
 fun Modifier.tvLeftOpens(focusManager: FocusManager, openPane: () -> Boolean): Modifier =
-    if (!DeviceMode.isTv) this
+    if (!DeviceMode.usesRemote) this
     else onKeyEvent { event ->
         if (event.key != Key.DirectionLeft || event.type != KeyEventType.KeyDown) return@onKeyEvent false
         focusManager.moveFocus(FocusDirection.Left) || openPane()
@@ -220,9 +248,9 @@ fun Modifier.tvLeftOpens(focusManager: FocusManager, openPane: () -> Boolean): M
 /** Bright outline around a button, chip or switch while the remote is on it. */
 @Composable
 fun Modifier.tvFocusRing(source: InteractionSource, shape: Shape): Modifier {
-    if (!DeviceMode.isTv) return this
+    if (!DeviceMode.usesRemote) return this
     val focused by source.collectIsFocusedAsState()
-    if (!focused) return this
+    if (!focused || !RemoteHighlight.visible) return this
     return drawWithContent {
         drawContent()
         // A small gap keeps the outline visible around a button that is white itself.
@@ -238,7 +266,7 @@ fun Modifier.tvFocusRing(source: InteractionSource, shape: Shape): Modifier {
 @Composable
 fun Modifier.tvFocusGrow(source: InteractionSource): Modifier {
     val focused by source.collectIsFocusedAsState()
-    val scale by animateFloatAsState(if (focused) 1.07f else 1f, label = "tvFocusGrow")
+    val scale by animateFloatAsState(if (focused && RemoteHighlight.visible) 1.07f else 1f, label = "tvFocusGrow")
     return zIndex(if (focused) 1f else 0f).graphicsLayer {
         scaleX = scale
         scaleY = scale
@@ -246,13 +274,13 @@ fun Modifier.tvFocusGrow(source: InteractionSource): Modifier {
 }
 
 /** Back buttons on screen: the remote has its own Back key, so the highlight skips them. */
-fun Modifier.tvSkipFocus(): Modifier = if (DeviceMode.isTv) focusProperties { canFocus = false } else this
+fun Modifier.tvSkipFocus(): Modifier = if (DeviceMode.usesRemote) focusProperties { canFocus = false } else this
 
 /** Brings back the last highlighted item when the remote returns to a list. */
-fun Modifier.tvRemembersFocus(): Modifier = if (DeviceMode.isTv) focusRestorer() else this
+fun Modifier.tvRemembersFocus(): Modifier = if (DeviceMode.usesRemote) focusRestorer() else this
 
 /** How to open the extra options of something: "Hold OK on" with a remote, "Long-press" elsewhere. */
-val holdHint: String get() = if (DeviceMode.isTv) "Hold OK on" else "Long-press"
+val holdHint: String get() = if (DeviceMode.usesRemote) "Hold OK on" else "Long-press"
 
 /**
  * For a sheet or page of plain text: Up and Down scroll it once there is nothing more to highlight
@@ -260,7 +288,7 @@ val holdHint: String get() = if (DeviceMode.isTv) "Hold OK on" else "Long-press"
  */
 @Composable
 fun Modifier.tvScrollKeys(state: ScrollableState, alone: Boolean): Modifier {
-    if (!DeviceMode.isTv) return this
+    if (!DeviceMode.usesRemote) return this
     val focusManager = LocalFocusManager.current
     val scope = rememberCoroutineScope()
     return onKeyEvent { event ->
@@ -281,7 +309,7 @@ fun Modifier.tvScrollKeys(state: ScrollableState, alone: Boolean): Modifier {
 /** For a dialog with one long text and a button: Up and Down scroll the text, the highlight stays put. */
 @Composable
 fun Modifier.tvArrowsScroll(state: ScrollableState): Modifier {
-    if (!DeviceMode.isTv) return this
+    if (!DeviceMode.usesRemote) return this
     val scope = rememberCoroutineScope()
     return onPreviewKeyEvent { event ->
         val by = when (event.key) {
@@ -296,7 +324,7 @@ fun Modifier.tvArrowsScroll(state: ScrollableState): Modifier {
 
 /** For things that draw no press effect of their own: none elsewhere, the highlight on a TV. */
 @Composable
-fun tvOnlyIndication(): Indication? = if (DeviceMode.isTv) LocalIndication.current else null
+fun tvOnlyIndication(): Indication? = if (DeviceMode.usesRemote) LocalIndication.current else null
 
 private const val SETTLE_EVERY_MS = 300L
 private const val SETTLE_CHECKS = 50

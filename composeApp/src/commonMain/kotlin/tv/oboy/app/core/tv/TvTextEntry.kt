@@ -34,7 +34,7 @@ import kotlinx.coroutines.flow.collectLatest
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
 internal fun TvTextEntry(source: InteractionSource, field: @Composable (Modifier) -> Unit) {
-    if (!DeviceMode.isTv) {
+    if (!DeviceMode.usesRemote) {
         field(Modifier)
         return
     }
@@ -47,6 +47,9 @@ internal fun TvTextEntry(source: InteractionSource, field: @Composable (Modifier
         if (!focused) {
             typing = false
             okDown = false
+        } else if (DeviceMode.remoteOnDesktop && !RemoteHighlight.visible) {
+            // Clicked with the mouse: type right away, as in any other app.
+            typing = true
         }
     }
     LaunchedEffect(typing) {
@@ -72,6 +75,8 @@ internal fun TvTextEntry(source: InteractionSource, field: @Composable (Modifier
                     else -> null
                 }
                 when {
+                    // A computer's keyboard has a cursor to move.
+                    typing && DeviceMode.remoteOnDesktop && (event.key == Key.DirectionLeft || event.key == Key.DirectionRight) -> false
                     direction != null -> {
                         if (down) {
                             typing = false

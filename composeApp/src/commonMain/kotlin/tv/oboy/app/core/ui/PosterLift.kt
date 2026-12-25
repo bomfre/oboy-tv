@@ -80,7 +80,7 @@ internal fun Modifier.posterCardClickable(
     val onPosterClickAnchor = LocalPosterClickAnchor.current
     val interactionSource = remember { MutableInteractionSource() }
     val posterModifier = Modifier
-        .then(if (DeviceMode.isTv) Modifier.tvFocusGrow(interactionSource) else Modifier)
+        .then(if (DeviceMode.usesRemote) Modifier.tvFocusGrow(interactionSource) else Modifier)
         .drawWithContent {
             source.layer.record { this@drawWithContent.drawContent() }
             if (!source.isLifted) drawLayer(source.layer)
@@ -100,7 +100,7 @@ internal fun Modifier.posterCardClickable(
         .combinedClickable(
             interactionSource = interactionSource,
             // The lift animation replaces the press effect, but a remote still needs to see where it is.
-            indication = if (onPosterClickAnchor == null || DeviceMode.isTv) LocalIndication.current else null,
+            indication = if (onPosterClickAnchor == null || DeviceMode.usesRemote) LocalIndication.current else null,
             onClick = {
                 if (onClick != null) {
                     source.bounds?.let { bounds ->

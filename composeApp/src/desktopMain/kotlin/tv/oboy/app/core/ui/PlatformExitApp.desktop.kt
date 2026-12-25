@@ -1,3 +1,8 @@
 package tv.oboy.app.core.ui
 
-actual fun platformExitApp() = Unit
+/** Set by the window, so that closing from inside the app is the same as closing the window. */
+var desktopExit: (() -> Unit)? = null
+
+actual fun platformExitApp() {
+    desktopExit?.invoke()
+}

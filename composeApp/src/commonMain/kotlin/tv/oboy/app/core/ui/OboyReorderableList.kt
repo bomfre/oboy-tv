@@ -165,7 +165,7 @@ fun ReorderableCollectionItemScope.OboyDragHandle(
                 hapticFeedback.performHapticFeedback(HapticFeedbackType.TextHandleMove)
             },
         ),
-        onClick = { if (DeviceMode.isTv) moving = !moving },
+        onClick = { if (DeviceMode.usesRemote) moving = !moving },
     ) {
         Icon(
             imageVector = if (moving) Icons.Rounded.UnfoldMore else Icons.Rounded.Menu,

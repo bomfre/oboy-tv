@@ -58,6 +58,8 @@ class SideMenuItem(
     val onClick: () -> Unit,
     val icon: ImageVector? = null,
     val drawable: DrawableResource? = null,
+    /** Shown instead of an icon: the first letter of a profile. */
+    val letter: String? = null,
 )
 
 /**

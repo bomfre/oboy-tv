@@ -148,6 +148,11 @@ fun LiveTvScreen(
     val state by LiveTvRepository.state.collectAsState()
     val servers by ServerRepository.uiState.collectAsState()
     LaunchedEffect(servers.revision, servers.connections.size) { LiveTvRepository.refresh() }
+    // Without any playlist there is nothing to lay out: the page below asks for one.
+    if (tv.oboy.app.core.tv.usesTvInterface() && (state.sources.isNotEmpty() || state.loading)) {
+        TvLiveScreen(modifier)
+        return
+    }
     var searching by remember { mutableStateOf(false) }
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     var importMessage by remember { mutableStateOf<String?>(null) }
@@ -495,7 +500,7 @@ private fun CategoryEntry(
 /** A whole category at once: pin it to the Library, or put all its channels in Favourites or a folder. */
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
-private fun CategorySheet(group: String, state: LiveTvUiState, onDismiss: () -> Unit) {
+internal fun CategorySheet(group: String, state: LiveTvUiState, onDismiss: () -> Unit) {
     val count = state.categories.firstOrNull { it.first == group }?.second ?: LiveTvRepository.channelsInCategory(group).size
     var done by remember { mutableStateOf<String?>(null) }
     tv.oboy.app.core.ui.controls.ModalBottomSheet(
@@ -751,7 +756,7 @@ private fun ChannelTile(ch: LiveChannel, favourite: Boolean, onGuide: () -> Unit
 }
 
 @Composable
-private fun ChannelLogo(ch: LiveChannel, modifier: Modifier) {
+internal fun ChannelLogo(ch: LiveChannel, modifier: Modifier) {
     Box(
         modifier.clip(RoundedCornerShape(10.dp)).background(MaterialTheme.colorScheme.surface.copy(alpha = 0.6f)),
         contentAlignment = Alignment.Center,
@@ -822,7 +827,7 @@ private fun clock(epochSec: Long): String {
 /** A channel's guide for today: tap the live programme to watch, tap a past one to replay it (catch-up). */
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
-private fun GuideSheet(ch: LiveChannel, onDismiss: () -> Unit) {
+internal fun GuideSheet(ch: LiveChannel, onDismiss: () -> Unit) {
     val favourites by LiveTvRepository.state.collectAsState()
     val favourite = LiveTvRepository.favouriteKey(ch) in favourites.favourites
     var loading by remember { mutableStateOf(true) }

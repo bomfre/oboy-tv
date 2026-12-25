@@ -104,10 +104,7 @@ internal fun AppEnvironment(content: @Composable () -> Unit) {
     val customThemeColors by ThemeSettingsRepository.customThemeColors.collectAsStateWithLifecycle()
 
     OboyTheme(appTheme = selectedTheme, amoled = amoledEnabled, customThemeColors = customThemeColors) {
-        if (tv.oboy.app.core.tv.DeviceMode.isTv) {
-            tv.oboy.app.core.tv.TvInputHost(content)
-        } else {
-            content()
-        }
+        tv.oboy.app.core.tv.NavLayoutSettings.ensureLoaded()
+        tv.oboy.app.core.tv.TvInputHost(content)
     }
 }

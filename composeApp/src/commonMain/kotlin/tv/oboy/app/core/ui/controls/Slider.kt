@@ -47,7 +47,7 @@ fun Slider(
 /** With a TV remote, Up and Down leave a slider instead of changing it. */
 @Composable
 internal fun sliderRemoteKeys(): Modifier {
-    if (!DeviceMode.isTv) return Modifier
+    if (!DeviceMode.usesRemote) return Modifier
     val focusManager = LocalFocusManager.current
     return Modifier.onPreviewKeyEvent { event ->
         val direction = when (event.key) {

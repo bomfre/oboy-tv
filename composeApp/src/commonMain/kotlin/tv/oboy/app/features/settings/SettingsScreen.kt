@@ -995,13 +995,13 @@ private fun TabletSettingsScreen(
                             .tvSidePaneEntry(categoryPane, category == activeCategory)
                             .then(
                                 // With a remote the page follows the highlight, so there is nothing to confirm.
-                                if (DeviceMode.isTv) Modifier.onFocusChanged {
+                                if (DeviceMode.usesRemote) Modifier.onFocusChanged {
                                     if (it.isFocused && categoryPane.isOpen && category != activeCategory) openCategory(category)
                                 } else Modifier,
                             ),
                         onClick = {
                             openCategory(category)
-                            if (DeviceMode.isTv) pageFocus.requestFocus()
+                            if (DeviceMode.usesRemote) pageFocus.requestFocus()
                         },
                     )
                 }

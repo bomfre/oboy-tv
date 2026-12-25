@@ -104,6 +104,11 @@ internal fun LazyListScope.appearanceSettingsContent(
                                 "Classic layout: tabs with names at the bottom, and Home with your channels live now, sports and your rows."
                             }
                             tv.oboy.app.core.tv.AppLayout.SIDE_MENU -> "Side menu: the modern layout with the menu down the left side. It opens when you point at it."
+                            tv.oboy.app.core.tv.AppLayout.TV -> if (tv.oboy.app.core.tv.DeviceMode.isTv) {
+                                "TV interface: big pages for Home, Live TV, Sports and Music, made for a remote or a game controller."
+                            } else {
+                                "TV interface: big pages for Home, Live TV, Sports and Music. Use the arrow keys, a game controller or the mouse."
+                            }
                         },
                         isTablet = isTablet,
                     ) {
@@ -111,6 +116,7 @@ internal fun LazyListScope.appearanceSettingsContent(
                             tv.oboy.app.core.tv.AppLayout.MODERN to "Modern layout",
                             tv.oboy.app.core.tv.AppLayout.CLASSIC to "Classic layout",
                             (tv.oboy.app.core.tv.AppLayout.SIDE_MENU to "Side menu").takeIf { isTablet && !tv.oboy.app.core.tv.DeviceMode.isTv },
+                            (tv.oboy.app.core.tv.AppLayout.TV to "TV interface").takeIf { tv.oboy.app.core.tv.tvInterfaceAvailable() },
                         ).forEach { (value, label) ->
                             tv.oboy.app.core.ui.controls.FilterChip(
                                 selected = layout == value,
@@ -118,6 +124,26 @@ internal fun LazyListScope.appearanceSettingsContent(
                                 label = { androidx.compose.material3.Text(label) },
                             )
                         }
+                    }
+                    if (layout == tv.oboy.app.core.tv.AppLayout.TV && tv.oboy.app.core.tv.tvInterfaceAvailable()) {
+                        val options = tv.oboy.app.core.tv.tvInterfaceOptions()
+                        SettingsGroupDivider(isTablet = isTablet)
+                        SettingsSwitchRow(
+                            title = "Moving backgrounds",
+                            description = "Home shows a big picture of the highlighted title. Turn this off if a slower TV box stutters.",
+                            checked = options.movingBackgrounds,
+                            isTablet = isTablet,
+                            onCheckedChange = { on -> tv.oboy.app.core.tv.TvInterfaceSettings.update { it.copy(movingBackgrounds = on) } },
+                        )
+                        SettingsGroupDivider(isTablet = isTablet)
+                        SettingsSwitchRow(
+                            title = "Live previews",
+                            description = "Live TV plays the highlighted channel in a small window without sound. Turn this off on a slower TV box, " +
+                                "or if your playlist allows only one connection.",
+                            checked = options.livePreviews,
+                            isTablet = isTablet,
+                            onCheckedChange = { on -> tv.oboy.app.core.tv.TvInterfaceSettings.update { it.copy(livePreviews = on) } },
+                        )
                     }
                 }
             }

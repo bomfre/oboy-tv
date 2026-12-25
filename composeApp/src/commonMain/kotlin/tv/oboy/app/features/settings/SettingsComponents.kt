@@ -430,7 +430,7 @@ internal fun SettingsSwitchRow(
         Switch(
             checked = checked,
             // The row itself switches it, so a remote stops here once, not twice.
-            onCheckedChange = if (DeviceMode.isTv) null else onCheckedChange,
+            onCheckedChange = if (DeviceMode.usesRemote) null else onCheckedChange,
             enabled = enabled,
             modifier = Modifier.padding(start = 4.dp),
             colors = SwitchDefaults.colors(

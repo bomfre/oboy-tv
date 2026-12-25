@@ -1,5 +1,8 @@
 package tv.oboy.app.core.tv
 
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.unit.Density
 import kotlin.math.min
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.gestures.BringIntoViewSpec
@@ -28,7 +31,7 @@ private val TvRipple = RippleConfiguration(
  * pushed things like a QR code beside the button off the screen.
  */
 @OptIn(ExperimentalFoundationApi::class)
-private object TvBringIntoView : BringIntoViewSpec {
+internal object TvBringIntoView : BringIntoViewSpec {
     override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float {
         val spare = containerSize - size
         if (spare <= 0f) return if (offset > 0f || offset + size < containerSize) offset else 0f
@@ -42,16 +45,29 @@ private object TvBringIntoView : BringIntoViewSpec {
     }
 }
 
+/** The TV interface is laid out for a TV's 960 dp: on a computer everything grows with the window, as on a TV. */
+@Composable
+private fun bigScreenDensity(): Density {
+    val density = LocalDensity.current
+    if (!DeviceMode.remoteOnDesktop) return density
+    val width = LocalWindowInfo.current.containerSize.width / density.density
+    return Density(density.density * (width / DESKTOP_WIDTH_DP).coerceIn(1f, 3f), density.fontScale)
+}
+
+private const val DESKTOP_WIDTH_DP = 1120f
+
 /** On TVs: one clear highlight for the remote on every card, row, chip and button. */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 fun TvInputHost(content: @Composable () -> Unit) {
+    val on = DeviceMode.usesRemote
     CompositionLocalProvider(
-        LocalIndication provides TvFocusIndication,
-        LocalBringIntoViewSpec provides TvBringIntoView,
-        LocalRippleConfiguration provides TvRipple,
+        LocalIndication provides if (on) TvFocusIndication else LocalIndication.current,
+        LocalBringIntoViewSpec provides if (on) TvBringIntoView else LocalBringIntoViewSpec.current,
+        LocalRippleConfiguration provides if (on) TvRipple else LocalRippleConfiguration.current,
         // Nobody taps a TV: without the invisible touch area the outline sits right around the button.
-        LocalMinimumInteractiveComponentSize provides 0.dp,
+        LocalMinimumInteractiveComponentSize provides if (on) 0.dp else LocalMinimumInteractiveComponentSize.current,
+        LocalDensity provides bigScreenDensity(),
     ) {
         TvFocusKeeper(propagateMinConstraints = true) { content() }
     }

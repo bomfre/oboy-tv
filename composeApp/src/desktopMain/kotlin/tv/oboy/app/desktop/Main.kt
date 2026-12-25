@@ -1,5 +1,6 @@
 package tv.oboy.app.desktop
 
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -75,9 +76,26 @@ private fun initializeStorage() {
     tv.oboy.app.features.watchprogress.ResumePromptStorage.initialize(DesktopContext)
     tv.oboy.app.features.watchprogress.WatchProgressStorage.initialize(DesktopContext)}
 
+private val RemoteKeys = setOf(Key.DirectionLeft, Key.DirectionRight, Key.DirectionUp, Key.DirectionDown)
+
+/** Moving the mouse takes over from the arrow keys: their highlight goes away until they are used again. */
+private fun androidx.compose.ui.Modifier.hidesRemoteHighlight() = pointerInput(Unit) {
+    awaitPointerEventScope {
+        while (true) {
+            val event = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+            // Lists that scroll under a resting mouse also send moves, but the mouse itself stays put.
+            val moved = event.changes.any { (it.position - it.previousPosition).getDistance() > 2f }
+            if (moved || event.type == androidx.compose.ui.input.pointer.PointerEventType.Press) {
+                tv.oboy.app.core.tv.RemoteHighlight.mouseUsed()
+            }
+        }
+    }
+}
+
 fun main() {
     System.setProperty("skiko.renderApi", System.getProperty("skiko.renderApi") ?: "")
     initializeStorage()
+    PlayerKeyBridge.desktop = true
     tv.oboy.app.desktop.input.installWindowsTouchScroll()
     application {
         val state = rememberWindowState(placement = WindowPlacement.Maximized, width = 1280.dp, height = 800.dp)
@@ -93,7 +111,6 @@ fun main() {
             }
         }
         LaunchedEffect(Unit) {
-            PlayerKeyBridge.desktop = true
             PlayerKeyBridge.toggleFullscreen = {
                 DesktopWindowState.pictureInPicture.value = false
                 DesktopWindowState.fullscreen.value = !DesktopWindowState.fullscreen.value
@@ -103,6 +120,7 @@ fun main() {
                 DesktopWindowState.pictureInPicture.value = !DesktopWindowState.pictureInPicture.value
             }
         }
+        LaunchedEffect(Unit) { tv.oboy.app.core.ui.desktopExit = ::exitApplication }
         val playerOpen by DesktopWindowState.playerOpen.collectAsState()
         LaunchedEffect(playerOpen) { if (!playerOpen) DesktopWindowState.pictureInPicture.value = false }
         Window(
@@ -112,6 +130,7 @@ fun main() {
             alwaysOnTop = pip,
             onPreviewKeyEvent = { e ->
                 if (e.type == KeyEventType.KeyDown) {
+                    if (e.key in RemoteKeys) tv.oboy.app.core.tv.RemoteHighlight.keyUsed()
                     when (e.key) {
                         Key.F11 -> { PlayerKeyBridge.toggleFullscreen?.invoke(); return@Window true }
                         Key.Escape -> when {
@@ -153,7 +172,7 @@ fun main() {
             }
             PictureInPictureWindowEffect(state, pip)
             androidx.compose.foundation.layout.Box(
-                androidx.compose.ui.Modifier.windowsTouchScroll(),
+                androidx.compose.ui.Modifier.windowsTouchScroll().hidesRemoteHighlight(),
             ) {
                 App()
             }

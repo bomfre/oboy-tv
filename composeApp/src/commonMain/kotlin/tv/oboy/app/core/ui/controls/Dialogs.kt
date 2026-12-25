@@ -40,7 +40,7 @@ fun Dialog(
 ) {
     androidx.compose.ui.window.Dialog(onDismissRequest = onDismissRequest, properties = properties) {
         DesktopEscape(properties.dismissOnBackPress, onDismissRequest)
-        if (DeviceMode.isTv) TvFocusKeeper(layer = true, propagateMinConstraints = true) { content() } else content()
+        if (DeviceMode.usesRemote) TvFocusKeeper(layer = true, propagateMinConstraints = true) { content() } else content()
     }
 }
 
@@ -58,7 +58,7 @@ fun BasicAlertDialog(
         properties = properties,
     ) {
         DesktopEscape(properties.dismissOnBackPress, onDismissRequest)
-        if (DeviceMode.isTv) TvFocusKeeper(layer = true, propagateMinConstraints = true) { content() } else content()
+        if (DeviceMode.usesRemote) TvFocusKeeper(layer = true, propagateMinConstraints = true) { content() } else content()
     }
 }
 
@@ -102,7 +102,7 @@ fun AlertDialog(
 fun ModalBottomSheet(
     onDismissRequest: () -> Unit,
     modifier: Modifier = Modifier,
-    sheetState: SheetState = rememberModalBottomSheetState(skipPartiallyExpanded = DeviceMode.isTv),
+    sheetState: SheetState = rememberModalBottomSheetState(skipPartiallyExpanded = DeviceMode.usesRemote),
     sheetMaxWidth: Dp = BottomSheetDefaults.SheetMaxWidth,
     sheetGesturesEnabled: Boolean = true,
     shape: Shape = BottomSheetDefaults.ExpandedShape,
@@ -131,7 +131,7 @@ fun ModalBottomSheet(
         properties = properties,
     ) {
         DesktopEscape(true, onDismissRequest)
-        if (DeviceMode.isTv) {
+        if (DeviceMode.usesRemote) {
             TvFocusKeeper(layer = true) { Column { content() } }
         } else {
             content()
@@ -167,7 +167,7 @@ fun DropdownMenu(
         shadowElevation = shadowElevation,
         border = border,
     ) {
-        if (DeviceMode.isTv) {
+        if (DeviceMode.usesRemote) {
             TvFocusKeeper(layer = true) { Column { content() } }
         } else {
             content()
