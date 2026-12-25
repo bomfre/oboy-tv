@@ -51,6 +51,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -91,7 +93,7 @@ private class SportsWindow(val channel: LiveChannel, val event: SportEvent?)
  * playing while you look around, with the score and channels of the highlighted game under it.
  */
 @Composable
-internal fun TvSportsScreen(onBack: () -> Unit) {
+internal fun TvSportsScreen(onBack: () -> Unit, start: FocusRequester = remember { FocusRequester() }) {
     val tokens = MaterialTheme.oboy
     val day by SportsRepository.day.collectAsState()
     val settings by SportsRepository.settings.collectAsState()
@@ -156,7 +158,7 @@ internal fun TvSportsScreen(onBack: () -> Unit) {
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 TvPill("My sports", { tab = TvSportsTab.MINE }, selected = tab == TvSportsTab.MINE)
-                TvPill("All events", { tab = TvSportsTab.ALL; sport = null }, selected = tab == TvSportsTab.ALL && sport == null)
+                TvPill("All events", { tab = TvSportsTab.ALL; sport = null }, Modifier.focusRequester(start), selected = tab == TvSportsTab.ALL && sport == null)
                 TvPill("Channels", { tab = TvSportsTab.NETWORKS }, icon = Icons.Rounded.LiveTv, selected = tab == TvSportsTab.NETWORKS, named = true)
                 day.events.map { it.league.sport }.distinct().sortedBy { it.ordinal }.forEach { s ->
                     TvPill(s.label, { tab = TvSportsTab.ALL; sport = s }, icon = sportIcon(s), selected = tab == TvSportsTab.ALL && sport == s)

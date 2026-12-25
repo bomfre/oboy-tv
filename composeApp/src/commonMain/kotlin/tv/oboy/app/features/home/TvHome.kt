@@ -51,8 +51,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -71,6 +73,7 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
@@ -186,7 +189,55 @@ internal fun TvHome(
     val top = remember { FocusRequester() }
     var topOpen by remember { mutableStateOf(false) }
 
-    BoxWithConstraints(Modifier.fillMaxSize()) {
+    // Where the highlight was, to land there again after a title's page: the rows load again by then, and
+    // until the right one is back the list has nothing to return to.
+    var lastRow by rememberSaveable { mutableStateOf<String?>(null) }
+    var lastCard by rememberSaveable { mutableStateOf<String?>(null) }
+    var goingBack by remember { mutableStateOf(lastRow != null) }
+    var keyUsed by remember { mutableStateOf(false) }
+    val backTo = remember { FocusRequester() }
+    LaunchedEffect(Unit) {
+        delay(GO_BACK_MS)
+        goingBack = false
+    }
+    LaunchedEffect(goingBack, all) {
+        val index = all.indexOfFirst { it.key == lastRow }
+        if (!goingBack || index < 0) return@LaunchedEffect
+        listState.scrollToItem(index)
+        for (attempt in 1..10) {
+            withFrameNanos { }
+            if (runCatching { backTo.requestFocus() }.getOrDefault(false)) break
+            delay(50)
+        }
+        goingBack = false
+    }
+    // Rows that load later can come in above the first one; until a key is used Home shows its top.
+    LaunchedEffect(all.firstOrNull()?.key) {
+        if (!keyUsed && !goingBack && listState.firstVisibleItemIndex <= 1) listState.scrollToItem(0)
+    }
+
+    @Composable
+    fun Spot(row: TvHomeRow, card: String, content: @Composable () -> Unit) {
+        val here = goingBack && row.key == lastRow && card == lastCard
+        Box(
+            (if (here) Modifier.focusRequester(backTo) else Modifier).onFocusChanged {
+                if (it.hasFocus && !goingBack) {
+                    lastRow = row.key
+                    lastCard = card
+                }
+            },
+        ) { content() }
+    }
+
+    BoxWithConstraints(
+        Modifier.fillMaxSize().onPreviewKeyEvent { event ->
+            if (event.type == KeyEventType.KeyDown) {
+                keyUsed = true
+                goingBack = false
+            }
+            false
+        },
+    ) {
         if (options.movingBackgrounds) Backdrop(hero, Modifier.fillMaxSize())
         val rowsHeight = (maxHeight * 0.52f).coerceAtLeast(ROW_HEIGHT + 24.dp)
         HeroText(hero, Modifier.fillMaxWidth(0.52f).height(maxHeight - rowsHeight).padding(start = EDGE + 6.dp, top = 26.dp, bottom = 10.dp))
@@ -229,25 +280,25 @@ internal fun TvHome(
                                 stringResource(if (row.upcoming) Res.string.upcoming_section_title else Res.string.compose_settings_page_continue_watching),
                             ) {
                                 itemsIndexed(row.items, key = { i, it -> "$i|${continueWatchingItemKey(it)}" }) { _, item ->
-                                    WatchingCard(item, { looking = item.hero() }, { onWatching(item) }, { onWatchingHold(item) })
+                                    Spot(row, continueWatchingItemKey(item)) { WatchingCard(item, { looking = item.hero() }, { onWatching(item) }, { onWatchingHold(item) }) }
                                 }
                             }
                             is TvHomeRow.Titles -> HomeRow(row.section.title, row.section.subtitle, onAll = if (row.more) ({ onViewAll(row.section) }) else null) {
                                 itemsIndexed(row.items, key = { i, it -> "$i|${it.stableKey()}" }) { _, item ->
-                                    PosterCard(item, isWatched(item), { looking = item.hero() }, { onTitle(item) }, { onTitleHold(item) })
+                                    Spot(row, item.stableKey()) { PosterCard(item, isWatched(item), { looking = item.hero() }, { onTitle(item) }, { onTitleHold(item) }) }
                                 }
-                                if (row.more) item(key = "all") { MoreCard { onViewAll(row.section) } }
+                                if (row.more) item(key = "all") { Spot(row, "all") { MoreCard { onViewAll(row.section) } } }
                             }
                             is TvHomeRow.Folders -> HomeRow(row.collection.title) {
                                 items(row.collection.folders, key = { it.id }) { folder ->
-                                    FolderCard(folder, animateGifs, { looking = folder.hero(row.collection) }) { onFolder(row.collection.id, folder.id) }
+                                    Spot(row, folder.id) { FolderCard(folder, animateGifs, { looking = folder.hero(row.collection) }) { onFolder(row.collection.id, folder.id) } }
                                 }
                             }
                             is TvHomeRow.Channels -> HomeRow("Live now") {
-                                items(row.items, key = { it.connectionId + "/" + it.id }) { ch -> ChannelCard(ch) { looking = it } }
+                                items(row.items, key = { it.connectionId + "/" + it.id }) { ch -> Spot(row, ch.id) { ChannelCard(ch) { looking = it } } }
                             }
                             is TvHomeRow.Games -> HomeRow("Sports") {
-                                items(row.items, key = { it.key }) { e -> GameCard(e, { looking = e.hero() }) { opened = e } }
+                                items(row.items, key = { it.key }) { e -> Spot(row, e.key) { GameCard(e, { looking = e.hero() }) { opened = e } } }
                             }
                         }
                     }
@@ -549,3 +600,4 @@ private val ROW_HEIGHT = HEADER + CARD + 18.dp
 private val FADE = 12.dp
 private const val MAX_TICKS = 14
 private const val BACKDROP_WAIT_MS = 260L
+private const val GO_BACK_MS = 4_000L

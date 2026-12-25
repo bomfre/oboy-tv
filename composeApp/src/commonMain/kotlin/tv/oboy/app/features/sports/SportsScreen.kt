@@ -74,6 +74,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
@@ -104,8 +105,11 @@ fun SportsOverlayHost() {
     val page by SportsOverlay.page.collectAsState()
     when (page) {
         null -> Unit
-        SportsOverlay.Page.DASHBOARD -> TvFocusKeeper(layer = true) {
-            if (usesTvInterface()) TvType { TvSportsScreen(onBack = SportsOverlay::close) } else SportsScreen(onBack = SportsOverlay::close)
+        SportsOverlay.Page.DASHBOARD -> if (usesTvInterface()) {
+            val start = remember { FocusRequester() }
+            TvFocusKeeper(layer = true, first = start) { TvType { TvSportsScreen(onBack = SportsOverlay::close, start = start) } }
+        } else TvFocusKeeper(layer = true) {
+            SportsScreen(onBack = SportsOverlay::close)
         }
         SportsOverlay.Page.TEAMS -> TvFocusKeeper(layer = true) {
             tv.oboy.app.core.ui.OboyScreenSurface {

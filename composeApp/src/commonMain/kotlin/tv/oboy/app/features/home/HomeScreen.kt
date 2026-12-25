@@ -1413,7 +1413,9 @@ fun HomeScreen(
                 }
             }
         }
-        if (onSearchClick != null && !tv.oboy.app.core.tv.DeviceMode.isTv && !freboyPhoneHome) {
+        // Without a banner the Classic header is there, and it has its own Search icon.
+        val headerHasSearch = freboyLayoutForHero == tv.oboy.app.core.tv.AppLayout.CLASSIC && !showHeroSlot
+        if (onSearchClick != null && !tv.oboy.app.core.tv.DeviceMode.isTv && !headerHasSearch) {
             HomeSearchButton(onSearchClick, Modifier.align(Alignment.TopEnd))
         }
     }
