@@ -2,6 +2,10 @@ package tv.oboy.app.features.sports
 
 import tv.oboy.app.core.tv.DeviceMode
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -156,7 +160,7 @@ internal fun startBadge(e: SportEvent): String {
 
 /** Picture for a game: the two teams' colours split across the card, crests and the score or "vs". */
 @Composable
-private fun MatchArt(e: SportEvent, hideScores: Boolean, big: Boolean, modifier: Modifier = Modifier) {
+internal fun MatchArt(e: SportEvent, hideScores: Boolean, big: Boolean, modifier: Modifier = Modifier) {
     val colours = SportsRepository.settings.collectAsState().value.teamColours
     val left = if (colours == "off") Color(0xFF2B3446) else sideColor(e.home, Color(0xFF2B3446))
     val right = if (colours == "off") Color(0xFF3A2430) else sideColor(e.away, Color(0xFF3A2430))
@@ -208,9 +212,12 @@ private fun MatchArt(e: SportEvent, hideScores: Boolean, big: Boolean, modifier:
 @Composable
 private fun TeamMark(side: Side, size: androidx.compose.ui.unit.Dp) {
     Box(Modifier.size(size), contentAlignment = Alignment.Center) {
+        // The letters stand in while the badge loads, and stay when there is none.
+        var shown by remember(side.logo) { mutableStateOf(false) }
         if (side.logo != null) {
-            AsyncImage(model = side.logo, contentDescription = side.name, modifier = Modifier.fillMaxSize())
-        } else {
+            AsyncImage(model = side.logo, contentDescription = side.name, modifier = Modifier.fillMaxSize(), onSuccess = { shown = true })
+        }
+        if (!shown) {
             Box(Modifier.fillMaxSize().clip(CircleShape).background(Color.White.copy(alpha = 0.18f)), contentAlignment = Alignment.Center) {
                 Text((side.abbr ?: side.short).take(3).uppercase(), color = Color.White, fontWeight = FontWeight.Bold)
             }

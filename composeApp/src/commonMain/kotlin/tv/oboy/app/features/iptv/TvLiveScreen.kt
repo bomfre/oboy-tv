@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -117,7 +118,8 @@ internal fun TvLiveScreen(modifier: Modifier = Modifier) {
     Column(modifier.fillMaxSize().padding(start = 12.dp, top = 16.dp)) {
         val now by rememberNowSec()
         Row(
-            Modifier.fillMaxWidth().padding(end = TvEdge), verticalAlignment = Alignment.CenterVertically,
+            // Not further left than the lists below: Left there would land up here instead of on the menu.
+            Modifier.fillMaxWidth().padding(start = 6.dp, end = TvEdge), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             TvPill("Guide", { tab = TvLiveTab.GUIDE }, icon = Icons.Rounded.CalendarMonth, selected = tab == TvLiveTab.GUIDE)
@@ -339,7 +341,7 @@ private fun TvChannelChooser(state: LiveTvUiState, onDismiss: () -> Unit) {
     var menuFor by remember { mutableStateOf<String?>(null) }
     menuFor?.let { g -> CategorySheet(g, state, onDismiss = { menuFor = null }) }
     Dialog(onDismissRequest = onDismiss) {
-        Column(Modifier.width(420.dp).height(440.dp).background(oboySheetColor(), RoundedCornerShape(20.dp)).padding(18.dp)) {
+        Column(Modifier.width(420.dp).heightIn(max = 440.dp).background(oboySheetColor(), RoundedCornerShape(20.dp)).padding(18.dp)) {
             TvRowTitle("Show in Live TV")
             if (state.sources.size > 1) {
                 OboyLazyRow(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

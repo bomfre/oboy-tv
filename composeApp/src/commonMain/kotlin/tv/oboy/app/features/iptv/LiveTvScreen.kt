@@ -2,6 +2,7 @@ package tv.oboy.app.features.iptv
 
 import tv.oboy.app.core.tv.holdHint
 import tv.oboy.app.core.tv.DeviceMode
+import tv.oboy.app.core.tv.TvType
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -150,7 +151,7 @@ fun LiveTvScreen(
     LaunchedEffect(servers.revision, servers.connections.size) { LiveTvRepository.refresh() }
     // Without any playlist there is nothing to lay out: the page below asks for one.
     if (tv.oboy.app.core.tv.usesTvInterface() && (state.sources.isNotEmpty() || state.loading)) {
-        TvLiveScreen(modifier)
+        TvType { TvLiveScreen(modifier) }
         return
     }
     var searching by remember { mutableStateOf(false) }
@@ -761,7 +762,9 @@ internal fun ChannelLogo(ch: LiveChannel, modifier: Modifier) {
         modifier.clip(RoundedCornerShape(10.dp)).background(MaterialTheme.colorScheme.surface.copy(alpha = 0.6f)),
         contentAlignment = Alignment.Center,
     ) {
-        Text(
+        // Many logos are see-through: the letters only stand in until the picture is there.
+        var shown by remember(ch.logo) { mutableStateOf(false) }
+        if (!shown) Text(
             ch.name.filter { it.isLetterOrDigit() }.take(3).uppercase(),
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -772,6 +775,7 @@ internal fun ChannelLogo(ch: LiveChannel, modifier: Modifier) {
                 contentDescription = null,
                 contentScale = ContentScale.Fit,
                 modifier = Modifier.fillMaxSize().padding(4.dp),
+                onSuccess = { shown = true },
             )
         }
     }

@@ -463,6 +463,11 @@ object LiveTvRepository {
     }
 
     private fun recompute() {
+        while (!recomputeOnce()) Unit
+    }
+
+    /** False when a choice changed on another thread meanwhile: the list just made is for the old choice. */
+    private fun recomputeOnce(): Boolean {
         val s = _state.value
         val rawBase: List<LiveChannel> = if (s.selectedSource == null) {
             combine(s.sources.mapNotNull { loaded[it.connectionId] })
@@ -503,13 +508,17 @@ object LiveTvRepository {
             s.view == LiveView.Home -> emptyList()
             else -> inGroup
         }
+        var fresh = true
         _state.update {
-            it.copy(
+            fresh = it.view == s.view && it.query == s.query && it.selectedGroup == s.selectedGroup &&
+                it.selectedSource == s.selectedSource && it.sources == s.sources && it.favourites == s.favourites && it.folders == s.folders
+            if (!fresh) it else it.copy(
                 groups = groups, channels = shown, totalChannels = base.size,
                 categoryCount = allGroups.size, genreCounts = genreCounts,
                 categories = orderedGroups(allGroups.keys.toList()).map { g -> g to allGroups.getValue(g) },
             )
         }
+        return fresh
     }
 
     /** One playlist from every source: copies of a channel become one entry, the others kept as backups. */

@@ -26,6 +26,7 @@ import kotlinx.coroutines.delay
 import tv.oboy.app.core.ui.LocalScreenActive
 import tv.oboy.app.core.ui.oboy
 import tv.oboy.app.features.multiview.Multiview
+import tv.oboy.app.features.sports.SportsOverlay
 import tv.oboy.app.features.player.AndroidPlaybackEngine
 import tv.oboy.app.features.player.PlatformPlayerSurface
 import tv.oboy.app.features.player.PlayerEngineController
@@ -63,10 +64,13 @@ internal fun LivePreview(
     modifier: Modifier = Modifier,
     sound: Boolean = false,
     waitMs: Long = 1_100L,
+    /** For the Sports page, which lies over the page it was opened from. */
+    onSports: Boolean = false,
     onPlaying: (Boolean) -> Unit = {},
 ) {
     val covered by Multiview.open.collectAsState()
-    val mayPlay = enabled && LocalScreenActive.current && !covered && !LivePreviewGate.handedOver
+    val sports by SportsOverlay.page.collectAsState()
+    val mayPlay = enabled && LocalScreenActive.current && !covered && (onSports || sports == null) && !LivePreviewGate.handedOver
     Box(
         modifier.clip(RoundedCornerShape(12.dp)).background(Color(0xFF0B0D12)),
         contentAlignment = Alignment.Center,

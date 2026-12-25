@@ -34,6 +34,8 @@ import tv.oboy.app.core.ui.LocalOboyBottomNavigationOverlayPadding
 import tv.oboy.app.core.ui.LocalVerticalBarPadding
 import tv.oboy.app.core.ui.oboyHorizontalScrollBleed
 import tv.oboy.app.core.ui.ScreenActivityEffect
+import tv.oboy.app.core.tv.TvType
+import tv.oboy.app.core.tv.usesTvInterface
 import tv.oboy.app.core.ui.OboyScreen
 import tv.oboy.app.core.ui.OboyNetworkOfflineCard
 import tv.oboy.app.core.ui.oboySafeBottomPadding
@@ -1065,6 +1067,8 @@ fun HomeScreen(
         addonManifestsLoading = addonManifestsLoading,
         homeCatalogLoading = homeUiState.isLoading,
     )
+    val liveSources by tv.oboy.app.features.iptv.LiveTvRepository.state.collectAsState()
+    val hasLiveSources = liveSources.sources.isNotEmpty()
     val showNoSources = !hasActiveAddons && !hasServerLibraries && !hasRenderableCollectionRows
     val initialContentReady = hasRenderableHomeRows || (showNoSources && !isInitialHomeContentLoading)
     var initialContentReported by remember { mutableStateOf(false) }
@@ -1123,6 +1127,43 @@ fun HomeScreen(
         HomeFilterSettings.ensureLoaded()
         val homeFilter by HomeFilterSettings.filter.collectAsState()
         val showEverything = homeFilter == HomeFilter.All
+        if (usesTvInterface() && (hasRenderableHomeRows || hasContinueWatchingRows || isInitialHomeContentLoading || hasLiveSources)) {
+            TvType {
+                TvHome(
+                    rows = remember(continueWatchingItems, upcomingItems, continueWatchingPreferences.isVisible, keyedEnabledHomeItems, sectionsMap, collectionsMap, homeFilter) {
+                        buildList {
+                            if (continueWatchingPreferences.isVisible) {
+                                if (continueWatchingItems.isNotEmpty()) add(TvHomeRow.Watching("cw", continueWatchingItems, upcoming = false))
+                                if (upcomingItems.isNotEmpty()) add(TvHomeRow.Watching("upcoming", upcomingItems, upcoming = true))
+                            }
+                            keyedEnabledHomeItems.forEach { keyed ->
+                                if (keyed.value.isCollection) {
+                                    // Collections mix kinds and sources: they show under Everything only.
+                                    collectionsMap[keyed.value.key]?.takeIf { showEverything && it.folders.isNotEmpty() }
+                                        ?.let { add(TvHomeRow.Folders(keyed.lazyKey.toString(), it)) }
+                                } else {
+                                    sectionsMap[keyed.value.key]?.takeIf { it.items.isNotEmpty() && homeFilter.accepts(it) }
+                                        ?.let { add(TvHomeRow.Titles(keyed.lazyKey.toString(), it, it.items.take(HOME_CATALOG_PREVIEW_LIMIT), it.canOpenCatalog(HOME_CATALOG_PREVIEW_LIMIT))) }
+                                }
+                            }
+                        }
+                    },
+                    loading = isInitialHomeContentLoading,
+                    filter = homeFilter,
+                    sportsFirst = sportsFirst,
+                    listState = homeListState,
+                    animateGifs = animateCollectionGifs,
+                    isWatched = { item -> WatchingState.isPosterWatched(watchedUiState.watchedKeys, item, fullyWatchedSeriesKeys) },
+                    onTitle = { onPosterClick?.invoke(it) },
+                    onTitleHold = { onPosterLongClick?.invoke(it) },
+                    onWatching = { onContinueWatchingClick?.invoke(it) },
+                    onWatchingHold = { onContinueWatchingLongPress?.invoke(it) },
+                    onViewAll = { onCatalogClick?.invoke(it) },
+                    onFolder = { collection, folder -> onFolderClick?.invoke(collection, folder) },
+                )
+            }
+            return@BoxWithConstraints
+        }
         OboyScreen(
             modifier = Modifier.fillMaxSize().then(heroStretchModifier),
             horizontalPadding = 0.dp,

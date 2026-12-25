@@ -211,3 +211,19 @@ internal fun TvKeyHint(text: String, modifier: Modifier = Modifier) {
         color = MaterialTheme.oboy.colors.textMuted,
     )
 }
+
+/** The app's own font in every text size, also the ones the theme leaves to the device. */
+@Composable
+internal fun TvType(content: @Composable () -> Unit) {
+    val now = MaterialTheme.typography
+    val family = now.bodyLarge.fontFamily
+    val all = remember(now, family) {
+        now.copy(
+            displayMedium = now.displayMedium.copy(fontFamily = family), displaySmall = now.displaySmall.copy(fontFamily = family),
+            headlineMedium = now.headlineMedium.copy(fontFamily = family), headlineSmall = now.headlineSmall.copy(fontFamily = family),
+            titleSmall = now.titleSmall.copy(fontFamily = family), bodySmall = now.bodySmall.copy(fontFamily = family),
+            labelSmall = now.labelSmall.copy(fontFamily = family),
+        )
+    }
+    MaterialTheme(typography = all, content = content)
+}

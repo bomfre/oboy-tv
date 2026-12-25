@@ -45,17 +45,23 @@ import tv.oboy.app.features.iptv.LiveProgramme
 import tv.oboy.app.features.iptv.LiveTvPlayback
 import tv.oboy.app.features.iptv.LiveTvRepository
 
-/** Freboy TV layout: "Live now" with your favourite channels (or the first ones) and a clock. */
+/** Your favourite channels, or the first ones without any, from every playlist or from [connectionId]. */
 @Composable
-internal fun FreboyLiveNow(modifier: Modifier = Modifier, connectionId: String? = null) {
+internal fun rememberLiveNowChannels(connectionId: String? = null): List<LiveChannel> {
     val state by LiveTvRepository.state.collectAsState()
     LaunchedEffect(Unit) { LiveTvRepository.refresh() }
-    val channels = remember(state.favourites, state.sources, state.loading, connectionId) {
-        val mine = { list: List<tv.oboy.app.features.iptv.LiveChannel> ->
+    return remember(state.favourites, state.sources, state.loading, connectionId) {
+        val mine = { list: List<LiveChannel> ->
             if (connectionId == null) list else list.filter { it.connectionId == connectionId }
         }
         mine(LiveTvRepository.channelsFor(state.favourites)).ifEmpty { mine(LiveTvRepository.allChannels()).take(20) }.take(30)
     }
+}
+
+/** Freboy TV layout: "Live now" with your favourite channels (or the first ones) and a clock. */
+@Composable
+internal fun FreboyLiveNow(modifier: Modifier = Modifier, connectionId: String? = null) {
+    val channels = rememberLiveNowChannels(connectionId)
     Column(modifier.fillMaxWidth().padding(top = 16.dp)) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(

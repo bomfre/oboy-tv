@@ -3,6 +3,8 @@ package tv.oboy.app.features.sports
 import tv.oboy.app.core.tv.tvScrollKeys
 import androidx.compose.foundation.lazy.rememberLazyListState
 import tv.oboy.app.core.tv.DeviceMode
+import tv.oboy.app.core.tv.TvType
+import tv.oboy.app.core.tv.usesTvInterface
 import tv.oboy.app.core.tv.TvFocusKeeper
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -101,7 +103,9 @@ fun SportsOverlayHost() {
     val page by SportsOverlay.page.collectAsState()
     when (page) {
         null -> Unit
-        SportsOverlay.Page.DASHBOARD -> TvFocusKeeper(layer = true) { SportsScreen(onBack = SportsOverlay::close) }
+        SportsOverlay.Page.DASHBOARD -> TvFocusKeeper(layer = true) {
+            if (usesTvInterface()) TvType { TvSportsScreen(onBack = SportsOverlay::close) } else SportsScreen(onBack = SportsOverlay::close)
+        }
         SportsOverlay.Page.TEAMS -> TvFocusKeeper(layer = true) {
             tv.oboy.app.core.ui.OboyScreenSurface {
                 PlatformBackHandler(enabled = true) { SportsOverlay.close() }
@@ -129,7 +133,7 @@ internal fun clockText(sec: Long): String {
     return "${t.hour.toString().padStart(2, '0')}:${t.minute.toString().padStart(2, '0')}"
 }
 
-private fun dayLabel(offset: Int): String = when (offset) {
+internal fun dayLabel(offset: Int): String = when (offset) {
     0 -> "Today"
     -1 -> "Yesterday"
     1 -> "Tomorrow"
@@ -525,7 +529,7 @@ fun FollowTeamsCard(count: Int, modifier: Modifier = Modifier, onClick: () -> Un
 }
 
 @Composable
-private fun Crest(url: String?, fallback: String, size: Int = 30) {
+internal fun Crest(url: String?, fallback: String, size: Int = 30) {
     Box(Modifier.size(size.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.08f)), contentAlignment = Alignment.Center) {
         if (url != null) AsyncImage(model = url, contentDescription = null, modifier = Modifier.size((size - 4).dp))
         else Text(fallback.take(2).uppercase(), style = MaterialTheme.typography.labelSmall)
@@ -617,7 +621,13 @@ internal fun EventCard(e: SportEvent, hideScores: Boolean, onClick: () -> Unit) 
 /** A game's score, key moments, statistics and the channels of your playlists that show it. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun EventSheet(e: SportEvent, hideScores: Boolean, onDismiss: () -> Unit, onWatch: () -> Unit = {}) {
+fun EventSheet(
+    e: SportEvent,
+    hideScores: Boolean,
+    onDismiss: () -> Unit,
+    onWatch: () -> Unit = {},
+    play: (LiveChannel) -> Unit = { LiveTvPlayback.play(it) },
+) {
     val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var reveal by remember { mutableStateOf(!hideScores) }
     val channels by produceState<List<LiveChannel>?>(null, e.key) { value = runCatching { SportsRepository.channelsFor(e) }.getOrDefault(emptyList()) }
@@ -684,7 +694,7 @@ fun EventSheet(e: SportEvent, hideScores: Boolean, onDismiss: () -> Unit, onWatc
                     Row(
                         Modifier.fillMaxWidth().padding(vertical = 3.dp).clip(RoundedCornerShape(14.dp))
                             .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f))
-                            .clickable { LiveTvPlayback.play(ch); onDismiss(); onWatch() }
+                            .clickable { play(ch); onDismiss(); onWatch() }
                             .padding(horizontal = 12.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
