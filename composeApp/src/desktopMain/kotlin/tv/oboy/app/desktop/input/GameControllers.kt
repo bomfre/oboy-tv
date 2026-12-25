@@ -65,15 +65,15 @@ internal object GameControllers {
     var sending = false
         private set
 
+    fun openReader(): PadReader? = when (DesktopHostOs.current) {
+        DesktopHostOs.WINDOWS -> XInputReader.open()
+        DesktopHostOs.MACOS -> MacPadReader.open()
+        else -> null
+    }
+
     /** Reads the controllers until cancelled; keys go to [window] and the dialogs over it. Call on the UI thread. */
     suspend fun run(window: Window) {
-        val reader = runCatching {
-            when (DesktopHostOs.current) {
-                DesktopHostOs.WINDOWS -> XInputReader.open()
-                DesktopHostOs.MACOS -> MacPadReader.open()
-                else -> null
-            }
-        }.getOrNull() ?: return
+        val reader = runCatching { openReader() }.getOrNull() ?: return
         // Looking for controllers can take a while on Windows, so never on the UI thread.
         val background: CoroutineDispatcher = Executors.newSingleThreadExecutor { Thread(it, "game-controllers").apply { isDaemon = true } }.asCoroutineDispatcher()
         val keys = PadKeys()

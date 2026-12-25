@@ -81,11 +81,16 @@ private val RemoteKeys = setOf(Key.DirectionLeft, Key.DirectionRight, Key.Direct
 
 /** Moving the mouse takes over from the arrow keys: their highlight goes away until they are used again. */
 private fun androidx.compose.ui.Modifier.hidesRemoteHighlight() = pointerInput(Unit) {
+    fun mouse() = runCatching { java.awt.MouseInfo.getPointerInfo()?.location }.getOrNull()
+    var last = mouse()
     awaitPointerEventScope {
         while (true) {
             val event = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial)
-            // Lists that scroll under a resting mouse also send moves, but the mouse itself stays put.
-            val moved = event.changes.any { (it.position - it.previousPosition).getDistance() > 2f }
+            // Pages that open or scroll under a resting mouse also send moves, but the mouse itself stays put.
+            val at = mouse()
+            val from = last
+            val moved = if (at == null || from == null) at != from else at.distance(from) > 2.0
+            if (moved) last = at
             if (moved || event.type == androidx.compose.ui.input.pointer.PointerEventType.Press) {
                 tv.oboy.app.core.tv.RemoteHighlight.mouseUsed()
             }

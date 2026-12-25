@@ -113,6 +113,7 @@ import tv.oboy.app.features.sports.MatchArt
 import tv.oboy.app.features.sports.MatchState
 import tv.oboy.app.features.sports.SportEvent
 import tv.oboy.app.features.sports.SportsRepository
+import tv.oboy.app.features.sports.sideColor
 import tv.oboy.app.features.sports.statusText
 import tv.oboy.app.features.watchprogress.ContinueWatchingItem
 import tv.oboy.app.features.watchprogress.continueWatchingItemKey
@@ -138,6 +139,8 @@ private data class TvHero(
     val picture: String? = null,
     val line: String? = null,
     val text: String? = null,
+    /** The colours behind it where there is no picture: a game's two teams. */
+    val colours: Pair<Color, Color>? = null,
 )
 
 /**
@@ -184,7 +187,7 @@ internal fun TvHome(
     var topOpen by remember { mutableStateOf(false) }
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        if (options.movingBackgrounds) Backdrop(hero?.picture, Modifier.fillMaxSize())
+        if (options.movingBackgrounds) Backdrop(hero, Modifier.fillMaxSize())
         val rowsHeight = (maxHeight * 0.52f).coerceAtLeast(ROW_HEIGHT + 24.dp)
         HeroText(hero, Modifier.fillMaxWidth(0.52f).height(maxHeight - rowsHeight).padding(start = EDGE + 6.dp, top = 26.dp, bottom = 10.dp))
         Row(
@@ -301,15 +304,17 @@ private fun LiveChannel.hero(now: LiveProgramme?) = TvHero("live:$id", now?.titl
 private fun SportEvent.hero() = TvHero(
     "game:$key", if (headToHead) "${home!!.name} vs ${away!!.name}" else name,
     line = "$leagueName · ${statusText(this)}", text = listOfNotNull(venue, broadcasts.takeIf { it.isNotEmpty() }?.joinToString(prefix = "On TV: ")).joinToString("\n"),
+    colours = if (headToHead) sideColor(home, Color.DarkGray) to sideColor(away, Color.DarkGray) else null,
 )
 
 /** The big picture, changed only once the highlight rests, and dimmed where text and rows are. */
 @Composable
-private fun Backdrop(picture: String?, modifier: Modifier) {
-    var shown by remember { mutableStateOf(picture) }
-    LaunchedEffect(picture) {
+private fun Backdrop(hero: TvHero?, modifier: Modifier) {
+    val wanted = hero?.picture to hero?.colours
+    var shown by remember { mutableStateOf(wanted) }
+    LaunchedEffect(wanted) {
         delay(BACKDROP_WAIT_MS)
-        shown = picture
+        shown = wanted
     }
     val page = MaterialTheme.colorScheme.background
     Box(modifier) {
@@ -321,8 +326,11 @@ private fun Backdrop(picture: String?, modifier: Modifier) {
                 layout(room.maxWidth, room.maxHeight) { placed.place(-menu, 0) }
             },
         ) {
-            Crossfade(shown, animationSpec = tween(500), label = "tvHomeBackdrop") { url ->
+            Crossfade(shown, animationSpec = tween(500), label = "tvHomeBackdrop") { (url, colours) ->
                 if (url != null) AsyncImage(url, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, alignment = Alignment.TopCenter)
+                else if (colours != null) Box(
+                    Modifier.fillMaxSize().background(Brush.horizontalGradient(0.3f to colours.first.copy(alpha = 0.55f), 0.66f to colours.first.copy(alpha = 0.55f), 0.8f to colours.second.copy(alpha = 0.55f))),
+                )
                 else Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(MaterialTheme.oboy.colors.accent.copy(alpha = 0.16f), Color.Transparent))))
             }
             Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to page.copy(alpha = 0.88f), 0.45f to page.copy(alpha = 0.45f), 0.8f to Color.Transparent)))

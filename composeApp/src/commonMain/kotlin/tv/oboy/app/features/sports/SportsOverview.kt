@@ -139,7 +139,7 @@ private fun RowTitle(title: String, count: Int) {
     }
 }
 
-private fun sideColor(side: Side?, fallback: Color): Color =
+internal fun sideColor(side: Side?, fallback: Color): Color =
     side?.color?.let { Color(it or 0xFF000000L) } ?: fallback
 
 /** Kick-off text for badges: "IN 12 MIN", "TOMORROW 20:00", "SAT 18:30". */

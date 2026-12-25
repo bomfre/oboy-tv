@@ -28,6 +28,10 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Dashboard
 import androidx.compose.material.icons.filled.Fullscreen
 import androidx.compose.material.icons.filled.SwapHoriz
+import tv.oboy.app.core.tv.TvInitialFocus
+import tv.oboy.app.core.tv.TvType
+import tv.oboy.app.features.iptv.LiveGuide
+import kotlinx.coroutines.delay
 import tv.oboy.app.core.ui.controls.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -166,7 +170,7 @@ fun MultiviewHost() {
         onDismissRequest = { Multiview.close() },
         properties = DialogProperties(usePlatformDefaultWidth = false, dismissOnClickOutside = false),
     ) {
-        MultiviewScreen()
+        if (usesTvInterface()) TvType { MultiviewScreen() } else MultiviewScreen()
     }
 }
 
@@ -227,10 +231,12 @@ private fun MultiviewScreen() {
                 title = { Text(ch.name, maxLines = 2, overflow = TextOverflow.Ellipsis) },
                 text = {
                     Column {
-                        MenuRow(Icons.Default.Fullscreen, "Watch full screen") {
-                            menuFor = null
-                            Multiview.close()
-                            LiveTvPlayback.play(ch)
+                        TvInitialFocus {
+                            MenuRow(Icons.Default.Fullscreen, "Watch full screen") {
+                                menuFor = null
+                                Multiview.close()
+                                LiveTvPlayback.play(ch)
+                            }
                         }
                         if (index > 0 && layout != MultiviewLayout.GRID) MenuRow(Icons.Default.Dashboard, "Make this the big picture") {
                             menuFor = null
@@ -240,7 +246,8 @@ private fun MultiviewScreen() {
                         MenuRow(Icons.Default.Close, "Remove") { menuFor = null; Multiview.remove(index) }
                     }
                 },
-                confirmButton = { TextButton(onClick = { menuFor = null }) { Text("Close") } },
+                // With a remote Back closes it, and the highlight starts on the first choice instead.
+                confirmButton = { if (!DeviceMode.usesRemote) TextButton(onClick = { menuFor = null }) { Text("Close") } },
             )
         }
     }
@@ -292,6 +299,14 @@ private fun MultiviewTile(channel: LiveChannel, number: Int, withSound: Boolean,
     }
     var controller by remember(channel.id, copy) { mutableStateOf<PlayerEngineController?>(null) }
     LaunchedEffect(controller, withSound) { controller?.setMuted(!withSound) }
+    val programme by produceState<String?>(null, channel.id) {
+        if (!LiveGuide.supports(channel)) return@produceState
+        while (true) {
+            val now = runCatching { LiveGuide.nowNext(channel).firstOrNull() }.getOrNull()?.takeIf { it.startSec <= LiveGuide.nowSec() }
+            value = now?.title
+            delay(60_000)
+        }
+    }
     var loading by remember(channel.id, copy) { mutableStateOf(true) }
     var error by remember(channel.id, copy) { mutableStateOf<String?>(null) }
     LaunchedEffect(error) { if (error != null && copy < copies.lastIndex) copy++ }
@@ -329,7 +344,7 @@ private fun MultiviewTile(channel: LiveChannel, number: Int, withSound: Boolean,
             Text(it, color = Color.White, style = MaterialTheme.typography.bodySmall, modifier = Modifier.align(Alignment.Center).padding(12.dp))
         }
         Row(
-            Modifier.align(Alignment.TopStart).padding(6.dp)
+            Modifier.align(Alignment.TopStart).padding(start = 6.dp, top = 6.dp, bottom = 6.dp, end = if (withSound) 88.dp else 6.dp)
                 .background(Color.Black.copy(alpha = 0.55f), RoundedCornerShape(6.dp))
                 .padding(horizontal = 8.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -337,6 +352,10 @@ private fun MultiviewTile(channel: LiveChannel, number: Int, withSound: Boolean,
             Text("P$number", color = Color.White.copy(alpha = 0.7f), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
             Spacer(Modifier.width(7.dp))
             Text(channel.name, color = Color.White, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            programme?.let {
+                Spacer(Modifier.width(7.dp))
+                Text(it, color = Color.White.copy(alpha = 0.7f), style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
         }
         if (withSound) Row(
             Modifier.align(Alignment.TopEnd).padding(6.dp).background(Color.White, RoundedCornerShape(6.dp)).padding(horizontal = 7.dp, vertical = 4.dp),
