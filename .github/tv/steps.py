@@ -49,22 +49,34 @@ def has(*w):
 def check(name,ok): print(("  PASS " if ok else "  FAIL ")+name,flush=True); (None if ok else shot("FAIL_"+re.sub(r"\W+","_",name)[:30]))
 
 def typ(label,text):
-    go(label,w=1.5); sh("shell","input","text",text); time.sleep(1.5); key("B",1.5)
+    for _ in range(3):
+        go(label,w=3)
+        if keyboard(): break
+    sh("shell","input","text",text); time.sleep(3)
+    if keyboard(): key("B",3)   # Back only closes a keyboard that is there; otherwise it leaves the page.
+def keyboard(): return "mInputShown=true" in sh("shell","dumpsys","input_method")
+def until(ok,do,tries=4):
+    for _ in range(tries):
+        if ok(): return True
+        do()
+    return ok()
 def see(name): shot(name); print("  focus",focus()); texts()
 launch(); time.sleep(25)
 go("Continue Without Account",w=6)
 if any("Who" in t for t,_,_ in nodes()): key("OK",6)
 go("Set up Oboy TV",w=3)
-for i in range(7):
+for i in range(9):
+    time.sleep(3)   # A slow machine shows the old page for a while, and a second press would skip one.
     if has("Your first source"): break
-    tap("Next",2)
+    tap("Back" if has("All set") else "Next",4)
 see("source")
 def press(label,w=6):
     for t,(a,b,c,d),_ in nodes():
         if t==label: sh("shell","input","tap",str((a+c)//2),str((b+d)//2)); time.sleep(w); return
     print("  no button",label)
-go("M3U playlist",w=1.5); typ("Playlist link","http://127.0.0.1:8099/tv.m3u"); shot("typed"); go("Add",exact=True,w=7); see("added_m3u")
-go("Addon link",w=1.5); typ("Addon address","http://127.0.0.1:8099/manifest.json"); go("Add",exact=True,w=7); see("added_addon")
+for chip,field,url,name in (("M3U playlist","Playlist link","http://127.0.0.1:8099/tv.m3u","m3u"),("Addon link","Addon address","http://127.0.0.1:8099/manifest.json","addon")):
+    check("form "+name,until(lambda: has(field),lambda: go(chip,w=4)))
+    typ(field,url); shot("typed"); go("Add",exact=True,w=12); see("added_"+name)
 print("REACH",sh("shell","curl -sI http://127.0.0.1:8099/tv.m3u | head -3; echo; toybox nc -z 127.0.0.1 8099 && echo open"))
 for w in ("Next","Skip","Start watching"):
     if has(w): tap(w,4)
