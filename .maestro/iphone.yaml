@@ -81,7 +81,7 @@ appId: tv.oboy.app
 - extendedWaitUntil:
     visible: "Everything"
     timeout: 300000
-- tapOn: "All sports"
+- tapOn: "All sports.*"
 - waitForAnimationToEnd:
     timeout: 8000
 - takeScreenshot: shots/15-sports
