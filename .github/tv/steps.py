@@ -49,7 +49,7 @@ def has(*w):
 def check(name,ok): print(("  PASS " if ok else "  FAIL ")+name,flush=True); (None if ok else shot("FAIL_"+re.sub(r"\W+","_",name)[:30]))
 
 def typ(label,text):
-    tap(label,1); key("OK",1); sh("shell","input","text",text); time.sleep(1); key("B",1)
+    go(label,w=1.5); sh("shell","input","text",text); time.sleep(1.5); key("B",1.5)
 def see(name): shot(name); print("  focus",focus()); texts()
 launch(); time.sleep(25)
 go("Continue Without Account",w=6)
@@ -63,8 +63,8 @@ def press(label,w=6):
     for t,(a,b,c,d),_ in nodes():
         if t==label: sh("shell","input","tap",str((a+c)//2),str((b+d)//2)); time.sleep(w); return
     print("  no button",label)
-tap("M3U playlist",1); typ("Playlist link","http://127.0.0.1:8099/tv.m3u"); shot("typed"); press("Add"); see("added_m3u")
-tap("Addon link",1); typ("Addon address","http://127.0.0.1:8099/manifest.json"); press("Add"); see("added_addon")
+go("M3U playlist",w=1.5); typ("Playlist link","http://127.0.0.1:8099/tv.m3u"); shot("typed"); go("Add",exact=True,w=7); see("added_m3u")
+go("Addon link",w=1.5); typ("Addon address","http://127.0.0.1:8099/manifest.json"); go("Add",exact=True,w=7); see("added_addon")
 print("REACH",sh("shell","curl -sI http://127.0.0.1:8099/tv.m3u | head -3; echo; toybox nc -z 127.0.0.1 8099 && echo open"))
 for w in ("Next","Skip","Start watching"):
     if has(w): tap(w,4)
@@ -73,8 +73,10 @@ key("L L L",1); go("Profile",w=3,menu=True); see("settings")
 go("Appearance",w=3); see("appearance"); go("TV interface",w=4,exact=True); see("appearance_tv"); key("B",1.5); key("B",2); see("back_from_settings")
 key("L L",1); go("Home",w=8,menu=True); see("home"); key("D",1.5); see("home_2"); key("R R",1); key("D",1.5); see("home_3"); key("OK",5); see("details"); key("B",3); see("details_back")
 key("L L L L",.8); go("Live TV",w=9,menu=True,exact=True); see("live"); key("D D D",.7); time.sleep(4); see("live_down"); key("R R",.7); see("live_right")
-sh("shell","input","keyevent","--longpress","23"); time.sleep(2); see("live_hold"); key("B",1.5)
-key("L L",.7); key("OK",8); see("live_playing"); key("B",1.5); key("B",3); see("live_after"); check("back to the guide",has("Guide"))
+sh("shell","input","keyevent","--longpress","23"); time.sleep(2); see("live_hold")
+key("L L",.7); key("OK",8); see("live_playing"); key("D",1); see("live_controls"); key("B",1.5)
+if not has("Guide"): key("B",3)
+see("live_after"); check("back to the guide",has("Guide"))
 key("L L L L",.8); go("Sports",w=10,menu=True,exact=True); see("sports"); key("D D",1); see("sports_down"); key("R",1); see("sports_right"); key("B",3)
 key("L L L L",.8); go("Music",w=8,menu=True,exact=True); see("music"); key("D D",1); see("music_down")
 key("L L L L",.8); go("Library",w=4,menu=True,exact=True); see("library"); key("L L L L",.8); go("Search",w=4,menu=True,exact=True); see("search")

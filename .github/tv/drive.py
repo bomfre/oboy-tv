@@ -14,7 +14,7 @@ def dump():
     sh("shell","uiautomator","dump","/sdcard/u.xml"); x=sh("shell","cat","/sdcard/u.xml")
     out=[]
     for m in re.finditer(r'<node [^>]*>',x):
-        t=re.search(r' text="([^"]*)"',m[0])[1] or re.search(r'content-desc="([^"]*)"',m[0])[1]
+        t=(re.search(r' text="([^"]*)"',m[0]) or [0,''])[1] or (re.search(r'content-desc="([^"]*)"',m[0]) or [0,''])[1]
         b=re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',m[0])
         if t: out.append((t,tuple(map(int,b.groups())),'focused="true"' in m[0]))
     return out
