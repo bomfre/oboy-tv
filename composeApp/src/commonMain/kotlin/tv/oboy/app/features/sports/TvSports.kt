@@ -113,6 +113,7 @@ internal fun TvSportsScreen(onBack: () -> Unit) {
         SportsRepository.refreshFollowed()
         LiveTvRepository.refresh()
     }
+    LaunchedEffect(Unit) { GameChannels.keepChecking() }
     DisposableEffect(Unit) {
         SportsRepository.startLiveUpdates()
         onDispose { SportsRepository.stopLiveUpdates() }
@@ -131,7 +132,7 @@ internal fun TvSportsScreen(onBack: () -> Unit) {
 
     val channels = remember(live.totalChannels) { LiveTvRepository.allChannels() }
     val networks = remember(live.totalChannels, settings.sportsChannelKeys) { SportsRepository.sportsChannels().take(600) }
-    val onChannels = remember(day.events, followed, channels) {
+    val onChannels = remember(day.events, followed, channels, live.gamesOn) {
         (day.events + followed).distinctBy { it.key }.associate { it.key to SportsRepository.quickChannelsFor(it, channels) }
     }
     val games = (if (tab == TvSportsTab.MINE) followed else day.events).filter { tab == TvSportsTab.MINE || sport == null || it.league.sport == sport }

@@ -25,6 +25,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ViewList
 import androidx.compose.material.icons.rounded.CalendarMonth
+import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.GridView
@@ -141,7 +142,7 @@ internal fun TvLiveScreen(modifier: Modifier = Modifier) {
             state.channels.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 if (state.loading) CircularProgressIndicator()
                 else Text(
-                    if (state.query.isNotBlank()) "No channels match \"${state.query}\"." else "No channels here.",
+                    if (state.query.isNotBlank()) "No channels match \"${state.query}\"." else if (state.view == LiveView.LiveSports) "No channel of yours is showing live sport right now, as far as their names and guides tell." else "No channels here.",
                     color = MaterialTheme.oboy.colors.textMuted,
                 )
             }
@@ -277,7 +278,7 @@ private fun TvChannelsTab(
                 ) {
                     entry.icon?.let { Icon(it, null, Modifier.padding(end = 8.dp).size(16.dp), tint = tokens.colors.textSecondary) }
                     Text(entry.view.title, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = tokens.colors.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text("${entry.count}", style = MaterialTheme.typography.labelSmall, color = tokens.colors.textMuted)
+                    entry.count?.let { Text("$it", style = MaterialTheme.typography.labelSmall, color = tokens.colors.textMuted) }
                 }
             }
         }
@@ -293,6 +294,12 @@ private fun TvChannelsTab(
                     ChannelLogo(ch, Modifier.size(58.dp, 36.dp))
                     Column(Modifier.weight(1f).padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         Text(ch.name, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = tokens.colors.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        state.gamesOn[LiveTvRepository.favouriteKey(ch)]?.takeIf { state.view == LiveView.LiveSports }?.let { game ->
+                            Text(
+                                listOfNotNull(game.title, game.competition).joinToString(" · "), style = MaterialTheme.typography.labelMedium,
+                                color = tokens.colors.accent, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            )
+                        }
                         if (on != null) {
                             Text(on.title, style = MaterialTheme.typography.bodySmall, color = tokens.colors.textMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             TvProgress(on.progress(now), Modifier.fillMaxWidth())
@@ -322,12 +329,13 @@ private fun TvChannelsTab(
     }
 }
 
-private class ChannelList(val key: String, val view: LiveView, val count: Int, val icon: ImageVector?)
+private class ChannelList(val key: String, val view: LiveView, val count: Int?, val icon: ImageVector?)
 
 /** Everything that can fill the guide: Favourites, all channels, your folders, then the categories. */
 private fun tvChannelLists(state: LiveTvUiState): List<ChannelList> = buildList {
     if (state.favourites.isNotEmpty()) add(ChannelList("fav", LiveView.Favourites, state.favourites.size, Icons.Rounded.Favorite))
     add(ChannelList("all", LiveView.All, state.totalChannels, Icons.Rounded.LiveTv))
+    if (state.genreCounts.any { it.first == LiveGenre.SPORTS }) add(ChannelList("sports", LiveView.LiveSports, null, Icons.Rounded.EmojiEvents))
     state.folders.forEach { (name, keys) -> add(ChannelList("folder:$name", LiveView.Folder(name), keys.size, Icons.Rounded.Folder)) }
     val counts = state.categories.toMap()
     state.pinned.forEach { g -> counts[g]?.let { add(ChannelList("pin:$g", LiveView.Category(g), it, Icons.Rounded.Star)) } }
@@ -363,7 +371,7 @@ private fun TvChannelChooser(state: LiveTvUiState, onDismiss: () -> Unit) {
                     ) {
                         entry.icon?.let { Icon(it, null, Modifier.padding(end = 10.dp).size(18.dp), tint = tokens.colors.textSecondary) }
                         Text(entry.view.title, Modifier.weight(1f), color = tokens.colors.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text("${entry.count}", style = MaterialTheme.typography.labelMedium, color = tokens.colors.textMuted)
+                        entry.count?.let { Text("$it", style = MaterialTheme.typography.labelMedium, color = tokens.colors.textMuted) }
                     }
                 }
             }

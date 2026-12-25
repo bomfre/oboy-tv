@@ -166,6 +166,7 @@ fun SportsScreen(onBack: () -> Unit) {
         SportsRepository.loadDay(day.offset)
         SportsRepository.refreshFollowed()
     }
+    LaunchedEffect(Unit) { GameChannels.keepChecking() }
     DisposableEffect(Unit) {
         SportsRepository.startLiveUpdates()
         onDispose { SportsRepository.stopLiveUpdates() }
@@ -179,7 +180,7 @@ fun SportsScreen(onBack: () -> Unit) {
 
     // Channel lists change rarely; work out which games are on your channels once per load.
     val channelCount = liveState.totalChannels
-    val onMyChannels = remember(day.events, channelCount) {
+    val onMyChannels = remember(day.events, channelCount, liveState.gamesOn) {
         val all = tv.oboy.app.features.iptv.LiveTvRepository.allChannels()
         day.events.filter { SportsRepository.quickChannelsFor(it, all).isNotEmpty() }.map { it.key }.toSet()
     }
@@ -195,7 +196,7 @@ fun SportsScreen(onBack: () -> Unit) {
         SportsTab.OVERVIEW -> "${dayLabel(day.offset)} · ${todayLive.size} live · ${day.events.size} games"
         SportsTab.FOR_YOU -> "${settings.teams.size} followed · ${followed.count { it.state == MatchState.LIVE }} of their games live"
         SportsTab.SCORES -> "${dayLabel(day.offset)} · ${day.events.size} events · ${todayLive.size} live"
-        SportsTab.CHANNELS -> "Sports channels from your playlists"
+        SportsTab.CHANNELS -> "Sports channels from your playlists and addons"
     }
 
     tv.oboy.app.core.ui.OboyScreenSurface {
@@ -376,7 +377,7 @@ fun SportsScreen(onBack: () -> Unit) {
                 SportsTab.CHANNELS -> {
                     val chans = SportsRepository.sportsChannels().take(600)
                     if (chans.isEmpty()) item(key = "nochan") {
-                        Notice(if (liveState.loading) "Loading your channels…" else "No sports channels in your playlists yet.")
+                        Notice(if (liveState.loading) "Loading your channels…" else "No sports channels in your playlists or addons yet.")
                     }
                     items(chans, key = { "c_" + it.id }) { ch ->
                         Row(
@@ -387,6 +388,10 @@ fun SportsScreen(onBack: () -> Unit) {
                             Spacer(Modifier.width(12.dp))
                             Column(Modifier.weight(1f)) {
                                 Text(ch.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                liveState.gamesOn[tv.oboy.app.features.iptv.LiveTvRepository.favouriteKey(ch)]?.let { game ->
+                                    Text("Live: ${game.title}", style = MaterialTheme.typography.bodySmall, color = SportsAccent,
+                                        maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
                                 Text(tv.oboy.app.features.iptv.IptvNames.cleanCategory(ch.group), style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                             }
@@ -427,7 +432,8 @@ fun LiveMatchPager(events: List<SportEvent>, hideScores: Boolean, modifier: Modi
 
 @Composable
 private fun LiveMatchCard(e: SportEvent, hideScores: Boolean, onOpen: () -> Unit) {
-    val channels = remember(e.key) { SportsRepository.quickChannelsFor(e) }
+    val live by tv.oboy.app.features.iptv.LiveTvRepository.state.collectAsState()
+    val channels = remember(e.key, live.totalChannels, live.gamesOn) { SportsRepository.quickChannelsFor(e) }
     Column(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp))
             .background(Brush.linearGradient(listOf(Color(0xFF0F3B2E), Color(0xFF14284A), Color(0xFF3A1D63))))
@@ -689,9 +695,9 @@ fun EventSheet(
                     Text("Looking through your channels…", style = MaterialTheme.typography.bodyMedium)
                 } }
                 else -> if (list.isEmpty()) item {
-                    Text("None of your channels shows this game, as far as their names and guides tell.",
+                    Text("None of your channels shows this game, as far as their names, guides and streams tell.",
                         style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                } else items(list, key = { "ch_" + it.key }) { ch ->
+                } else items(list, key = { "ch_" + it.id }) { ch ->
                     Row(
                         Modifier.fillMaxWidth().padding(vertical = 3.dp).clip(RoundedCornerShape(14.dp))
                             .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f))
