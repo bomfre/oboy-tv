@@ -88,6 +88,7 @@ import tv.oboy.app.features.settings.FoldersSection
 import tv.oboy.app.features.settings.ThemeSettingsRepository
 import tv.oboy.app.features.sports.HomeStyle
 import tv.oboy.app.features.sports.SportsRepository
+import tv.oboy.app.isIos
 
 /** The first-start setup: shown once, before Home, on a new install. */
 object SetupWizard {
@@ -136,9 +137,10 @@ fun SetupWizardHost() {
 @Composable
 private fun SetupWizardScreen() {
     var step by remember { mutableStateOf(Step.Welcome) }
-    val steps = Step.entries
-    fun next() { step = steps.getOrElse(step.ordinal + 1) { Step.Done } }
-    fun back() { step = steps.getOrElse(step.ordinal - 1) { Step.Welcome } }
+    // An iPhone has no folders to choose from.
+    val steps = remember { Step.entries.filter { !isIos || it != Step.Folders } }
+    fun next() { step = steps.getOrElse(steps.indexOf(step) + 1) { Step.Done } }
+    fun back() { step = steps.getOrElse(steps.indexOf(step) - 1) { Step.Welcome } }
     Box(
         Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).statusBarsPadding().navigationBarsPadding().imePadding(),
         contentAlignment = Alignment.TopCenter,
@@ -147,7 +149,7 @@ private fun SetupWizardScreen() {
         Column(Modifier.widthIn(max = if (DeviceMode.isTv) 860.dp else 640.dp).fillMaxSize().padding(horizontal = 20.dp, vertical = 16.dp)) {
             if (step != Step.Welcome) {
                 LinearProgressIndicator(
-                    progress = { step.ordinal / (steps.size - 1f) },
+                    progress = { steps.indexOf(step) / (steps.size - 1f) },
                     modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
                 )
                 Text(step.title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)

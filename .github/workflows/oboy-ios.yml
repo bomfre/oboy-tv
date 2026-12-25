@@ -8,8 +8,8 @@ on:
   workflow_dispatch:
 
 concurrency:
-  # A "[walk only]" push doesn't stop an .ipa build that is still running.
-  group: oboy-iphone-${{ github.ref }}-${{ contains(github.event.head_commit.message, '[walk only]') && 'walk' || 'build' }}
+  # A "[walk only]" or "[simulator only]" push doesn't stop an .ipa build that is still running.
+  group: oboy-iphone-${{ github.ref }}-${{ (contains(github.event.head_commit.message, '[walk only]') || contains(github.event.head_commit.message, '[simulator only]')) && 'walk' || 'build' }}
   cancel-in-progress: true
 
 permissions:

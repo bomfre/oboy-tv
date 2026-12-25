@@ -2,7 +2,7 @@ name: Oboy TV iPhone build
 
 # One Mac walks through the app in the simulator, another builds the .ipa.
 # "[walk only]" in the commit message repeats the walk-through with the app of the last run,
-# "[ipa only]" leaves the simulator out.
+# "[simulator only]" builds that app anew without an .ipa, "[ipa only]" leaves the simulator out.
 on:
   workflow_call:
     outputs:
@@ -25,7 +25,7 @@ jobs:
       matrix:
         # The optimised .ipa needs more memory than GitHub's Apple silicon Macs have; the Intel ones have 14 GB.
         # ipa-light skips the whole-program ones and takes about 80 minutes.
-        include: ${{ fromJSON(contains(github.event.head_commit.message, '[walk only]') && '[{"kind":"simulator","runner":"macos-26"}]' || contains(github.event.head_commit.message, '[ipa only]') && '[{"kind":"ipa","runner":"macos-26-intel"},{"kind":"ipa-light","runner":"macos-26"}]' || '[{"kind":"simulator","runner":"macos-26"},{"kind":"ipa","runner":"macos-26-intel"},{"kind":"ipa-light","runner":"macos-26"}]') }}
+        include: ${{ fromJSON((contains(github.event.head_commit.message, '[walk only]') || contains(github.event.head_commit.message, '[simulator only]')) && '[{"kind":"simulator","runner":"macos-26"}]' || contains(github.event.head_commit.message, '[ipa only]') && '[{"kind":"ipa","runner":"macos-26-intel"},{"kind":"ipa-light","runner":"macos-26"}]' || '[{"kind":"simulator","runner":"macos-26"},{"kind":"ipa","runner":"macos-26-intel"},{"kind":"ipa-light","runner":"macos-26"}]') }}
     env:
       WALK_ONLY: ${{ contains(github.event.head_commit.message, '[walk only]') }}
     outputs:

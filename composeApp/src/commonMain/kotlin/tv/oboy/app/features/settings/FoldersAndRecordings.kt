@@ -31,6 +31,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import tv.oboy.app.core.platform.OboyFiles
 import tv.oboy.app.core.platform.rememberFolderPicker
+import tv.oboy.app.isIos
 import tv.oboy.app.core.ui.OboyToastController
 import tv.oboy.app.features.downloads.DownloadFolders
 import tv.oboy.app.features.recordings.RecordingFile
@@ -40,6 +41,15 @@ import tv.oboy.app.features.recordings.Recordings
 /** Download and recording folders, chosen anywhere on the phone or SD card. */
 @Composable
 internal fun FoldersSection() {
+    if (isIos) {
+        // An iPhone app can only save in its own folder.
+        Text(
+            "Downloads and recordings are kept inside Oboy TV. You also find them in the Files app, under On My iPhone > Oboy TV.",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
+        )
+        return
+    }
     var downloadId by remember { mutableStateOf(DownloadFolders.selectedId()) }
     var recordingPath by remember { mutableStateOf(RecordingStore.folderPath()) }
     var recordingCustom by remember { mutableStateOf(RecordingStore.customFolder()) }

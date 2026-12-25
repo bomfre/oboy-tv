@@ -29,9 +29,6 @@ appId: tv.oboy.app
     notVisible: "App language"
     timeout: 60000
 - waitForAnimationToEnd
-- takeScreenshot: shots/04b-folders
-- tapOn: "Next"
-- waitForAnimationToEnd
 - tapOn: ".*M3U.*"
 - tapOn: "Playlist link.*"
 - inputText: "http://127.0.0.1:8123/playlist.m3u"
