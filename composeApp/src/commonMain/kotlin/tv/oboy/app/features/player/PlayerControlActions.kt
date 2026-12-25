@@ -59,6 +59,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import tv.oboy.app.core.tv.DeviceMode
 import tv.oboy.app.core.ui.AppIconResource
 import tv.oboy.app.core.ui.OboyBackButton
 import tv.oboy.app.core.ui.appIconPainter
@@ -109,13 +110,16 @@ internal fun PlayerToolbar(
                 tint = if (partyActive) MaterialTheme.colorScheme.primary else Color.White,
             )
         }
-        PlayerAction(
-            description = stringResource(
-                if (isLocked) Res.string.compose_player_unlock_controls else Res.string.compose_player_lock_controls,
-            ),
-            icon = if (isLocked) Icons.Rounded.LockOpen else Icons.Rounded.Lock,
-            onClick = onLockToggle,
-        )
+        // The lock is against touches, and only a touch can open it again.
+        if (!DeviceMode.isTv) {
+            PlayerAction(
+                description = stringResource(
+                    if (isLocked) Res.string.compose_player_unlock_controls else Res.string.compose_player_lock_controls,
+                ),
+                icon = if (isLocked) Icons.Rounded.LockOpen else Icons.Rounded.Lock,
+                onClick = onLockToggle,
+            )
+        }
         OboyBackButton(
             onClick = onBack,
             containerColor = Color.Transparent,
@@ -123,6 +127,7 @@ internal fun PlayerToolbar(
             buttonSize = 48.dp,
             iconSize = 24.dp,
             contentDescription = stringResource(Res.string.compose_player_close),
+            onTv = true,
         )
     }
 }

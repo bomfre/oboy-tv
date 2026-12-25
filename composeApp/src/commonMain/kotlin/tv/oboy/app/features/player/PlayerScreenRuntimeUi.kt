@@ -181,8 +181,11 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
     }
     if (tv.oboy.app.core.tv.DeviceMode.isTv) {
         // The buttons take the remote while they show; the video takes it back when they hide.
-        LaunchedEffect(controlsVisible) { if (!controlsVisible) keyFocusRequester.requestFocus() }
-        PlatformBackHandler(enabled = controlsVisible && initialLoadCompleted && errorMessage == null) { controlsVisible = false }
+        LaunchedEffect(controlsVisible, isPanelOpen) {
+            if (!controlsVisible && !isPanelOpen) keyFocusRequester.requestFocus()
+        }
+        // Only while it plays: paused or at the end the controls stay up, so Back leaves the player.
+        PlatformBackHandler(enabled = controlsVisible && playbackSnapshot.isPlaying && errorMessage == null) { controlsVisible = false }
     }
     androidx.compose.runtime.DisposableEffect(runtime) {
         val handler: (androidx.compose.ui.input.key.KeyEvent) -> Boolean = { event ->
@@ -432,10 +435,12 @@ private fun PlayerScreenRuntime.RenderPlayerControls(
     }
     val savedStyle by PlayerStyleSettings.style.collectAsStateWithLifecycle()
     val classic = !folded && PlayerStyleSettings.resolve(savedStyle) == PlayerStyle.CLASSIC
+    // With a remote only the open panel can be used, so the buttons behind it make room.
+    val panelCoversControls = tv.oboy.app.core.tv.DeviceMode.isTv && isPanelOpen
     if (showShortcutsDialog) KeyboardShortcutsDialog(onDismiss = { showShortcutsDialog = false })
     if (classic) {
         AnimatedVisibility(
-            visible = controlsVisible && !playerControlsLocked && !isInPip,
+            visible = controlsVisible && !playerControlsLocked && !isInPip && !panelCoversControls,
             enter = fadeIn(),
             exit = fadeOut(),
         ) {
@@ -447,7 +452,7 @@ private fun PlayerScreenRuntime.RenderPlayerControls(
     }
     AnimatedVisibility(
         visible = (controlsVisible || folded || showParentalGuide) && !playerControlsLocked && !isInPip &&
-            !(folded && isPanelOpen),
+            !(folded && isPanelOpen) && !panelCoversControls,
         enter = fadeIn(),
         exit = fadeOut(),
     ) {
@@ -963,6 +968,8 @@ internal fun PlayerScreenRuntime.handlePlayerKey(event: androidx.compose.ui.inpu
         Key.ChannelDown, Key.PageDown -> if (isLive && tv.oboy.app.features.iptv.LiveTvPlayback.zap(-1)) return true else return false
     }
     if (tv.oboy.app.core.tv.DeviceMode.isTv) {
+        // An open panel has the arrows and OK to itself.
+        if (isPanelOpen) return handleMediaKey(event.key)
         // Remote: with the controls hidden, OK pauses or plays, left/right seek and up/down
         // bring up the controls. With them showing, the arrows move between the buttons.
         if (!controlsVisible) {

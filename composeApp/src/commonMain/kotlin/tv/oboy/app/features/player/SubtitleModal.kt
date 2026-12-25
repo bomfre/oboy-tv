@@ -46,6 +46,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -171,8 +173,10 @@ fun SubtitleModal(
         }
     }
 
+    val selectedLanguage = remember { FocusRequester() }
     PlayerOverlayScaffold(
         visible = visible,
+        firstFocus = selectedLanguage,
         onDismiss = onDismiss,
         modifier = modifier,
         contentPadding = PaddingValues(start = 52.dp, end = 52.dp, top = 36.dp, bottom = 76.dp),
@@ -219,6 +223,7 @@ fun SubtitleModal(
                                 SubtitleLanguageRow(
                                     item = item,
                                     selected = item.key == activeLanguageKey,
+                                    modifier = if (item.key == activeLanguageKey) Modifier.focusRequester(selectedLanguage) else Modifier,
                                     onClick = {
                                         activeLanguageKey = item.key
                                         val availableOptions = buildSubtitleSelectionOptions(
@@ -376,6 +381,7 @@ private fun SubtitleLanguageRow(
     item: SubtitleLanguageItem,
     selected: Boolean,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val tokens = MaterialTheme.oboy
     val label = when (item.key) {
@@ -385,7 +391,7 @@ private fun SubtitleLanguageRow(
     }
 
     Row(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
             .background(if (selected) tokens.colors.accent else Color.Transparent)
