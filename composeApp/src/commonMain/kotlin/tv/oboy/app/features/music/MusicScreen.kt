@@ -57,6 +57,8 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.launch
+import tv.oboy.app.core.tv.TvType
+import tv.oboy.app.core.tv.usesTvInterface
 import tv.oboy.app.core.ui.LocalScreenActive
 import tv.oboy.app.core.ui.OboyInputField
 import tv.oboy.app.core.ui.OboyLazyRow
@@ -93,7 +95,8 @@ fun MusicScreen(
         when (val page = pages.lastOrNull()) {
             // Kept, so that coming back from an album shows the same search.
             null -> saved.SaveableStateProvider("main") {
-                MusicMain(listState, onAddonsClick, onSettingsClick, onTrackMenu = { menuTrack = it })
+                if (usesTvInterface()) TvType { TvMusicMain(listState, onAddonsClick, onSettingsClick, onTrackMenu = { menuTrack = it }) }
+                else MusicMain(listState, onAddonsClick, onSettingsClick, onTrackMenu = { menuTrack = it })
             }
             else -> saved.SaveableStateProvider("${pages.size}:$page") {
                 when (page) {

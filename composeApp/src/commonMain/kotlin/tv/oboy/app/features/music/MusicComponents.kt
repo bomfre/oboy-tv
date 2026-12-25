@@ -297,7 +297,7 @@ internal fun MusicTrackSheet(track: MusicTrack, playlistId: String? = null, onDi
 /** What can be done with an album or playlist from the catalogue or an addon. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun MusicItemSheet(item: MusicItem, onOpen: () -> Unit, onDismiss: () -> Unit) {
+internal fun MusicItemSheet(item: MusicItem, onOpen: () -> Unit, onDismiss: () -> Unit) {
     val library by MusicLibrary.state.collectAsState()
     val saved = library.isSaved(item)
     OboyModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {

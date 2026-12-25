@@ -177,7 +177,7 @@ internal fun MatchArt(e: SportEvent, hideScores: Boolean, big: Boolean, modifier
         }
         val crest = if (big) 74.dp else 44.dp
         if (e.headToHead) {
-            Row(Modifier.fillMaxSize().padding(horizontal = if (big) 22.dp else 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxSize().padding(start = if (big) 22.dp else 12.dp, end = if (big) 22.dp else 12.dp, bottom = if (big) 0.dp else 14.dp), verticalAlignment = Alignment.CenterVertically) {
                 TeamMark(e.home!!, crest)
                 Spacer(Modifier.weight(1f))
                 val center = if (e.state != MatchState.PRE && !hideScores && e.home.score != null) "${e.home.score} – ${e.away!!.score ?: "-"}" else "VS"
@@ -314,4 +314,4 @@ private fun HeroGame(e: SportEvent, settings: SportsSettings, channels: List<Liv
 }
 
 /** Keeps a card's text clear of the remote's outline. */
-private val tvCardRoom: Modifier get() = if (DeviceMode.isTv) Modifier.padding(6.dp) else Modifier
+private val tvCardRoom: Modifier get() = if (DeviceMode.usesRemote) Modifier.padding(6.dp) else Modifier

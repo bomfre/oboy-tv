@@ -1,5 +1,6 @@
 package tv.oboy.app.features.library
 
+import tv.oboy.app.core.tv.tvSkipFocus
 import tv.oboy.app.core.tv.holdHint
 import tv.oboy.app.core.tv.DeviceMode
 import tv.oboy.app.core.ui.oboyHorizontalScroll
@@ -1105,7 +1106,7 @@ private fun CloudLibraryFilePicker(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                if (!DeviceMode.isTv) IconButton(onClick = onBack) {
+                if (!DeviceMode.isTv) IconButton(onClick = onBack, modifier = Modifier.tvSkipFocus()) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
                         contentDescription = stringResource(Res.string.action_back),

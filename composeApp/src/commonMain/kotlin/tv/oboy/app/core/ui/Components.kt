@@ -187,7 +187,7 @@ fun OboyScreenHeader(
                 horizontalArrangement = Arrangement.spacedBy(tokens.spacing.controlGap),
             ) {
                 if (onBack != null) {
-                    if (!DeviceMode.isTv) IconButton(onClick = onBack) {
+                    if (!DeviceMode.isTv) IconButton(onClick = onBack, modifier = Modifier.tvSkipFocus()) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
                             contentDescription = stringResource(Res.string.action_back),
@@ -299,6 +299,7 @@ fun OboyBackButton(
             .size(buttonSize)
             .clip(shape)
             .background(containerColor)
+            .then(if (onTv) Modifier else Modifier.tvSkipFocus())
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {

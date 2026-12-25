@@ -21,10 +21,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
@@ -73,11 +73,13 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import kotlinx.coroutines.delay
@@ -200,7 +202,7 @@ internal fun TvHome(
             }
             return@BoxWithConstraints
         }
-        val headerPx = with(LocalDensity.current) { HEADER.toPx() }
+        val headerPx = with(LocalDensity.current) { (HEADER + FADE).toPx() }
         val spec = remember(headerPx) { RowToTop(headerPx) }
         CompositionLocalProvider(LocalBringIntoViewSpec provides spec) {
             LazyColumn(
@@ -215,7 +217,7 @@ internal fun TvHome(
                     },
                 state = listState,
                 // Room for the last row to come up to the same place as the others.
-                contentPadding = PaddingValues(bottom = (rowsHeight - ROW_HEIGHT).coerceAtLeast(16.dp)),
+                contentPadding = PaddingValues(top = FADE, bottom = (rowsHeight - ROW_HEIGHT - FADE).coerceAtLeast(16.dp)),
             ) {
                 items(all, key = { it.key }) { row ->
                     CompositionLocalProvider(LocalBringIntoViewSpec provides TvBringIntoView) {
@@ -310,9 +312,15 @@ private fun Backdrop(picture: String?, modifier: Modifier) {
         shown = picture
     }
     val page = MaterialTheme.colorScheme.background
-    // Also behind the menu at the left.
-    BoxWithConstraints(modifier) {
-        Box(Modifier.offset(x = -TvRailWidth).width(maxWidth + TvRailWidth).fillMaxHeight()) {
+    Box(modifier) {
+        // Also behind the menu at the left.
+        Box(
+            Modifier.layout { measurable, room ->
+                val menu = TvRailWidth.roundToPx()
+                val placed = measurable.measure(Constraints.fixed(room.maxWidth + menu, room.maxHeight))
+                layout(room.maxWidth, room.maxHeight) { placed.place(-menu, 0) }
+            },
+        ) {
             Crossfade(shown, animationSpec = tween(500), label = "tvHomeBackdrop") { url ->
                 if (url != null) AsyncImage(url, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, alignment = Alignment.TopCenter)
                 else Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(MaterialTheme.oboy.colors.accent.copy(alpha = 0.16f), Color.Transparent))))
@@ -360,7 +368,7 @@ private fun HomeRow(title: String, from: String? = null, onAll: (() -> Unit)? = 
     Column(Modifier.height(ROW_HEIGHT)) {
         Row(Modifier.fillMaxWidth().height(HEADER).padding(start = EDGE + 6.dp, end = 34.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             TvRowTitle(title)
-            if (!from.isNullOrBlank()) Text(from, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.oboy.colors.textMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (!from.isNullOrBlank()) Text(from, Modifier.widthIn(max = 260.dp), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.oboy.colors.textMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (!RemoteHighlight.visible) {
                 Spacer(Modifier.weight(1f))
                 fun page(by: Int) = scope.launch { state.animateScrollBy(by * state.layoutInfo.viewportSize.width * 0.8f) }
@@ -395,8 +403,10 @@ private fun PosterCard(item: MetaPreview, watched: Boolean, onLook: () -> Unit, 
         PosterShape.Landscape -> 16f / 9f
     }
     Box(Modifier.height(CARD).aspectRatio(ratio, matchHeightConstraintsFirst = true).tvCard(12.dp, grow = 1.07f, onLongClick = onHold, onHighlight = onLook, onClick = onClick).background(TvPanel)) {
-        Text(item.name, Modifier.align(Alignment.Center).padding(8.dp), style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center, maxLines = 4, overflow = TextOverflow.Ellipsis)
-        if (!item.poster.isNullOrBlank()) AsyncImage(item.poster, item.name, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+        // The name stands in for a poster that is missing or still on its way.
+        var shown by remember(item.poster) { mutableStateOf(false) }
+        if (!item.poster.isNullOrBlank()) AsyncImage(item.poster, item.name, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, onSuccess = { shown = true })
+        if (!shown) Text(item.name, Modifier.align(Alignment.Center).padding(8.dp), style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center, maxLines = 4, overflow = TextOverflow.Ellipsis)
         val year = item.releaseInfo?.let { YEAR.find(it)?.value }
         val rating = item.imdbRating?.takeIf { (it.toDoubleOrNull() ?: 0.0) > 0.0 }
         val genre = item.genres.firstOrNull()?.takeIf { it.isNotBlank() }
@@ -519,7 +529,7 @@ private fun RowTicks(state: LazyListState, count: Int, modifier: Modifier) {
 /** The row above slips away under the text instead of being cut off. */
 private fun Modifier.fadeTop(): Modifier = graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
     drawContent()
-    val h = 14.dp.toPx()
+    val h = FADE.toPx()
     drawRect(Brush.verticalGradient(listOf(Color.Transparent, Color.Black), endY = h), size = size.copy(height = h), blendMode = BlendMode.DstIn)
 }
 
@@ -528,5 +538,6 @@ private val EDGE = 10.dp
 private val HEADER = 34.dp
 private val CARD = 158.dp
 private val ROW_HEIGHT = HEADER + CARD + 18.dp
+private val FADE = 12.dp
 private const val MAX_TICKS = 14
 private const val BACKDROP_WAIT_MS = 260L

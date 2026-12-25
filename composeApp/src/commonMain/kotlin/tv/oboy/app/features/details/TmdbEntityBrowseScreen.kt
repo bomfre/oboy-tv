@@ -1,5 +1,6 @@
 package tv.oboy.app.features.details
 
+import tv.oboy.app.core.tv.tvSkipFocus
 import tv.oboy.app.core.tv.DeviceMode
 import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.background
@@ -144,7 +145,8 @@ fun TmdbEntityBrowseScreen(
                 modifier = Modifier
                     .windowInsetsPadding(WindowInsets.statusBars)
                     .padding(start = 4.dp, top = 4.dp)
-                    .align(Alignment.TopStart),
+                    .align(Alignment.TopStart)
+                    .tvSkipFocus(),
             ) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Rounded.ArrowBack,

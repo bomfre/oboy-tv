@@ -1,5 +1,6 @@
 package tv.oboy.app.features.sports
 
+import tv.oboy.app.core.tv.tvSkipFocus
 import tv.oboy.app.core.tv.tvScrollKeys
 import androidx.compose.foundation.lazy.rememberLazyListState
 import tv.oboy.app.core.tv.DeviceMode
@@ -201,7 +202,7 @@ fun SportsScreen(onBack: () -> Unit) {
         LazyColumn(Modifier.fillMaxSize().statusBarsPadding(), contentPadding = PaddingValues(bottom = 32.dp)) {
             item(key = "header") {
                 Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    if (DeviceMode.isTv) Spacer(Modifier.width(12.dp)) else IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") }
+                    if (DeviceMode.isTv) Spacer(Modifier.width(12.dp)) else IconButton(onClick = onBack, modifier = Modifier.tvSkipFocus()) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") }
                     Column(Modifier.weight(1f)) {
                         Text("Sports", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                         Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -790,7 +791,7 @@ fun TeamPicker(onDone: () -> Unit) {
     }
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (DeviceMode.isTv) Spacer(Modifier.width(12.dp)) else IconButton(onClick = onDone) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") }
+            if (DeviceMode.isTv) Spacer(Modifier.width(12.dp)) else IconButton(onClick = onDone, modifier = Modifier.tvSkipFocus()) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") }
             Column(Modifier.weight(1f)) {
                 Text("Follow your teams", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                 Text("${settings.teams.size} followed", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

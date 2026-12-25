@@ -101,7 +101,9 @@ internal fun Modifier.tvCard(
     val scale by animateFloatAsState(if (lit) grow else 1f, label = "tvCard")
     val accent = MaterialTheme.oboy.colors.accent
     val follow by rememberUpdatedState(onHighlight)
-    LaunchedEffect(focused, hovered) { if (focused || hovered) follow?.invoke() }
+    // Cards that scroll under a resting mouse don't count while the arrow keys are in use.
+    val pointed = hovered && !RemoteHighlight.visible
+    LaunchedEffect(lit, pointed) { if (lit || pointed) follow?.invoke() }
     this
         .zIndex(if (lit) 1f else 0f)
         .graphicsLayer {

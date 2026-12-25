@@ -7,6 +7,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import tv.oboy.app.desktop.input.GameControllers
 import tv.oboy.app.features.player.PlayerKeyBridge
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -133,7 +134,8 @@ fun main() {
                     if (e.key in RemoteKeys) tv.oboy.app.core.tv.RemoteHighlight.keyUsed()
                     when (e.key) {
                         Key.F11 -> { PlayerKeyBridge.toggleFullscreen?.invoke(); return@Window true }
-                        Key.Escape -> when {
+                        // B on a controller always goes back; full screen is how the TV interface is meant to look.
+                        Key.Escape -> if (!GameControllers.sending) when {
                             DesktopWindowState.pictureInPicture.value -> { DesktopWindowState.pictureInPicture.value = false; return@Window true }
                             DesktopWindowState.fullscreen.value -> { DesktopWindowState.fullscreen.value = false; return@Window true }
                             else -> Unit
@@ -153,6 +155,7 @@ fun main() {
             },
         ) {
             tv.oboy.app.desktop.input.ClickableHandCursor(window)
+            LaunchedEffect(window) { GameControllers.run(window) }
             androidx.compose.runtime.DisposableEffect(window) {
                 // The mouse's back button (button 4) goes back, like in a browser.
                 val listener = java.awt.event.AWTEventListener { event ->

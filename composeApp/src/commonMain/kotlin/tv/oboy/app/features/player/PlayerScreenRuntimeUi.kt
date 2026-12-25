@@ -1000,6 +1000,7 @@ internal fun PlayerScreenRuntime.handlePlayerKey(event: androidx.compose.ui.inpu
     }
     when (event.key) {
         Key.Spacebar, Key.K, Key.MediaPlayPause -> togglePlayback()
+        Key.Enter, Key.NumPadEnter -> if (tv.oboy.app.core.tv.DeviceMode.usesRemote && errorMessage == null) togglePlayback() else return false
         Key.M, Key.VolumeMute -> toggleMute()
         Key.H, Key.Slash -> showShortcutsDialog = !showShortcutsDialog
         Key.MediaPlay -> if (!playbackSnapshot.isPlaying) togglePlayback()
