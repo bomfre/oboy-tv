@@ -99,6 +99,11 @@ open class MainActivity : AppCompatActivity() {
             ) {
                 return true
             }
+            // Compose uses Back to move the highlight to whatever surrounds it, for example from a player
+            // button to the video, and then the app never hears about it. So Back goes straight to the app.
+            if (event.keyCode == android.view.KeyEvent.KEYCODE_BACK) {
+                return event.dispatch(this, window.decorView.keyDispatcherState, this)
+            }
         }
         return super.dispatchKeyEvent(event)
     }

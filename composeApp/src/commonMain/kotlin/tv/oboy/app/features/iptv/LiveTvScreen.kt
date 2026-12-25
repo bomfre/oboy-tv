@@ -148,6 +148,9 @@ fun LiveTvScreen(
     val state by LiveTvRepository.state.collectAsState()
     val servers by ServerRepository.uiState.collectAsState()
     LaunchedEffect(servers.revision, servers.connections.size) { LiveTvRepository.refresh() }
+    LaunchedEffect(state.view == LiveView.LiveSports) {
+        if (state.view == LiveView.LiveSports) tv.oboy.app.features.sports.GameChannels.keepChecking()
+    }
     var searching by remember { mutableStateOf(false) }
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     var importMessage by remember { mutableStateOf<String?>(null) }
@@ -333,7 +336,7 @@ fun LiveTvScreen(
                         state.query.isNotBlank() -> "No channels match \"${state.query}\"."
                         state.view is LiveView.Folder -> "This folder is empty. $holdHint any channel to add it here."
                         state.view == LiveView.Favourites -> "No favourites yet. $holdHint a channel or choose its star."
-                        state.view == LiveView.LiveSports -> "No live event channels right now."
+                        state.view == LiveView.LiveSports -> "No channel of yours is showing live sport right now, as far as their names and guides tell."
                         else -> "No channels here."
                     },
                     textAlign = TextAlign.Center,
@@ -346,7 +349,10 @@ fun LiveTvScreen(
         if (state.layout == LiveLayout.LIST) {
             LazyColumn(contentPadding = bottom, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 itemsIndexed(state.channels, key = { i, c -> "$i|${c.id}" }) { _, ch ->
-                    ChannelRow(ch, LiveTvRepository.favouriteKey(ch) in state.favourites, onGuide = { guideFor = ch })
+                    ChannelRow(
+                        ch, LiveTvRepository.favouriteKey(ch) in state.favourites, onGuide = { guideFor = ch },
+                        game = state.gamesOn[LiveTvRepository.favouriteKey(ch)].takeIf { state.view == LiveView.LiveSports },
+                    )
                 }
             }
         } else {
@@ -675,7 +681,7 @@ internal fun NewFolderButton(first: LiveChannel? = null, label: String = "New fo
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun ChannelRow(ch: LiveChannel, favourite: Boolean, onGuide: () -> Unit) {
+private fun ChannelRow(ch: LiveChannel, favourite: Boolean, onGuide: () -> Unit, game: GameOnChannel? = null) {
     val guide by produceState(emptyList<LiveProgramme>(), ch.id) {
         if (LiveGuide.supports(ch)) value = LiveGuide.nowNext(ch)
     }
@@ -700,6 +706,15 @@ private fun ChannelRow(ch: LiveChannel, favourite: Boolean, onGuide: () -> Unit)
             }.joinToString(" · ")
             val nowSec = LiveGuide.nowSec()
             val current = guide.firstOrNull { it.isOn(nowSec) }
+            // Without a competition the title is the guide's own, which the next line shows.
+            game?.takeIf { it.competition != null || current == null }?.let {
+                Text("Live: ${it.title}", maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold,
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+            }
+            if (current == null && game == null) ch.about?.lineSequence()?.firstOrNull()?.let {
+                Text(it, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+            }
             if (current != null) {
                 Text("Now: ${current.title}", maxLines = 1, overflow = TextOverflow.Ellipsis,
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
@@ -784,7 +799,7 @@ private fun EmptyLiveTv(onAddSourceClick: () -> Unit, onImport: () -> Unit, mess
             Text("No IPTV sources yet", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.height(6.dp))
             Text(
-                "Add an Xtream Codes account, a Stalker portal or an M3U playlist to watch live channels.",
+                "Add an Xtream Codes account, a Stalker portal or an M3U playlist, or install an addon with live channels.",
                 textAlign = TextAlign.Center,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -812,6 +827,23 @@ private fun EmptyLiveTv(onAddSourceClick: () -> Unit, onImport: () -> Unit, mess
     }
 }
 
+
+/** The addon's streams for a channel, to try another when the first is down or in another language. */
+@Composable
+private fun AddonStreamChoice(ch: LiveChannel, onPlay: (LiveChannel) -> Unit) {
+    val streams by produceState<List<tv.oboy.app.features.streams.StreamItem>?>(null, ch.id) {
+        value = runCatching { AddonLiveTv.streams(ch).filter(AddonLiveTv::canPlay) }.getOrDefault(emptyList())
+    }
+    val list = streams?.takeIf { it.size > 1 } ?: return
+    Spacer(Modifier.height(8.dp))
+    Text("Streams", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    tv.oboy.app.core.ui.OboyLazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        itemsIndexed(list) { i, s ->
+            val name = (s.name ?: s.title ?: s.description)?.lineSequence()?.firstOrNull()?.take(40)?.ifBlank { null } ?: "Stream"
+            FilterChip(selected = false, onClick = { onPlay(ch.copy(streamIndex = i)) }, label = { Text("${i + 1}. $name", maxLines = 1) })
+        }
+    }
+}
 
 private fun clock(epochSec: Long): String {
     val t = kotlin.time.Instant.fromEpochSeconds(epochSec)
@@ -878,13 +910,14 @@ private fun GuideSheet(ch: LiveChannel, onDismiss: () -> Unit) {
                 }
                 item { NewFolderButton(first = ch) }
             }
+            if (AddonLiveTv.isAddon(ch.connectionId)) AddonStreamChoice(ch, onPlay = { LiveTvPlayback.play(it); onDismiss() })
             Spacer(Modifier.height(8.dp))
             Text("TV guide", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
             val nowSec = LiveGuide.nowSec()
             when {
                 loading -> Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
                 programmes.isEmpty() -> Text(
-                    if (LiveGuide.supports(ch)) "This channel has no guide." else "Guide isn't available for M3U playlists yet.",
+                    if (LiveGuide.supports(ch)) "This channel has no guide." else "This channel has no guide. Add a guide link in Settings to get one.",
                     color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(vertical = 16.dp),
                 )
                 else -> LazyColumn(Modifier.fillMaxWidth().heightIn(max = 460.dp), contentPadding = PaddingValues(bottom = 24.dp)) {

@@ -12,6 +12,7 @@ enum class LiveGenre(val label: String) {
                 "sport", "deport", "futbol", "football", "soccer", "nba", "nfl", "nhl", "mlb", "ufc", "boxe", "boxing",
                 "f1", "formula", "tennis", "golf", "cricket", "rugby", "espn", "bein", "dazn", "eventos", "events", "ppv",
                 "pay-per-view", "pay per view", "match", "liga", "league", "motor", "racing", "wwe", "fight",
+                "basketball", "baseball", "hockey", "volleyball", "handball", "cycling", "wrestling", "mma", "darts", "snooker",
             ),
             KIDS to listOf("kid", "child", "infantil", "enfant", "cartoon", "anime", "junior", "disney", "nick", "baby", "jeunesse"),
             DOCUMENTARY to listOf("documen", "doc", "nature", "history", "historia", "discovery", "nat geo", "science", "cultura", "culture", "animal"),
