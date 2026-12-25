@@ -207,13 +207,20 @@ class TvSidePane {
     /** Moves the highlight to the pane's selected entry. */
     fun open(): Boolean {
         isOpen = true
+        opening = true
         val moved = runCatching { requester.requestFocus(FocusDirection.Down) }.getOrDefault(false)
+        opening = false
         if (!moved) isOpen = false
         return moved
     }
 
     fun close() {
         isOpen = false
+    }
+
+    internal companion object {
+        /** True while [open] moves the highlight, so that a pane it comes from lets it go. */
+        var opening = false
     }
 }
 
@@ -230,7 +237,9 @@ fun Modifier.tvSidePane(pane: TvSidePane, onRight: () -> Unit): Modifier =
         }
         .focusProperties {
             onExit = {
-                if (requestedFocusDirection == FocusDirection.Up || requestedFocusDirection == FocusDirection.Down) cancelFocusChange()
+                // Up and Down stay in the pane. Opening another pane also asks for its topmost entry with Down.
+                val upOrDown = requestedFocusDirection == FocusDirection.Up || requestedFocusDirection == FocusDirection.Down
+                if (upOrDown && !TvSidePane.opening) cancelFocusChange()
             }
         }
         .focusGroup()

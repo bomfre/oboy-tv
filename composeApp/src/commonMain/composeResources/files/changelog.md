@@ -1,6 +1,21 @@
+## 1.4.2
+
+### New
+- TV interface: a new layout for Android TV and computers, made for a remote, the arrow keys or a game controller. Home, Live TV, Sports, Music and Multiview get big pages with a guide, live preview and full-screen artwork. Choose it in Settings > Appearance > App layout.
+- TV interface: switches for moving backgrounds and live previews, for slower TV boxes.
+- Windows and Mac: a game controller moves around the TV interface.
+- Live TV: channels from your addons, in their own categories, beside your playlists.
+- Live sports now and Sports: shows every channel found to be showing a game, by checking guides, addon descriptions and stream names.
+
+### Fixed
+- Live TV: one slow source no longer holds up the others.
+- Classic layout: Home no longer shows two Search icons on top of each other.
+- Windows and Mac: Escape goes back in Settings.
+
 ## 1.4.1
 
 ### New
+- Home: your teams' games now sit behind one Your teams card that shows the next game. Tap it to drop down what's coming up, results and today's games.
 - Android TV: a back button on the player screen, in both player styles.
 - Android TV: playing a song opens Now playing, and the side menu has a Now playing entry while there is music.
 - Library > Music: a Downloads folder with all your downloaded songs, albums and playlists.
@@ -9,6 +24,7 @@
 - Android TV: Back did nothing when a recording or other video was paused or had ended, so the player could not be closed.
 - Android TV: the subtitles, audio and other panels of the player could not be used or closed with the remote.
 - Android TV: the banner on Home was zoomed in and cut off. It now shows the whole picture and leaves room for the first row.
+- Android TV: in Settings, Left on the list of sections opens the side menu again.
 
 ## 1.4.0
 
