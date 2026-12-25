@@ -1,3 +1,17 @@
+## 1.4.1
+
+### New
+- Home: your teams' games now sit behind one Your teams card that shows the next game. Tap it to drop down what's coming up, results and today's games.
+- Android TV: a back button on the player screen, in both player styles.
+- Android TV: playing a song opens Now playing, and the side menu has a Now playing entry while there is music.
+- Library > Music: a Downloads folder with all your downloaded songs, albums and playlists.
+
+### Fixed
+- Android TV: Back did nothing when a recording or other video was paused or had ended, so the player could not be closed.
+- Android TV: the subtitles, audio and other panels of the player could not be used or closed with the remote.
+- Android TV: the banner on Home was zoomed in and cut off. It now shows the whole picture and leaves room for the first row.
+- Android TV: in Settings, Left on the list of sections opens the side menu again.
+
 ## 1.4.0
 
 ### New

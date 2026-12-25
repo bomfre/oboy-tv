@@ -29,10 +29,13 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
@@ -82,8 +85,10 @@ fun AudioTrackModal(
     nightMode: NightMode = NightMode.OFF,
     onNightModeChanged: (NightMode) -> Unit = {},
 ) {
+    val selectedTrack = remember { FocusRequester() }
     PlayerOverlayScaffold(
         visible = visible,
+        firstFocus = selectedTrack,
         onDismiss = onDismiss,
         modifier = modifier,
         contentPadding = PaddingValues(start = 44.dp, end = 44.dp, top = 28.dp, bottom = 64.dp),
@@ -150,6 +155,7 @@ fun AudioTrackModal(
                                 AudioTrackRow(
                                     track = track,
                                     isSelected = track.index == selectedIndex,
+                                    modifier = if (track.index == selectedIndex) Modifier.focusRequester(selectedTrack) else Modifier,
                                     onClick = { onTrackSelected(track.index) },
                                 )
                             }
@@ -211,6 +217,7 @@ fun AudioTrackModal(
                                     AudioTrackRow(
                                         track = track,
                                         isSelected = track.index == selectedIndex,
+                                        modifier = if (track.index == selectedIndex) Modifier.focusRequester(selectedTrack) else Modifier,
                                         onClick = { onTrackSelected(track.index) },
                                     )
                                 }
@@ -466,6 +473,7 @@ private fun AudioTrackRow(
     track: AudioTrack,
     isSelected: Boolean,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val tokens = MaterialTheme.oboy
     val primaryColor = if (isSelected) tokens.colors.onAccent else Color.White
@@ -476,7 +484,7 @@ private fun AudioTrackRow(
     }
 
     Row(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
             .background(if (isSelected) tokens.colors.accent else Color.Transparent)
