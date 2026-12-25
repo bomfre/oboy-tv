@@ -60,6 +60,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -113,10 +115,10 @@ private fun fraction(state: MusicPlayerState): Float =
     if (state.durationMs > 0) (state.positionMs.toFloat() / state.durationMs).coerceIn(0f, 1f) else 0f
 
 @Composable
-private fun PlayPauseButton(state: MusicPlayerState, size: Dp, filled: Boolean = false) {
+private fun PlayPauseButton(state: MusicPlayerState, size: Dp, filled: Boolean = false, modifier: Modifier = Modifier) {
     val tokens = MaterialTheme.oboy
     Box(
-        Modifier.size(size).clip(CircleShape)
+        modifier.size(size).clip(CircleShape)
             .background(if (filled) tokens.colors.accent else Color.Transparent)
             .clickable(onClick = MusicPlayer::toggle),
         contentAlignment = Alignment.Center,
@@ -143,12 +145,13 @@ internal fun MusicPlayerHost() {
         enter = slideInVertically { it }, exit = slideOutVertically { it },
     ) {
         PlatformBackHandler(enabled = true, onBack = MusicUi::closePlayer)
-        TvFocusKeeper(layer = true) { MusicPlayerScreen(state) }
+        val playButton = remember { FocusRequester() }
+        TvFocusKeeper(layer = true, first = playButton) { MusicPlayerScreen(state, playButton) }
     }
 }
 
 @Composable
-private fun MusicPlayerScreen(state: MusicPlayerState) {
+private fun MusicPlayerScreen(state: MusicPlayerState, playButton: FocusRequester) {
     val track = state.track ?: return
     val tokens = MaterialTheme.oboy
     var showQueue by remember { mutableStateOf(false) }
@@ -174,14 +177,14 @@ private fun MusicPlayerScreen(state: MusicPlayerState) {
                         Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) {
                             if (showQueue) MusicQueue(state) else MusicArtwork(track.artwork, null, Modifier.padding(vertical = 24.dp).aspectRatio(1f), RoundedCornerShape(24.dp))
                         }
-                        Box(Modifier.weight(1f)) { MusicControls(state, track, showQueue) { showQueue = !showQueue } }
+                        Box(Modifier.weight(1f)) { MusicControls(state, track, showQueue, playButton) { showQueue = !showQueue } }
                     }
                 } else {
                     Column(Modifier.fillMaxSize()) {
                         Box(Modifier.weight(1f).fillMaxWidth().padding(vertical = 16.dp), contentAlignment = Alignment.Center) {
                             if (showQueue) MusicQueue(state) else MusicArtwork(track.artwork, null, Modifier.fillMaxWidth().widthIn(max = 480.dp).aspectRatio(1f), RoundedCornerShape(24.dp))
                         }
-                        MusicControls(state, track, showQueue) { showQueue = !showQueue }
+                        MusicControls(state, track, showQueue, playButton) { showQueue = !showQueue }
                     }
                 }
             }
@@ -196,7 +199,7 @@ private fun sourceText(state: MusicPlayerState): String {
 }
 
 @Composable
-private fun MusicControls(state: MusicPlayerState, track: MusicTrack, queueShown: Boolean, onQueue: () -> Unit) {
+private fun MusicControls(state: MusicPlayerState, track: MusicTrack, queueShown: Boolean, playButton: FocusRequester, onQueue: () -> Unit) {
     val tokens = MaterialTheme.oboy
     val library by MusicLibrary.state.collectAsState()
     var dragging by remember(track.key) { mutableStateOf<Float?>(null) }
@@ -237,7 +240,7 @@ private fun MusicControls(state: MusicPlayerState, track: MusicTrack, queueShown
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             ToggleIcon(Icons.Rounded.Shuffle, "Shuffle", state.shuffle, MusicPlayer::toggleShuffle)
             IconButton(onClick = MusicPlayer::previous, modifier = Modifier.size(56.dp)) { Icon(Icons.Rounded.SkipPrevious, "Previous song", Modifier.size(40.dp)) }
-            PlayPauseButton(state, 72.dp, filled = true)
+            PlayPauseButton(state, 72.dp, filled = true, modifier = Modifier.focusRequester(playButton))
             IconButton(onClick = MusicPlayer::next, modifier = Modifier.size(56.dp)) { Icon(Icons.Rounded.SkipNext, "Next song", Modifier.size(40.dp)) }
             ToggleIcon(
                 if (state.repeat == MusicRepeat.ONE) Icons.Rounded.RepeatOne else Icons.Rounded.Repeat,

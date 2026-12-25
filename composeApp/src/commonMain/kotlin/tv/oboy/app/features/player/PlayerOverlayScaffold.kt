@@ -1,5 +1,6 @@
 package tv.oboy.app.features.player
 
+import tv.oboy.app.core.tv.TvFocusKeeper
 import tv.oboy.app.core.tv.tvSkipFocus
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
@@ -16,6 +17,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import tv.oboy.app.core.ui.PlatformBackHandler
@@ -27,6 +29,8 @@ internal fun PlayerOverlayScaffold(
     modifier: Modifier = Modifier,
     overlayTint: Color = Color.Black.copy(alpha = 0.34f),
     contentPadding: PaddingValues = PaddingValues(),
+    /** Where the remote starts, when that is not the topmost item. */
+    firstFocus: FocusRequester? = null,
     content: @Composable BoxScope.() -> Unit,
 ) {
     PlatformBackHandler(enabled = visible, onBack = onDismiss)
@@ -49,7 +53,9 @@ internal fun PlayerOverlayScaffold(
                     onClick = onDismiss,
                 ),
         ) {
-            Box(
+            TvFocusKeeper(
+                layer = true,
+                first = firstFocus,
                 modifier = Modifier
                     .fillMaxSize()
                     .drawWithCache {

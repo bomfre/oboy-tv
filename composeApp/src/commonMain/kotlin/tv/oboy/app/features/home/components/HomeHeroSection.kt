@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -47,8 +48,13 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
@@ -91,6 +97,8 @@ private const val HERO_AUTO_SCROLL_INTERVAL_MS = 8_000L
 private const val MOBILE_HERO_VIEWPORT_RATIO = 0.82f
 private const val MOBILE_HERO_MIN_HEIGHT_DP = 360f
 private const val MOBILE_HERO_MAX_HEIGHT_DP = 760f
+private const val TV_HERO_VIEWPORT_RATIO = 0.54f
+private const val TV_HERO_FALLBACK_VIEWPORT_DP = 540f
 
 internal data class HomeHeroLayout(
     val isTablet: Boolean,
@@ -247,28 +255,39 @@ fun HomeHeroSection(
                     visiblePages.forEach { layer ->
                         key(layer.itemIndex) {
                             val layerImageUrl = items[layer.itemIndex].banner ?: items[layer.itemIndex].poster
-                            val backdropFocus = rememberBackdropFocusState(layerImageUrl)
-                            AsyncImage(
-                                model = layerImageUrl,
-                                contentDescription = null,
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .graphicsLayer {
-                                        val offset = scrollOffsetPx
-                                        val scrollScale = heroBackgroundScrollScale(offset)
-                                        alpha = layer.visibility * backdropFocus.revealAlpha
+                            if (DeviceMode.isTv) {
+                                TvHeroPicture(
+                                    url = layerImageUrl,
+                                    modifier = Modifier.fillMaxSize().graphicsLayer {
+                                        alpha = layer.visibility
                                         translationX = -layer.offset * heroWidthPx * HERO_BACKGROUND_PARALLAX
-                                        translationY = heroBackgroundScrollTranslationY(offset)
-                                        scaleX = HERO_BACKGROUND_SCALE * scrollScale
-                                        scaleY = HERO_BACKGROUND_SCALE * scrollScale
+                                        translationY = heroBackgroundScrollTranslationY(scrollOffsetPx)
                                     },
-                                alignment = backdropFocus.focusedAlignment(
-                                    if (layout.isTablet) Alignment.TopCenter else Alignment.Center,
-                                ),
-                                contentScale = ContentScale.Crop,
-                                onSuccess = { state -> backdropFocus.onImageLoaded(state.result.image) },
-                                onError = { backdropFocus.onImageFailed() },
-                            )
+                                )
+                            } else {
+                                val backdropFocus = rememberBackdropFocusState(layerImageUrl)
+                                AsyncImage(
+                                    model = layerImageUrl,
+                                    contentDescription = null,
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .graphicsLayer {
+                                            val offset = scrollOffsetPx
+                                            val scrollScale = heroBackgroundScrollScale(offset)
+                                            alpha = layer.visibility * backdropFocus.revealAlpha
+                                            translationX = -layer.offset * heroWidthPx * HERO_BACKGROUND_PARALLAX
+                                            translationY = heroBackgroundScrollTranslationY(offset)
+                                            scaleX = HERO_BACKGROUND_SCALE * scrollScale
+                                            scaleY = HERO_BACKGROUND_SCALE * scrollScale
+                                        },
+                                    alignment = backdropFocus.focusedAlignment(
+                                        if (layout.isTablet) Alignment.TopCenter else Alignment.Center,
+                                    ),
+                                    contentScale = ContentScale.Crop,
+                                    onSuccess = { state -> backdropFocus.onImageLoaded(state.result.image) },
+                                    onError = { backdropFocus.onImageFailed() },
+                                )
+                            }
                         }
                     }
                 }
@@ -281,8 +300,8 @@ fun HomeHeroSection(
                                 colors = listOf(
                                     MaterialTheme.colorScheme.background.copy(alpha = 0.02f),
                                     MaterialTheme.colorScheme.background.copy(alpha = 0.12f),
-                                    MaterialTheme.colorScheme.background.copy(alpha = 0.34f),
-                                    MaterialTheme.colorScheme.background.copy(alpha = 0.78f),
+                                    MaterialTheme.colorScheme.background.copy(alpha = if (DeviceMode.isTv) 0.12f else 0.34f),
+                                    MaterialTheme.colorScheme.background.copy(alpha = if (DeviceMode.isTv) 0.12f else 0.78f),
                                 ),
                             ),
                         ),
@@ -377,6 +396,55 @@ fun HomeHeroSection(
                     }
                 }
             }
+        }
+    }
+}
+
+/**
+ * The picture of a title on a TV, whole instead of cropped to the width of the screen: at the right edge,
+ * fading out towards the title. An upright poster, all that many playlists have, stands there as a card.
+ */
+@Composable
+private fun TvHeroPicture(url: String?, modifier: Modifier = Modifier) {
+    var ratio by remember(url) { mutableStateOf<Float?>(null) }
+    val shown = ratio
+    val poster = shown != null && shown < 1.2f
+    Box(modifier) {
+        // The same picture, large and faint, colours the rest of the banner.
+        AsyncImage(
+            model = url,
+            contentDescription = null,
+            modifier = Modifier.fillMaxSize().graphicsLayer { alpha = 0.22f }.blur(24.dp),
+            contentScale = ContentScale.Crop,
+            onSuccess = { state ->
+                val image = state.result.image
+                if (image.width > 0 && image.height > 0) ratio = image.width.toFloat() / image.height
+            },
+        )
+        if (shown != null) {
+            AsyncImage(
+                model = url,
+                contentDescription = null,
+                modifier = Modifier
+                    .align(Alignment.CenterEnd)
+                    .then(if (poster) Modifier.padding(top = 20.dp, bottom = 20.dp, end = 72.dp) else Modifier)
+                    .fillMaxHeight()
+                    .aspectRatio(shown.coerceAtMost(2f), matchHeightConstraintsFirst = true)
+                    .then(
+                        if (poster) {
+                            Modifier.clip(RoundedCornerShape(14.dp))
+                        } else {
+                            Modifier.graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
+                                drawContent()
+                                drawRect(
+                                    Brush.horizontalGradient(0f to Color.Transparent, 0.45f to Color.Black),
+                                    blendMode = BlendMode.DstIn,
+                                )
+                            }
+                        },
+                    ),
+                contentScale = ContentScale.Crop,
+            )
         }
     }
 }
@@ -489,6 +557,17 @@ internal fun homeHeroLayout(
     mobileBelowSectionHeightHintDp: Float? = null,
 ): HomeHeroLayout =
     when {
+        // Low enough to leave room for the first row; the picture stands beside the title.
+        DeviceMode.isTv -> HomeHeroLayout(
+            isTablet = true,
+            heroHeight = ((viewportHeightDp ?: TV_HERO_FALLBACK_VIEWPORT_DP) * TV_HERO_VIEWPORT_RATIO).dp.coerceIn(240.dp, 420.dp),
+            contentMaxWidth = 420.dp,
+            contentWidthFraction = 0.46f,
+            contentHorizontalPadding = 40.dp,
+            contentVerticalPadding = 20.dp,
+            bottomFadeHeight = 48.dp,
+            logoWidthFraction = 0.7f,
+        )
         maxWidthDp >= 1200f -> HomeHeroLayout(
             isTablet = true,
             heroHeight = (maxWidthDp * 0.42f).dp.coerceIn(360.dp, 440.dp),
