@@ -4,7 +4,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 
 /**
  * Desktop "back": Escape, Backspace (outside text fields) and the mouse's back button go to the
@@ -31,9 +30,13 @@ actual fun PlatformBackHandler(
     enabled: Boolean,
     onBack: () -> Unit,
 ) {
-    val latest = rememberUpdatedState(onBack)
-    val entry = remember { DesktopBackDispatcher.Entry(enabled) { latest.value() } }
-    SideEffect { entry.enabled = enabled }
+    val entry = remember { DesktopBackDispatcher.Entry(enabled, onBack) }
+    // Set every time, not kept in a state: two references to the same local function count as equal there,
+    // even when they hold different values, and then Back would go on using the oldest one.
+    SideEffect {
+        entry.enabled = enabled
+        entry.onBack = onBack
+    }
     DisposableEffect(entry) {
         DesktopBackDispatcher.add(entry)
         onDispose { DesktopBackDispatcher.remove(entry) }
