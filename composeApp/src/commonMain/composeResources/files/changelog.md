@@ -10,6 +10,7 @@
 - Android TV: Back did nothing when a recording or other video was paused or had ended, so the player could not be closed.
 - Android TV: the subtitles, audio and other panels of the player could not be used or closed with the remote.
 - Android TV: the banner on Home was zoomed in and cut off. It now shows the whole picture and leaves room for the first row.
+- Android TV: in Settings, Left on the list of sections opens the side menu again.
 
 ## 1.4.0
 
