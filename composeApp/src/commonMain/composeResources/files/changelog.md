@@ -1,3 +1,8 @@
+## 1.4.1
+
+### New
+- Home: your teams' games now sit behind one Your teams card that shows the next game. Tap it to drop down what's coming up, results and today's games.
+
 ## 1.4.0
 
 ### New
