@@ -80,7 +80,20 @@ internal fun PlayerToolbar(
     isRecording: Boolean = false,
     onGoLiveClick: (() -> Unit)? = null,
 ) {
+    val backButton: @Composable () -> Unit = {
+        OboyBackButton(
+            onClick = onBack,
+            containerColor = if (DeviceMode.isTv) Color.White.copy(alpha = 0.16f) else Color.Transparent,
+            contentColor = Color.White,
+            buttonSize = 48.dp,
+            iconSize = 24.dp,
+            contentDescription = stringResource(Res.string.compose_player_close),
+            onTv = true,
+        )
+    }
     Row(modifier = modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        // On a TV it stands by itself at the left, where the classic controls have it too.
+        if (DeviceMode.isTv) backButton()
         Spacer(Modifier.weight(1f))
         if (onGoLiveClick != null) {
             tv.oboy.app.core.ui.controls.TextButton(onClick = onGoLiveClick) {
@@ -120,15 +133,7 @@ internal fun PlayerToolbar(
                 onClick = onLockToggle,
             )
         }
-        OboyBackButton(
-            onClick = onBack,
-            containerColor = Color.Transparent,
-            contentColor = Color.White,
-            buttonSize = 48.dp,
-            iconSize = 24.dp,
-            contentDescription = stringResource(Res.string.compose_player_close),
-            onTv = true,
-        )
+        if (!DeviceMode.isTv) backButton()
     }
 }
 
