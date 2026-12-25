@@ -56,14 +56,16 @@ go("Continue Without Account",w=6)
 if any("Who" in t for t,_,_ in nodes()): key("OK",6)
 go("Set up Oboy TV",w=3)
 for i in range(7):
-    if has("Or type them here"): break
+    if has("Your first source"): break
     tap("Next",2)
 see("source")
-tap("M3U playlist",1); typ("Playlist link","http://127.0.0.1:8099/tv.m3u"); shot("typed"); tap("Add",5) if not has("Added TV") else None; see("added_m3u")
-tap("Addon link",1); typ("Addon address","http://127.0.0.1:8099/manifest.json"); 
-for t,(a,b,c,d),_ in nodes():
-    if t=="Add": sh("shell","input","tap",str((a+c)//2),str((b+d)//2)); time.sleep(5); break
-see("added_addon")
+def press(label,w=6):
+    for t,(a,b,c,d),_ in nodes():
+        if t==label: sh("shell","input","tap",str((a+c)//2),str((b+d)//2)); time.sleep(w); return
+    print("  no button",label)
+tap("M3U playlist",1); typ("Playlist link","http://127.0.0.1:8099/tv.m3u"); shot("typed"); press("Add"); see("added_m3u")
+tap("Addon link",1); typ("Addon address","http://127.0.0.1:8099/manifest.json"); press("Add"); see("added_addon")
+print("REACH",sh("shell","curl -sI http://127.0.0.1:8099/tv.m3u | head -3; echo; toybox nc -z 127.0.0.1 8099 && echo open"))
 for w in ("Next","Skip","Start watching"):
     if has(w): tap(w,4)
 time.sleep(8); see("home_modern")
