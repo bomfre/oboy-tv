@@ -340,6 +340,58 @@ class StreamAutoPlaySelectorTest {
         assertEquals(stream, selected)
     }
 
+    @Test
+    fun `default limits skip streams above 1080p or 3 GB`() {
+        val limits = StreamAutoPlayLimitSettings()
+        fun allowed(name: String) = StreamAutoPlayLimits.allows(stream("AddonA", "https://example.com/a.mkv", name = name), limits)
+
+        assertFalse(allowed("2160p 2.5 GB"))
+        assertFalse(allowed("1080p 3.4 GB"))
+        assertTrue(allowed("1080p 2.9 GB"))
+        assertTrue(allowed("480p 700 MB"))
+        assertTrue(allowed("No quality or size given"))
+    }
+
+    @Test
+    fun `first stream mode passes over streams outside the default limits`() {
+        val large = stream("AddonA", "https://example.com/4k.mkv", name = "2160p 18 GB", bingeGroup = "4k")
+        val fitting = stream("AddonA", "https://example.com/hd.mkv", name = "1080p 2.1 GB")
+        fun select(streams: List<StreamItem>, applyLimits: Boolean = true) = StreamAutoPlaySelector.selectAutoPlayStream(
+            streams = streams,
+            mode = StreamAutoPlayMode.FIRST_STREAM,
+            regexPattern = "",
+            source = StreamAutoPlaySource.ALL_SOURCES,
+            installedAddonNames = setOf("AddonA"),
+            selectedAddons = emptySet(),
+            selectedPlugins = emptySet(),
+            applyLimits = applyLimits,
+        )
+
+        assertEquals(fitting, select(listOf(large, fitting)))
+        assertNull(select(listOf(large)))
+        assertEquals(large, select(listOf(large, fitting), applyLimits = false))
+    }
+
+    @Test
+    fun `manual selection keeps continuing in the same quality whatever the limits`() {
+        val large = stream("AddonA", "https://example.com/4k.mkv", name = "2160p 18 GB", bingeGroup = "4k")
+
+        val selected = StreamAutoPlaySelector.selectAutoPlayStream(
+            streams = listOf(large),
+            mode = StreamAutoPlayMode.MANUAL,
+            regexPattern = "",
+            source = StreamAutoPlaySource.ALL_SOURCES,
+            installedAddonNames = setOf("AddonA"),
+            selectedAddons = emptySet(),
+            selectedPlugins = emptySet(),
+            preferredBingeGroup = "4k",
+            preferBingeGroupInSelection = true,
+            bingeGroupOnly = true,
+        )
+
+        assertEquals(large, selected)
+    }
+
     private fun stream(
         addonName: String,
         url: String? = null,

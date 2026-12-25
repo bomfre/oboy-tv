@@ -8,6 +8,7 @@ import kotlin.test.assertTrue
 class StreamAutoPlayLoadingPolicyTest {
 
     private val autoPlaySettings = PlayerSettingsUiState(streamAutoPlayMode = StreamAutoPlayMode.FIRST_STREAM)
+    private val manualSettings = PlayerSettingsUiState(streamAutoPlayMode = StreamAutoPlayMode.MANUAL)
 
     @Test
     fun `autoplay shows loading before the stream request starts`() {
@@ -28,7 +29,7 @@ class StreamAutoPlayLoadingPolicyTest {
     fun `manual selection and invalid regex do not start autoplay loading`() {
         val initial = StreamsUiState()
         assertFalse(initial.shouldShowAutoPlayLoading("new", autoPlaySettings, true))
-        assertFalse(initial.shouldShowAutoPlayLoading("new", PlayerSettingsUiState(), false))
+        assertFalse(initial.shouldShowAutoPlayLoading("new", manualSettings, false))
         assertFalse(initial.shouldShowAutoPlayLoading(
             "new",
             PlayerSettingsUiState(streamAutoPlayMode = StreamAutoPlayMode.REGEX_MATCH, streamAutoPlayRegex = "["),
@@ -54,7 +55,7 @@ class StreamAutoPlayLoadingPolicyTest {
     fun `last link reuse starts with loading even in manual mode`() {
         assertTrue(
             StreamsUiState().shouldShowAutoPlayLoading(
-                "new", PlayerSettingsUiState(streamReuseLastLinkEnabled = true), false,
+                "new", manualSettings.copy(streamReuseLastLinkEnabled = true), false,
             ),
         )
     }
@@ -64,8 +65,8 @@ class StreamAutoPlayLoadingPolicyTest {
         val state = StreamsUiState()
         val settings = listOf(
             autoPlaySettings,
-            PlayerSettingsUiState(streamReuseLastLinkEnabled = true),
-            PlayerSettingsUiState(streamAutoPlayReuseBingeGroup = true),
+            manualSettings.copy(streamReuseLastLinkEnabled = true),
+            manualSettings.copy(streamAutoPlayReuseBingeGroup = true),
         )
 
         settings.forEach { playerSettings ->
@@ -92,7 +93,7 @@ class StreamAutoPlayLoadingPolicyTest {
 
     @Test
     fun `manual binge group reuse waits for playback before rotating`() {
-        val settings = PlayerSettingsUiState(streamAutoPlayReuseBingeGroup = true)
+        val settings = manualSettings.copy(streamAutoPlayReuseBingeGroup = true)
         val state = StreamsUiState(
             requestToken = "new",
             autoPlayDecided = true,

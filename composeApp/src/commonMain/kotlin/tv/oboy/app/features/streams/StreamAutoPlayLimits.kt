@@ -5,14 +5,17 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import tv.oboy.app.features.servers.ServerStorage
 
-/** Limits for streams picked automatically: lowest and highest quality, and the largest file. */
+/**
+ * Limits for streams picked automatically: lowest and highest quality, and the largest file.
+ * The defaults apply until any limit is chosen; from then on all three are stored, null included.
+ */
 data class StreamAutoPlayLimitSettings(
     /** Lowest vertical resolution (720 for 720p); null for any. */
     val minQuality: Int? = null,
     /** Highest vertical resolution; null for unlimited. */
-    val maxQuality: Int? = null,
+    val maxQuality: Int? = 1080,
     /** Largest file in gigabytes; null for unlimited. */
-    val maxSizeGb: Int? = null,
+    val maxSizeGb: Int? = 3,
 )
 
 object StreamAutoPlayLimits {
