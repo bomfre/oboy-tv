@@ -103,6 +103,8 @@ data class MusicSettings(
     val searchOrder: List<String> = emptyList(),
     /** Sources that a search of everything leaves out. */
     val searchSkips: Set<String> = emptySet(),
+    /** Lyrics light up word by word when the song has that timing; off keeps to whole lines. */
+    val lyricsWordByWord: Boolean = true,
 )
 
 @Serializable

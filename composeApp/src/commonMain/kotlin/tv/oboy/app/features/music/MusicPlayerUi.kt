@@ -34,6 +34,7 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.Lyrics
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -154,7 +155,11 @@ internal fun MusicPlayerHost() {
 private fun MusicPlayerScreen(state: MusicPlayerState, playButton: FocusRequester) {
     val track = state.track ?: return
     val tokens = MaterialTheme.oboy
-    var showQueue by remember { mutableStateOf(false) }
+    var panel by remember { mutableStateOf(if (MusicUi.lyricsShown) MusicPanel.LYRICS else MusicPanel.COVER) }
+    fun show(wanted: MusicPanel) {
+        panel = if (panel == wanted) MusicPanel.COVER else wanted
+        MusicUi.lyricsShown = panel == MusicPanel.LYRICS
+    }
     var showMenu by remember { mutableStateOf(false) }
     Box(
         // The empty pointer input keeps taps from the page behind. Consuming them here instead would cancel
@@ -175,16 +180,16 @@ private fun MusicPlayerScreen(state: MusicPlayerState, playButton: FocusRequeste
                 if (maxWidth > maxHeight) {
                     Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(40.dp), verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) {
-                            if (showQueue) MusicQueue(state) else MusicArtwork(track.artwork, null, Modifier.padding(vertical = 24.dp).aspectRatio(1f), RoundedCornerShape(24.dp))
+                            MusicPanelContent(panel, state, track, Modifier.padding(vertical = 24.dp).aspectRatio(1f)) { show(MusicPanel.LYRICS) }
                         }
-                        Box(Modifier.weight(1f)) { MusicControls(state, track, showQueue, playButton) { showQueue = !showQueue } }
+                        Box(Modifier.weight(1f)) { MusicControls(state, track, panel, playButton, ::show) }
                     }
                 } else {
                     Column(Modifier.fillMaxSize()) {
                         Box(Modifier.weight(1f).fillMaxWidth().padding(vertical = 16.dp), contentAlignment = Alignment.Center) {
-                            if (showQueue) MusicQueue(state) else MusicArtwork(track.artwork, null, Modifier.fillMaxWidth().widthIn(max = 480.dp).aspectRatio(1f), RoundedCornerShape(24.dp))
+                            MusicPanelContent(panel, state, track, Modifier.fillMaxWidth().widthIn(max = 480.dp).aspectRatio(1f)) { show(MusicPanel.LYRICS) }
                         }
-                        MusicControls(state, track, showQueue, playButton) { showQueue = !showQueue }
+                        MusicControls(state, track, panel, playButton, ::show)
                     }
                 }
             }
@@ -193,13 +198,27 @@ private fun MusicPlayerScreen(state: MusicPlayerState, playButton: FocusRequeste
     if (showMenu) MusicTrackSheet(track, onDismiss = { showMenu = false })
 }
 
+/** What the large part of the player shows. */
+private enum class MusicPanel { COVER, LYRICS, QUEUE }
+
+/** [onLyrics] switches between the cover and the lyrics. */
+@Composable
+private fun MusicPanelContent(panel: MusicPanel, state: MusicPlayerState, track: MusicTrack, cover: Modifier, onLyrics: () -> Unit) {
+    val shape = RoundedCornerShape(24.dp)
+    when (panel) {
+        MusicPanel.COVER -> MusicArtwork(track.artwork, null, cover.clip(shape).clickable(onClickLabel = "Show the lyrics", onClick = onLyrics), shape)
+        MusicPanel.LYRICS -> MusicLyricsPanel(state, track, onCover = onLyrics)
+        MusicPanel.QUEUE -> MusicQueue(state)
+    }
+}
+
 private fun sourceText(state: MusicPlayerState): String {
     val stream = state.stream ?: return if (state.loading) "Looking for this song" else ""
     return listOf(stream.sourceName, stream.quality).filter { it.isNotBlank() }.joinToString(" · ")
 }
 
 @Composable
-private fun MusicControls(state: MusicPlayerState, track: MusicTrack, queueShown: Boolean, playButton: FocusRequester, onQueue: () -> Unit) {
+private fun MusicControls(state: MusicPlayerState, track: MusicTrack, panel: MusicPanel, playButton: FocusRequester, onPanel: (MusicPanel) -> Unit) {
     val tokens = MaterialTheme.oboy
     val library by MusicLibrary.state.collectAsState()
     var dragging by remember(track.key) { mutableStateOf<Float?>(null) }
@@ -258,7 +277,8 @@ private fun MusicControls(state: MusicPlayerState, track: MusicTrack, queueShown
                     listOf(15, 30, 45, 60).forEach { m -> MenuItem("$m minutes", onClick = { pick(m) }) }
                 }
             }
-            ToggleIcon(Icons.AutoMirrored.Rounded.QueueMusic, "Queue", queueShown, onQueue)
+            ToggleIcon(Icons.Rounded.Lyrics, "Lyrics", panel == MusicPanel.LYRICS) { onPanel(MusicPanel.LYRICS) }
+            ToggleIcon(Icons.AutoMirrored.Rounded.QueueMusic, "Queue", panel == MusicPanel.QUEUE) { onPanel(MusicPanel.QUEUE) }
         }
     }
 }

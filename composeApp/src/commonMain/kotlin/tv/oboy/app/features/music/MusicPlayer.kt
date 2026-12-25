@@ -121,6 +121,9 @@ object MusicPlayer : MusicEngineListener {
         if (s.stream == null || s.error != null) { failures = 0; loadAt(s.index) } else engine().play()
     }
 
+    /** Where the song is right now; [state] only tells it twice a second. */
+    val livePositionMs: Long get() = engine?.positionMs ?: _state.value.positionMs
+
     fun seekTo(positionMs: Long) {
         engine?.seekTo(positionMs)
         _state.update { it.copy(positionMs = positionMs) }

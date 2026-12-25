@@ -131,6 +131,16 @@ private fun MusicSettingsBody(isTablet: Boolean, onAddonsClick: () -> Unit) {
                 ) { on -> MusicPreferences.update { it.copy(autoplaySimilar = on) } }
             }
         }
+        SettingsSection("Lyrics", isTablet) {
+            SettingsGroup(isTablet) {
+                SettingsSwitchRow(
+                    title = "Word by word",
+                    description = "Lights up each word as it is sung, for songs that have that timing. Other songs follow line by line. " +
+                        "Lyrics are looked up on LRCLIB and Unison when you open them or download a song.",
+                    checked = settings.lyricsWordByWord, isTablet = isTablet,
+                ) { on -> MusicPreferences.update { it.copy(lyricsWordByWord = on) } }
+            }
+        }
         SettingsSection("History", isTablet) {
             SettingsGroup(isTablet) {
                 SettingsSwitchRow(

@@ -113,6 +113,9 @@ object MusicDownloads {
         change { s -> s.copy(items = s.items.filter { saved -> saved.tracks.any { it.key in left } }) }
     }
 
+    /** Whether the song with this key is, or is being, saved on this device. */
+    internal fun isSaved(trackKey: String): Boolean = songs().any { it.musicTrack?.key == trackKey }
+
     /** The saved file of [track], also when the same recording was saved from another source. */
     internal fun localStream(track: MusicTrack): MusicStream? {
         val saved = songs().filter { it.status == DownloadStatus.Completed }.let { done ->
@@ -153,7 +156,11 @@ object MusicDownloads {
             return
         }
         val id = DownloadsRepository.enqueueMusic(track, stream)
-        if (id != null) started += id else DownloadsRepository.addFailedMusic(track, "${stream.sourceName}: It can only stream this song.")
+        if (id != null) {
+            started += id
+            // Fetched beside the song, so that its lyrics are there without a connection too.
+            scope.launch { MusicLyrics.keep(track) }
+        } else DownloadsRepository.addFailedMusic(track, "${stream.sourceName}: It can only stream this song.")
     }
 
     /** Tries a song whose link broke again: in a lower quality first, then from the next addon. */

@@ -21,6 +21,9 @@ object MusicUi {
     /** Someone asked for the Addons settings page, to add a music addon. */
     val addonRequests: SharedFlow<Unit> = _addonRequests.asSharedFlow()
 
+    /** Whether the full player opens with the lyrics, because that is how it was left. */
+    internal var lyricsShown = false
+
     fun openPlayer() { _playerOpen.value = true }
     fun closePlayer() { _playerOpen.value = false }
     fun showTab() { _tabRequests.tryEmit(Unit) }
