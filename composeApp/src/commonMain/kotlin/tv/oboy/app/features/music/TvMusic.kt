@@ -66,6 +66,7 @@ import kotlinx.coroutines.launch
 import tv.oboy.app.core.tv.TvClockText
 import tv.oboy.app.core.tv.RemoteHighlight
 import tv.oboy.app.core.tv.TvEdge
+import tv.oboy.app.core.tv.tvRowEnds
 import tv.oboy.app.core.tv.TvKeyHint
 import tv.oboy.app.core.tv.TvPanel
 import tv.oboy.app.core.tv.TvPill
@@ -291,7 +292,7 @@ private fun MusicRow(title: String, from: String?, content: LazyListScope.() -> 
     Column(Modifier.padding(top = 6.dp)) {
         if (from != null) Text(from, Modifier.padding(start = 6.dp), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.oboy.colors.textMuted, maxLines = 1)
         TvRowTitle(title, Modifier.padding(start = 6.dp))
-        OboyLazyRow(contentPadding = PaddingValues(start = 6.dp, end = 40.dp, top = 8.dp, bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(14.dp), content = content)
+        OboyLazyRow(Modifier.tvRowEnds(), contentPadding = PaddingValues(start = 6.dp, end = 40.dp, top = 8.dp, bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(14.dp), content = content)
     }
 }
 

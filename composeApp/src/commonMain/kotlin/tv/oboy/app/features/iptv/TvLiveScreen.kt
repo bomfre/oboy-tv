@@ -47,6 +47,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.SnapshotStateMap
 import androidx.compose.ui.Alignment
@@ -61,6 +67,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import tv.oboy.app.core.tv.TvClockText
 import tv.oboy.app.core.tv.TvEdge
+import tv.oboy.app.core.tv.returnFocus
 import tv.oboy.app.core.tv.TvKeyHint
 import tv.oboy.app.core.tv.TvPanel
 import tv.oboy.app.core.tv.TvPill
@@ -261,7 +268,18 @@ private fun TvChannelsTab(
 ) {
     val tokens = MaterialTheme.oboy
     val listState = rememberLazyListState()
-    LaunchedEffect(state.view, state.selectedSource) { listState.scrollToItem(0) }
+    // Back from a channel that was started here: on that channel again.
+    var startedId by rememberSaveable { mutableStateOf<String?>(null) }
+    var backId by remember { mutableStateOf(startedId) }
+    val backTo = remember { FocusRequester() }
+    var backThere by remember { mutableStateOf(false) }
+    LaunchedEffect(state.view, state.selectedSource) {
+        val index = state.channels.indexOfFirst { it.id == backId }
+        listState.scrollToItem((index - 2).coerceAtLeast(0))
+        if (index >= 0) returnFocus(backTo) { backThere || backId == null }
+        backId = null
+        startedId = null
+    }
     fun infoFor(ch: LiveChannel) = TvLiveInfo(ch, programmes[ch.id]?.firstOrNull { it.isOn(now) })
     LaunchedEffect(state.channels.firstOrNull()?.id) {
         val shown = info?.channel?.id
@@ -282,12 +300,17 @@ private fun TvChannelsTab(
                 }
             }
         }
-        LazyColumn(Modifier.weight(1f).fillMaxHeight(), listState, contentPadding = PaddingValues(6.dp, 4.dp, 6.dp, 24.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        LazyColumn(
+            Modifier.weight(1f).fillMaxHeight().onPreviewKeyEvent { if (it.type == KeyEventType.KeyDown) backId = null; false },
+            listState, contentPadding = PaddingValues(6.dp, 4.dp, 6.dp, 24.dp), verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
             itemsIndexed(state.channels, key = { i, c -> "$i|${c.id}" }) { _, ch ->
                 LoadGuide(ch, programmes)
                 val on = programmes[ch.id]?.firstOrNull { it.isOn(now) }
                 Row(
-                    Modifier.fillMaxWidth().tvCard(12.dp, grow = 1.02f, onLongClick = { onMenu(ch) }, onHighlight = { onHighlight(infoFor(ch)) }) { onPlay(ch) }
+                    Modifier.fillMaxWidth()
+                        .then(if (ch.id == backId) Modifier.focusRequester(backTo).onFocusChanged { backThere = it.hasFocus } else Modifier)
+                        .tvCard(12.dp, grow = 1.02f, onLongClick = { onMenu(ch) }, onHighlight = { onHighlight(infoFor(ch)) }) { startedId = ch.id; onPlay(ch) }
                         .background(TvPanel).padding(horizontal = 10.dp, vertical = 7.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {

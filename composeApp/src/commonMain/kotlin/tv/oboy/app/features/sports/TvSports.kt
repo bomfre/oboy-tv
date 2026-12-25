@@ -62,6 +62,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import tv.oboy.app.core.tv.TvClockText
 import tv.oboy.app.core.tv.TvEdge
+import tv.oboy.app.core.tv.tvRowEnds
 import tv.oboy.app.core.tv.TvKeyHint
 import tv.oboy.app.core.tv.TvPanel
 import tv.oboy.app.core.tv.TvPill
@@ -271,7 +272,7 @@ private fun LazyListScope.gamesRow(
                 TvRowTitle(title)
                 Text("${games.size}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.oboy.colors.textMuted)
             }
-            OboyLazyRow(contentPadding = PaddingValues(start = 6.dp, end = 24.dp, top = 6.dp, bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            OboyLazyRow(Modifier.tvRowEnds(), contentPadding = PaddingValues(start = 6.dp, end = 24.dp, top = 6.dp, bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 items(games.take(80), key = { it.key }) { e ->
                     TvGameCard(e, settings, channels[e.key].orEmpty(), onLook = { onLook(e) }, onWindow = { onWindow(e) }, onOpen = { onOpen(e) })
                 }

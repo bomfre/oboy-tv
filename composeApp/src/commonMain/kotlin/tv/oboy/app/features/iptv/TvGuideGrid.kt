@@ -72,6 +72,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import tv.oboy.app.core.tv.RemoteHighlight
 import tv.oboy.app.core.tv.TvEdge
+import tv.oboy.app.core.tv.returnFocus
 import tv.oboy.app.core.tv.TvFocusColor
 import tv.oboy.app.core.tv.TvPanel
 import tv.oboy.app.core.tv.tvClock
@@ -107,6 +108,15 @@ internal fun TvGuideGrid(
     val source = remember { MutableInteractionSource() }
     val focused by source.collectIsFocusedAsState()
     val requester = remember { FocusRequester() }
+    // Back from a channel that was started here: on the guide again, not on the buttons above it.
+    var started by rememberSaveable { mutableStateOf(false) }
+    var returning by remember { mutableStateOf(started) }
+    LaunchedEffect(returning) {
+        if (returning) returnFocus(requester) { focused }
+        returning = false
+        started = false
+    }
+    val play: (LiveChannel) -> Unit = { ch -> started = true; onPlay(ch) }
     val scope = rememberCoroutineScope()
     val listState = rememberLazyListState()
     val reminders by ProgrammeReminders.list.collectAsState()
@@ -154,12 +164,12 @@ internal fun TvGuideGrid(
     }
     fun use(ch: LiveChannel, p: LiveProgramme?) {
         when {
-            p == null || p.isOn(now) -> onPlay(ch)
+            p == null || p.isOn(now) -> play(ch)
             p.startSec > now -> {
                 val set = ProgrammeReminders.toggle(ch, p)
                 OboyToastController.show(if (set) "Reminder set: ${p.title} at ${tvClock(p.startSec)}" else "Reminder removed", 2500L)
             }
-            canReplay(ch) && (p.hasArchive || now - p.startSec < ch.catchupDays * AHEAD) -> onPlay(ch.copy(catchup = p, alternatives = emptyList()))
+            canReplay(ch) && (p.hasArchive || now - p.startSec < ch.catchupDays * AHEAD) -> play(ch.copy(catchup = p, alternatives = emptyList()))
             else -> OboyToastController.show("This programme can't be replayed.", 2000L)
         }
     }
@@ -215,6 +225,7 @@ internal fun TvGuideGrid(
                     .focusRequester(requester)
                     .onKeyEvent { event ->
                         val down = event.type == KeyEventType.KeyDown
+                        if (down) returning = false
                         when (event.key) {
                             Key.DirectionUp -> if (down) moveRow(-1) else false
                             Key.DirectionDown -> if (down) moveRow(1) else false

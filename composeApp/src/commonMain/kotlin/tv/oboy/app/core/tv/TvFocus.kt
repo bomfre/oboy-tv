@@ -252,6 +252,33 @@ fun Modifier.tvLeftOpens(focusManager: FocusManager, openPane: () -> Boolean): M
         focusManager.moveFocus(FocusDirection.Left) || openPane()
     }
 
+/**
+ * Puts the highlight back on what it was on before another page covered this one. Android moves it once
+ * more as that page goes away, so this only ends when the highlight has stayed there for a while.
+ */
+suspend fun returnFocus(to: FocusRequester, isThere: () -> Boolean) {
+    var steady = 0
+    repeat(RETURN_CHECKS) {
+        withFrameNanos { }
+        if (isThere()) {
+            if (++steady >= RETURN_STEADY) return
+        } else {
+            steady = 0
+            runCatching { to.requestFocus() }
+        }
+        delay(RETURN_EVERY_MS)
+    }
+}
+
+private const val RETURN_CHECKS = 50
+private const val RETURN_STEADY = 10
+private const val RETURN_EVERY_MS = 80L
+
+/** For a row of cards: Right on the last one stays there instead of jumping to something above or below. */
+fun Modifier.tvRowEnds(): Modifier =
+    if (!DeviceMode.usesRemote) this
+    else focusProperties { onExit = { if (requestedFocusDirection == FocusDirection.Right) cancelFocusChange() } }
+
 /** Bright outline around a button, chip or switch while the remote is on it. */
 @Composable
 fun Modifier.tvFocusRing(source: InteractionSource, shape: Shape): Modifier {

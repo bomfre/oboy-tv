@@ -54,7 +54,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -95,6 +94,8 @@ import tv.oboy.app.core.tv.RemoteHighlight
 import tv.oboy.app.core.tv.TvBringIntoView
 import tv.oboy.app.core.tv.TvClockText
 import tv.oboy.app.core.tv.TvEdge
+import tv.oboy.app.core.tv.returnFocus
+import tv.oboy.app.core.tv.tvRowEnds
 import tv.oboy.app.core.tv.TvPanel
 import tv.oboy.app.core.tv.TvRailWidth
 import tv.oboy.app.core.tv.TvRowTitle
@@ -196,6 +197,9 @@ internal fun TvHome(
     var goingBack by remember { mutableStateOf(lastRow != null) }
     var keyUsed by remember { mutableStateOf(false) }
     val backTo = remember { FocusRequester() }
+    var backThere by remember { mutableStateOf(false) }
+    // After OK the page is on its way out, and Android may still move the highlight on it.
+    var leaving by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         delay(GO_BACK_MS)
         goingBack = false
@@ -204,11 +208,7 @@ internal fun TvHome(
         val index = all.indexOfFirst { it.key == lastRow }
         if (!goingBack || index < 0) return@LaunchedEffect
         listState.scrollToItem(index)
-        for (attempt in 1..10) {
-            withFrameNanos { }
-            if (runCatching { backTo.requestFocus() }.getOrDefault(false)) break
-            delay(50)
-        }
+        returnFocus(backTo) { backThere }
         goingBack = false
     }
     // Rows that load later can come in above the first one; until a key is used Home shows its top.
@@ -221,7 +221,8 @@ internal fun TvHome(
         val here = goingBack && row.key == lastRow && card == lastCard
         Box(
             (if (here) Modifier.focusRequester(backTo) else Modifier).onFocusChanged {
-                if (it.hasFocus && !goingBack) {
+                if (here) backThere = it.hasFocus
+                if (it.hasFocus && !goingBack && !leaving) {
                     lastRow = row.key
                     lastCard = card
                 }
@@ -234,6 +235,7 @@ internal fun TvHome(
             if (event.type == KeyEventType.KeyDown) {
                 keyUsed = true
                 goingBack = false
+                leaving = event.key == Key.DirectionCenter || event.key == Key.Enter || event.key == Key.NumPadEnter || event.key == Key.ButtonA
             }
             false
         },
@@ -439,7 +441,7 @@ private fun HomeRow(title: String, from: String? = null, onAll: (() -> Unit)? = 
             }
         }
         OboyLazyRow(
-            state = state, contentPadding = PaddingValues(start = EDGE + 6.dp, end = 60.dp, top = 6.dp, bottom = 8.dp),
+            Modifier.tvRowEnds(), state = state, contentPadding = PaddingValues(start = EDGE + 6.dp, end = 60.dp, top = 6.dp, bottom = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp), content = content,
         )
     }
@@ -600,4 +602,4 @@ private val ROW_HEIGHT = HEADER + CARD + 18.dp
 private val FADE = 12.dp
 private const val MAX_TICKS = 14
 private const val BACKDROP_WAIT_MS = 260L
-private const val GO_BACK_MS = 4_000L
+private const val GO_BACK_MS = 10_000L
