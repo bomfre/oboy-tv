@@ -3,6 +3,7 @@ package tv.oboy.app.features.library
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
@@ -10,7 +11,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
-import androidx.compose.material.icons.rounded.DownloadDone
+import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import tv.oboy.app.core.ui.OboyLazyRow
@@ -33,7 +34,6 @@ import tv.oboy.app.features.music.localItem
 internal fun LazyListScope.libraryMusic(
     library: MusicLibraryState,
     downloaded: List<MusicTrack>,
-    downloadedItems: List<MusicItem>,
     playingKey: String?,
     onTrackMenu: (MusicTrack) -> Unit,
     onNewPlaylist: () -> Unit,
@@ -47,6 +47,17 @@ internal fun LazyListScope.libraryMusic(
                 actionLabel = "Open Music",
                 onActionClick = MusicUi::showTab,
             )
+        }
+    }
+    item(key = "music-downloads") {
+        Column {
+            MusicSectionTitle("Downloads")
+            Row(Modifier.padding(horizontal = 16.dp)) {
+                MusicItemCard(
+                    localItem("downloaded", "Downloads", downloaded).copy(artwork = null), icon = Icons.Rounded.Folder,
+                    onClick = { MusicHome.openFromLibrary(MusicPage.Downloaded) },
+                )
+            }
         }
     }
     item(key = "music-playlists") {
@@ -67,24 +78,6 @@ internal fun LazyListScope.libraryMusic(
                         MusicItem(MusicItemKind.PLAYLIST, LOCAL_SOURCE, "new", "New playlist"),
                         icon = Icons.AutoMirrored.Rounded.PlaylistAdd, onClick = onNewPlaylist,
                     )
-                }
-            }
-        }
-    }
-    if (downloaded.isNotEmpty()) {
-        item(key = "music-downloaded") {
-            Column {
-                MusicSectionTitle("Downloaded")
-                OboyLazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                    item {
-                        MusicItemCard(
-                            localItem("downloaded", "Downloaded songs", downloaded), icon = Icons.Rounded.DownloadDone,
-                            onClick = { MusicHome.openFromLibrary(MusicPage.Downloaded) },
-                        )
-                    }
-                    items(downloadedItems, key = { it.key }) { item ->
-                        MusicItemCard(item, onClick = { MusicHome.openFromLibrary(MusicPage.Item(item)) })
-                    }
                 }
             }
         }

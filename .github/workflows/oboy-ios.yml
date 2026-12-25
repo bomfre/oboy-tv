@@ -14,6 +14,7 @@ concurrency:
 
 permissions:
   contents: write
+  actions: read
 
 env:
   DRAFT_TAG: iphone-build-check
@@ -35,15 +36,15 @@ jobs:
 
   try2:
     needs: try1
-    if: ${{ !cancelled() && needs.try1.result != 'skipped' && needs.try1.outputs.started != 'true' }}
+    if: ${{ !cancelled() && (needs.try1.result == 'failure' || needs.try1.result == 'cancelled') }}
     uses: ./.github/workflows/oboy-ios-build.yml
 
   try3:
     needs: try2
-    if: ${{ !cancelled() && needs.try2.result != 'skipped' && needs.try2.outputs.started != 'true' }}
+    if: ${{ !cancelled() && (needs.try2.result == 'failure' || needs.try2.result == 'cancelled') }}
     uses: ./.github/workflows/oboy-ios-build.yml
 
   try4:
     needs: try3
-    if: ${{ !cancelled() && needs.try3.result != 'skipped' && needs.try3.outputs.started != 'true' }}
+    if: ${{ !cancelled() && (needs.try3.result == 'failure' || needs.try3.result == 'cancelled') }}
     uses: ./.github/workflows/oboy-ios-build.yml

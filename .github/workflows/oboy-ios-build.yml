@@ -5,9 +5,6 @@ name: Oboy TV iPhone build
 # "[simulator only]" builds that app anew without an .ipa, "[ipa only]" leaves the simulator out.
 on:
   workflow_call:
-    outputs:
-      started:
-        value: ${{ jobs.build.outputs.started }}
 
 env:
   OBOY_IOS_DISTRIBUTION: full
@@ -17,7 +14,25 @@ env:
   KOTLIN_DAEMON_JVMARGS: -Xmx2048M
 
 jobs:
+  # What is left to do: a retry leaves out the kinds that got a Mac in an earlier try of this run.
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      kinds: ${{ steps.plan.outputs.kinds }}
+    steps:
+      - id: plan
+        env:
+          WANTED: ${{ (contains(github.event.head_commit.message, '[walk only]') || contains(github.event.head_commit.message, '[simulator only]')) && '[{"kind":"simulator","runner":"macos-26"}]' || contains(github.event.head_commit.message, '[ipa only]') && '[{"kind":"ipa","runner":"macos-26-intel"},{"kind":"ipa-light","runner":"macos-26"}]' || '[{"kind":"simulator","runner":"macos-26"},{"kind":"ipa","runner":"macos-26-intel"},{"kind":"ipa-light","runner":"macos-26"}]' }}
+        run: |
+          started=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs?per_page=100" \
+            --jq '[.jobs[] | select((.runner_id // 0) > 0) | .name]')
+          kinds=$(jq -cn --argjson wanted "$WANTED" --argjson started "$started" \
+            '[$wanted[] | . as $w | select(any($started[]; contains("(" + $w.kind + ",")) | not)]')
+          echo "kinds=$kinds" | tee -a "$GITHUB_OUTPUT"
+
   build:
+    needs: plan
+    if: needs.plan.outputs.kinds != '[]'
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 240
     strategy:
@@ -25,15 +40,11 @@ jobs:
       matrix:
         # The optimised .ipa needs more memory than GitHub's Apple silicon Macs have; the Intel ones have 14 GB.
         # ipa-light skips the whole-program ones and takes about 80 minutes.
-        include: ${{ fromJSON((contains(github.event.head_commit.message, '[walk only]') || contains(github.event.head_commit.message, '[simulator only]')) && '[{"kind":"simulator","runner":"macos-26"}]' || contains(github.event.head_commit.message, '[ipa only]') && '[{"kind":"ipa","runner":"macos-26-intel"},{"kind":"ipa-light","runner":"macos-26"}]' || '[{"kind":"simulator","runner":"macos-26"},{"kind":"ipa","runner":"macos-26-intel"},{"kind":"ipa-light","runner":"macos-26"}]') }}
+        include: ${{ fromJSON(needs.plan.outputs.kinds) }}
     env:
       WALK_ONLY: ${{ contains(github.event.head_commit.message, '[walk only]') }}
-    outputs:
-      started: ${{ steps.start.outputs.started }}
     steps:
-      - id: start
-        run: |
-          echo "started=true" >> "$GITHUB_OUTPUT"
+      - run: |
           ls -d /Applications/Xcode*.app
           xcode=$(ls -d /Applications/Xcode_2[67]*.app | grep -viE 'beta|_rc|release_cand' | sort -V | tail -n 1)
           echo "DEVELOPER_DIR=$xcode/Contents/Developer" >> "$GITHUB_ENV"

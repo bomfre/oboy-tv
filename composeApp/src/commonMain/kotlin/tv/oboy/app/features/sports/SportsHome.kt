@@ -3,6 +3,11 @@ package tv.oboy.app.features.sports
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.ExpandLess
 import tv.oboy.app.core.ui.controls.IconButton
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -27,6 +32,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -34,8 +40,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 
 /**
- * The sports block of Home: Follow your teams, All sports, your teams' games, and today's live
- * scores. With the Sports style it sits under the top banner; with Regular it comes after the rows.
+ * The sports block of Home: All sports, the big card with the games that matter most, and a Your
+ * teams card that drops down your teams' games and today's. With the Sports style it sits under the top banner; with Regular it comes after the rows.
  */
 @Composable
 fun SportsHomeSection(modifier: Modifier = Modifier) {
@@ -44,6 +50,8 @@ fun SportsHomeSection(modifier: Modifier = Modifier) {
     val day by SportsRepository.day.collectAsState()
     var opened by remember { mutableStateOf<SportEvent?>(null) }
     var expanded by remember { mutableStateOf(tv.oboy.app.features.servers.ServerStorage.read("sports.home.expanded") != "0") }
+    // Your teams' games start folded away each time the app opens.
+    var teamsOpen by rememberSaveable { mutableStateOf(false) }
     fun toggleExpanded() {
         expanded = !expanded
         tv.oboy.app.features.servers.ServerStorage.write("sports.home.expanded", if (expanded) "1" else "0")
@@ -99,41 +107,69 @@ fun SportsHomeSection(modifier: Modifier = Modifier) {
         }
         if (settings.teams.isEmpty()) {
             FollowTeamsCard(0, Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) { SportsOverlay.open(SportsOverlay.Page.TEAMS) }
+            TodaysGames(today, liveCount > featured.size, settings) { opened = it }
         } else {
-            val next = myNext.filter { it.key !in featuredKeys }
-            Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("Your teams · coming up", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
-                TextButton(onClick = { SportsOverlay.open(SportsOverlay.Page.TEAMS) }) { Text("Edit") }
-            }
-            if (next.isEmpty() && myResults.isEmpty()) {
-                Text(
-                    if (followed.isEmpty()) "Loading your teams' games…" else "No more games coming up for your teams.",
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 16.dp),
-                )
-            }
-            if (next.isNotEmpty()) {
-                tv.oboy.app.core.ui.OboyLazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    items(next, key = { "n" + it.key }) { e -> SportsCardFor(settings, e) { opened = e } }
+            // Every coming game except the one the big card above opens on.
+            val next = myNext.filter { it.key != featured.firstOrNull()?.key }
+            YourTeamsCard(
+                summary = yourTeamsSummary(next.firstOrNull() ?: myNext.firstOrNull(), loading = followed.isEmpty(), today = SportsRepository.dateOf(0)),
+                open = teamsOpen,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+            ) { teamsOpen = !teamsOpen }
+            AnimatedVisibility(teamsOpen, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
+                Column(Modifier.fillMaxWidth()) {
+                    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text("Coming up", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                        TextButton(onClick = { SportsOverlay.open(SportsOverlay.Page.TEAMS) }) { Text("Edit") }
+                    }
+                    if (next.isEmpty()) {
+                        Text(
+                            when {
+                                followed.isEmpty() -> "Loading your teams' games…"
+                                myNext.isEmpty() -> "No more games coming up for your teams."
+                                else -> "Their next game is in the big card above."
+                            },
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 16.dp),
+                        )
+                    }
+                    GamesRow(next, settings) { opened = it }
+                    if (myResults.isNotEmpty()) {
+                        GamesTitle("Results")
+                        GamesRow(myResults, settings) { opened = it }
+                    }
+                    TodaysGames(today, liveCount > featured.size, settings) { opened = it }
                 }
-            }
-            if (myResults.isNotEmpty()) {
-                Text("Your teams · results", style = MaterialTheme.typography.titleSmall,
-                    modifier = Modifier.padding(start = 16.dp, top = 12.dp, bottom = 6.dp))
-                tv.oboy.app.core.ui.OboyLazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    items(myResults, key = { "r" + it.key }) { e -> SportsCardFor(settings, e) { opened = e } }
-                }
-            }
-        }
-        if (today.isNotEmpty()) {
-            Text(if (today.all { it.state == MatchState.POST }) "Today's results" else if (liveCount > featured.size) "More live and today" else "Today's games", style = MaterialTheme.typography.titleSmall,
-                modifier = Modifier.padding(start = 16.dp, top = 12.dp, bottom = 6.dp))
-            tv.oboy.app.core.ui.OboyLazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                items(today, key = { "t" + it.key }) { e -> SportsCardFor(settings, e) { opened = e } }
             }
         }
     }
     opened?.let { e -> EventSheet(e, settings.hideScores, onDismiss = { opened = null }) }
+}
+
+@Composable
+private fun TodaysGames(games: List<SportEvent>, moreLive: Boolean, settings: SportsSettings, onOpen: (SportEvent) -> Unit) {
+    if (games.isEmpty()) return
+    GamesTitle(
+        when {
+            games.all { it.state == MatchState.POST } -> "Today's results"
+            moreLive -> "More live and today"
+            else -> "Today's games"
+        },
+    )
+    GamesRow(games, settings, onOpen)
+}
+
+@Composable
+private fun GamesTitle(text: String) {
+    Text(text, style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(start = 16.dp, top = 12.dp, bottom = 6.dp))
+}
+
+@Composable
+private fun GamesRow(games: List<SportEvent>, settings: SportsSettings, onOpen: (SportEvent) -> Unit) {
+    if (games.isEmpty()) return
+    tv.oboy.app.core.ui.OboyLazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        items(games, key = { it.key }) { e -> SportsCardFor(settings, e) { onOpen(e) } }
+    }
 }
 
 /** The card for a game in the user's chosen style (Settings > Sports > Event cards). */
