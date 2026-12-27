@@ -35,7 +35,8 @@ object LiveGuide {
     fun nowSec(): Long = Clock.System.now().epochSeconds
 
     fun supports(channel: LiveChannel): Boolean =
-        ServerRepository.connection(channel.connectionId)?.providerId in setOf("xtream", "stalker") || XmltvGuide.hasGuides()
+        ServerRepository.connection(channel.connectionId)?.providerId in setOf("xtream", "stalker") ||
+            XmltvGuide.hasGuides() || LiveTvRepository.guideTwin(channel) != null
 
     /** The programme on now and the one after, or empty when the source has no guide. */
     suspend fun nowNext(channel: LiveChannel): List<LiveProgramme> = runCatching {
@@ -50,7 +51,7 @@ object LiveGuide {
         full.get(channel.id) { load(channel, full = true) }
 
     private suspend fun load(channel: LiveChannel, full: Boolean): List<LiveProgramme> {
-        val c = ServerRepository.connection(channel.connectionId) ?: return XmltvGuide.programmes(channel)
+        val c = ServerRepository.connection(channel.connectionId) ?: return borrowed(channel, full)
         val session = ServerRepository.session(c.id) ?: return XmltvGuide.programmes(channel)
         return when (c.providerId) {
             "xtream" -> {
@@ -69,9 +70,13 @@ object LiveGuide {
                 }
                 all[channel.id.substringAfter('|')].orEmpty()
             }
-            else -> emptyList()
+            else -> return borrowed(channel, full)
         }.ifEmpty { XmltvGuide.programmes(channel) }
     }
+
+    /** Addon and M3U channels have no guide of their own: a guide link's, or that of the same channel in your accounts. */
+    private suspend fun borrowed(channel: LiveChannel, full: Boolean): List<LiveProgramme> =
+        XmltvGuide.programmes(channel).ifEmpty { LiveTvRepository.guideTwin(channel)?.let { load(it, full) }.orEmpty() }
 
     private fun decode(text: String?): String? = text?.let {
         runCatching {

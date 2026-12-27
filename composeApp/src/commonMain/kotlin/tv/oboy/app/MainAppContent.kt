@@ -279,7 +279,7 @@ internal fun MainAppContent(
                 for (candidate in tries) {
                     val resolved = try {
                         kotlinx.coroutines.withTimeout(20_000) {
-                            tv.oboy.app.features.iptv.LiveTvRepository.resolve(candidate)
+                            tv.oboy.app.features.iptv.LiveTvRepository.resolveLink(candidate)
                         }
                     } catch (e: kotlinx.coroutines.CancellationException) {
                         if (e is kotlinx.coroutines.TimeoutCancellationException) { lastError = e; continue } else throw e
@@ -290,8 +290,8 @@ internal fun MainAppContent(
                     val launch = PlayerLaunch(
                         profileId = tv.oboy.app.features.profiles.ProfileRepository.activeProfileId,
                         title = channel.catchup?.title ?: candidate.name,
-                        sourceUrl = resolved.first,
-                        sourceHeaders = resolved.second,
+                        sourceUrl = resolved.url,
+                        sourceHeaders = resolved.headers,
                         logo = candidate.logo,
                         poster = candidate.logo,
                         streamTitle = candidate.name,
@@ -301,6 +301,8 @@ internal fun MainAppContent(
                         videoId = "live:${candidate.id}",
                         parentMetaId = "live:${candidate.id}",
                         parentMetaType = "tv",
+                        // Only a protected stream needs more than its link: the keys that open it.
+                        stream = resolved.stream?.takeIf { it.behaviorHints.clearKeys != null },
                     )
                     val launchId = PlayerLaunchStore.put(launch)
                     if (tv.oboy.app.features.iptv.LiveTvPlayback.replacePlayer) {

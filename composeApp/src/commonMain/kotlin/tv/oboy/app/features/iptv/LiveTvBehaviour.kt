@@ -68,7 +68,7 @@ object LiveTvBehaviour {
         scope.launch {
             while (true) {
                 delay(15 * 60_000L)
-                if (maxAgeSec() != null) LiveTvRepository.refreshStale()
+                LiveTvRepository.refreshStale()
             }
         }
     }
@@ -114,7 +114,7 @@ fun LiveBehaviourSettings(modifier: Modifier = Modifier) {
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("Refresh playlists automatically", style = MaterialTheme.typography.titleSmall)
         Text(
-            "Channel lists are downloaded again in the background when they are older than this.",
+            "Channel lists are downloaded again in the background when they are older than this. Addon lists change with the day's games, so they refresh every 30 minutes.",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

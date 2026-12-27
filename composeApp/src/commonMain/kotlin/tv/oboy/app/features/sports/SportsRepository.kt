@@ -6,6 +6,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -21,11 +22,11 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.plus
 import kotlinx.datetime.toLocalDateTime
+import tv.oboy.app.features.iptv.AddonLiveTv
 import tv.oboy.app.features.iptv.IptvNames
 import tv.oboy.app.features.iptv.IptvSearch
 import tv.oboy.app.features.iptv.LiveChannel
 import tv.oboy.app.features.iptv.LiveGenre
-import tv.oboy.app.features.iptv.LiveGuide
 import tv.oboy.app.features.iptv.LiveTvRepository
 import tv.oboy.app.features.iptv.iptvJson
 import tv.oboy.app.features.servers.ServerStorage
@@ -245,13 +246,16 @@ object SportsRepository {
             .map(IptvSearch::fold).filter { it.length >= 3 }.distinct()
 
     /**
-     * Channels of your own playlists that show [e]: event channels named after both sides, then the
-     * broadcasters the score service lists, then sports channels whose guide names a side right now.
-     * It never invents a channel your playlists don't have.
+     * Channels that show [e], without waiting for the network: event channels and broadcasters by name, then the
+     * ones [GameChannels] found by what they are showing. Never a channel your playlists and addons don't have.
      */
-    /** Channels named after the game or its broadcasters: quick, no network. */
-    fun quickChannelsFor(e: SportEvent, all: List<LiveChannel> = LiveTvRepository.allChannels()): List<LiveChannel> {
-        quickCache[e.key]?.takeIf { it.first == all.size }?.let { return it.second }
+    fun quickChannelsFor(e: SportEvent, all: List<LiveChannel> = LiveTvRepository.allChannels()): List<LiveChannel> =
+        (namedChannels(e, all) + GameChannels.foundFor(e)).distinctBy { it.id }
+
+    /** Channels named after the game or its broadcasters. */
+    internal fun namedChannels(e: SportEvent, all: List<LiveChannel>): List<LiveChannel> {
+        val print = fingerprint(all)
+        quickCache[e.key]?.takeIf { it.first == print }?.let { return it.second }
         val out = LinkedHashMap<String, LiveChannel>()
         val homeNames = e.home?.let(::names).orEmpty()
         val awayNames = e.away?.let(::names).orEmpty()
@@ -260,18 +264,28 @@ object SportsRepository {
             val name = foldedName(ch)
             val hit = if (e.headToHead) homeNames.any(name::contains) && awayNames.any(name::contains)
             else keywords.any { it.length >= 3 && name.contains(it) } && LiveGenre.of(ch.group) == LiveGenre.SPORTS
-            if (hit) out.putIfAbsent(ch.key, ch)
+            if (hit) out.getOrPut(LiveTvRepository.favouriteKey(ch)) { ch }
         }
         for (b in e.broadcasts) {
             val key = IptvNames.channelKey(b)
             if (key.length < 3) continue
-            for (ch in all) if (ch.key == key || ch.key.startsWith(key)) out.putIfAbsent(ch.key, ch)
+            for (ch in all) if (ch.key == key || ch.key.startsWith(key)) out.getOrPut(LiveTvRepository.favouriteKey(ch)) { ch }
         }
         val list = out.values.toList()
-        quickCache[e.key] = all.size to list
+        quickCache[e.key] = print to list
         return list
     }
 
+    /** Changes when the channels do: addon lists swap games without changing in length. */
+    private fun fingerprint(all: List<LiveChannel>): Int {
+        lastPrint?.let { (list, print) -> if (list === all) return print }
+        var h = all.size
+        for (ch in all) h = h * 31 + ch.id.hashCode() * 17 + ch.name.hashCode()
+        lastPrint = all to h
+        return h
+    }
+
+    private var lastPrint: Pair<List<LiveChannel>, Int>? = null
     private val quickCache = mutableMapOf<String, Pair<Int, List<LiveChannel>>>()
     private val foldCache = mutableMapOf<String, String>()
     private fun foldedName(ch: LiveChannel): String = foldCache.getOrPut(ch.name) { IptvSearch.fold(ch.name) }
@@ -288,33 +302,24 @@ object SportsRepository {
         }
     }
 
-    suspend fun channelsFor(e: SportEvent, limit: Int = 8): List<LiveChannel> {
+    /**
+     * Every channel found to show [e], after checking what your sports channels are showing. An addon's copy of a
+     * channel is listed beside your playlist's, because it may work when the other doesn't.
+     */
+    suspend fun channelsFor(e: SportEvent, limit: Int = 40): List<LiveChannel> {
         val all = LiveTvRepository.allChannels()
         if (all.isEmpty()) return emptyList()
-        val out = LinkedHashMap<String, LiveChannel>()
-        quickChannelsFor(e, all).forEach { out.putIfAbsent(it.key, it) }
-        val homeNames = e.home?.let(::names).orEmpty()
-        val awayNames = e.away?.let(::names).orEmpty()
-        val keywords = (e.league.keywords + e.league.name).map(IptvSearch::fold)
-        // 3. The guide of sports channels around kick-off, when there's little else.
-        val soon = e.state == MatchState.LIVE || (e.state == MatchState.PRE && e.startSec - nowSec() < 3 * 3600)
-        if (out.size < 3 && soon && (homeNames.isNotEmpty() || keywords.isNotEmpty())) {
-            val sports = all.filter { LiveGenre.of(it.group) == LiveGenre.SPORTS && LiveGuide.supports(it) && it.key !in out }
-                .take(40)
-            val gate = Semaphore(6)
-            val at = maxOf(nowSec(), e.startSec)
-            val words = (homeNames + awayNames).ifEmpty { keywords.filter { it.length >= 3 } }
-            sports.map { ch ->
-                scope.async {
-                    gate.withPermit {
-                        val progs = LiveGuide.nowNext(ch)
-                        val on = progs.firstOrNull { at in it.startSec until it.endSec } ?: return@withPermit null
-                        val title = IptvSearch.fold(on.title + " " + (on.description ?: ""))
-                        if (words.any(title::contains)) ch else null
-                    }
-                }
-            }.awaitAll().filterNotNull().forEach { out.putIfAbsent(it.key, it) }
-        }
-        return out.values.take(limit)
+        return (namedChannels(e, all) + GameChannels.search(e, all))
+            .flatMap { ch -> listOf(ch) + ch.alternatives.filter { AddonLiveTv.isAddon(it.connectionId) } }
+            .distinctBy { it.id }
+            .take(limit)
+    }
+
+    /** Games of your competitions and teams from yesterday to tomorrow. */
+    internal suspend fun gamesAround(): List<SportEvent> = coroutineScope {
+        val enabled = Leagues.filter { it.id in _settings.value.enabledLeagues }
+        val days = (-1..1).map { today().plus(it, DateTimeUnit.DAY) }
+        val boards = enabled.flatMap { l -> days.map { d -> async { fetchDay(l, d).getOrDefault(emptyList()) } } }.awaitAll()
+        (boards.flatten() + _followed.value).distinctBy { it.key }.sortedBy { it.startSec }
     }
 }

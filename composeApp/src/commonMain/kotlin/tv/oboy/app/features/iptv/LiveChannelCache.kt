@@ -2,7 +2,6 @@ package tv.oboy.app.features.iptv
 
 import kotlinx.serialization.Serializable
 import tv.oboy.app.core.platform.OboyFiles
-import tv.oboy.app.features.servers.ServerConnection
 import kotlin.time.Clock
 
 /** Saves each source's channel list on the device, so Live TV opens without downloading it again. */
@@ -28,23 +27,32 @@ internal object LiveChannelCache {
         val epgId: String? = null,
         val catchupDays: Int = 0,
         val userAgent: String? = null,
+        val about: String? = null,
     )
 
-    private fun fileName(c: ServerConnection) = "${c.id}.json"
+    /** An addon's id is its web address, which can't be a file name. */
+    private fun fileName(c: LiveFeed): String =
+        if (c.addon == null) "${c.id}.json" else "addon-${fnv(c.id)}.json"
 
-    fun write(c: ServerConnection, channels: List<LiveChannel>) {
+    private fun fnv(text: String): String {
+        var h = 0xcbf29ce484222325uL
+        for (b in text.encodeToByteArray()) h = (h xor b.toUByte().toULong()) * 0x100000001b3uL
+        return h.toString(16)
+    }
+
+    fun write(c: LiveFeed, channels: List<LiveChannel>) {
         val saved = Saved(
             savedAt = Clock.System.now().epochSeconds,
             address = c.address,
             channels = channels.map {
-                Row(it.id, it.name, it.logo, it.group, it.number, it.key, it.ref, it.epgId, it.catchupDays, it.userAgent)
+                Row(it.id, it.name, it.logo, it.group, it.number, it.key, it.ref, it.epgId, it.catchupDays, it.userAgent, it.about)
             },
         )
         OboyFiles.writeAppFile(FOLDER, fileName(c), iptvJson.encodeToString(Saved.serializer(), saved).encodeToByteArray())
     }
 
     /** The saved list and its age in seconds; null when nothing is saved or the source's address changed. */
-    fun read(c: ServerConnection): Pair<Long, List<LiveChannel>>? {
+    fun read(c: LiveFeed): Pair<Long, List<LiveChannel>>? {
         val bytes = OboyFiles.readAppFile(FOLDER, fileName(c)) ?: return null
         val saved = runCatching { iptvJson.decodeFromString(Saved.serializer(), bytes.decodeToString()) }.getOrNull() ?: return null
         if (saved.address != c.address || saved.channels.isEmpty()) return null
@@ -53,7 +61,7 @@ internal object LiveChannelCache {
             LiveChannel(
                 id = it.id, connectionId = c.id, sourceName = c.name, name = it.name, logo = it.logo,
                 group = it.group, number = it.number, key = it.key, ref = it.ref, epgId = it.epgId,
-                catchupDays = it.catchupDays, userAgent = it.userAgent,
+                catchupDays = it.catchupDays, userAgent = it.userAgent, about = it.about,
             )
         }
     }
