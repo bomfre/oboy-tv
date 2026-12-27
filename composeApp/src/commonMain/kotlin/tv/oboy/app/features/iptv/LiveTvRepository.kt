@@ -1,29 +1,20 @@
 package tv.oboy.app.features.iptv
 
-import tv.oboy.app.features.addons.AddonRepository
-import tv.oboy.app.features.addons.ManagedAddon
 import tv.oboy.app.features.servers.ServerConnection
 import tv.oboy.app.features.servers.ServerRepository
 import tv.oboy.app.features.servers.ServerStorage
-import tv.oboy.app.features.streams.StreamItem
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
-import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.JsonObject
 
 val IPTV_PROVIDER_IDS = setOf("xtream", "stalker", "m3u")
@@ -37,7 +28,7 @@ data class LiveChannel(
     val group: String,
     val number: Int?,
     val key: String,
-    /** Xtream stream id, Stalker cmd, the M3U link, or an addon's "type|id". */
+    /** Xtream stream id, Stalker cmd, or the M3U link. */
     val ref: String,
     val epgId: String? = null,
     val catchupDays: Int = 0,
@@ -46,29 +37,9 @@ data class LiveChannel(
     val alternatives: List<LiveChannel> = emptyList(),
     /** Set when replaying a past programme (catch-up) instead of watching live. */
     val catchup: LiveProgramme? = null,
-    /** What an addon says about the channel; often the game or show that is on. */
-    val about: String? = null,
-    /** Which of the addon's streams you picked; null = the first that plays. */
-    val streamIndex: Int? = null,
 )
 
 data class LiveSource(val connectionId: String, val name: String, val providerId: String)
-
-/** Somewhere channels come from: an IPTV account, or an addon with live channels. */
-internal data class LiveFeed(
-    val id: String,
-    val name: String,
-    val address: String,
-    val providerId: String,
-    val connection: ServerConnection? = null,
-    val addon: ManagedAddon? = null,
-)
-
-/** The game a channel is showing now. [competition] is null when it isn't one of your competitions. */
-data class GameOnChannel(val title: String, val competition: String?)
-
-/** A link that plays now, and the headers it needs. [stream] is set for addon channels. */
-data class LiveLink(val url: String, val headers: Map<String, String>, val stream: StreamItem? = null)
 
 enum class LiveLayout { LIST, GRID }
 
@@ -118,8 +89,6 @@ data class LiveTvUiState(
     val categories: List<Pair<String, Int>> = emptyList(),
     /** Categories pinned to the Library and the top of Live TV. */
     val pinned: List<String> = emptyList(),
-    /** Channels found to be showing a live game, by [LiveTvRepository.favouriteKey]. */
-    val gamesOn: Map<String, GameOnChannel> = emptyMap(),
 ) {
     companion object {
         const val FAVOURITES = "\u0000fav"
@@ -291,34 +260,6 @@ object LiveTvRepository {
     fun iptvConnections(): List<ServerConnection> =
         ServerRepository.enabledConnections().filter { it.providerId in IPTV_PROVIDER_IDS }
 
-    /** Your IPTV accounts, then your addons with live channels. */
-    private fun feeds(): List<LiveFeed> =
-        iptvConnections().map { LiveFeed(it.id, it.name, it.address, it.providerId, connection = it) } +
-            AddonLiveTv.addons().map {
-                LiveFeed(AddonLiveTv.sourceId(it.manifestUrl), it.displayTitle, it.manifestUrl, ADDON_LIVE_PROVIDER, addon = it)
-            }
-
-    /** Addons list the day's events, so their lists are kept for less time than a playlist. */
-    private const val ADDON_MAX_AGE_SEC = 30 * 60L
-    private const val ADDON_LOAD_TIMEOUT_MS = 120_000L
-    private fun maxAge(feed: LiveFeed): Long? {
-        val chosen = LiveTvBehaviour.maxAgeSec()
-        return if (feed.addon == null) chosen else minOf(chosen ?: ADDON_MAX_AGE_SEC, ADDON_MAX_AGE_SEC)
-    }
-
-    private var watchingAddons = false
-
-    /** Loads channels again when an addon is added, removed, switched, renamed or locked. */
-    private fun watchAddons() {
-        if (watchingAddons) return
-        watchingAddons = true
-        scope.launch {
-            AddonRepository.uiState
-                .map { AddonLiveTv.addons().map { a -> Triple(a.manifestUrl, a.displayTitle, a.manifest?.catalogs) } }
-                .distinctUntilChanged()
-                .collect { loadJob?.join(); refresh() }
-        }
-    }
     /** Reads favourites, folders and category changes again, after they came from your account. */
     fun reloadChoices() {
         customLoaded = false
@@ -329,15 +270,14 @@ object LiveTvRepository {
     }
 
     /**
-     * Loads channels for every IPTV source and live addon not loaded yet (or all of them when [force]).
+     * Loads channels for every IPTV source not loaded yet (or all of them when [force]).
      * Saved channel lists are shown straight away; lists older than the chosen refresh interval are refreshed quietly behind them.
      */
     fun refresh(force: Boolean = false) {
-        watchAddons()
         if (loadJob?.isActive == true && !force) return
         loadJob?.cancel()
         loadJob = scope.launch {
-            val connections = feeds()
+            val connections = iptvConnections()
             val favs = ServerStorage.read(PREFS_FAVOURITES)?.split('\n')?.filter { it.isNotBlank() }?.toSet().orEmpty()
             val layout = runCatching { LiveLayout.valueOf(ServerStorage.read(PREFS_LAYOUT) ?: "LIST") }.getOrDefault(LiveLayout.LIST)
             _state.update {
@@ -347,18 +287,17 @@ object LiveTvRepository {
                     folders = loadFolders(),
                     pinned = loadPinned(),
                     layout = layout,
-                    selectedSource = it.selectedSource?.takeIf { s -> connections.any { c -> c.id == s } },
                 )
             }
             val ids = connections.map { it.id }.toSet()
             loaded = loaded.filterKeys { it in ids }
-            val stale = mutableListOf<LiveFeed>()
+            val stale = mutableListOf<ServerConnection>()
             if (!force) {
                 connections.filter { it.id !in loaded }.forEach { c ->
                     val cached = LiveChannelCache.read(c) ?: return@forEach
                     loaded = loaded + (c.id to cached.second)
                     loadedAt[c.id] = kotlin.time.Clock.System.now().epochSeconds - cached.first
-                    val maxAge = maxAge(c)
+                    val maxAge = LiveTvBehaviour.maxAgeSec()
                     if (maxAge != null && cached.first > maxAge) stale += c
                 }
             }
@@ -372,6 +311,7 @@ object LiveTvRepository {
             _state.update { it.copy(loading = loaded.isEmpty() || force, loadingMessage = "Loading channels") }
             val errors = fetch(toLoad)
             _state.update { it.copy(loading = false, loadingMessage = null, errors = errors) }
+            recompute()
             if (stale.isNotEmpty()) quietReload(stale)
         }
     }
@@ -380,54 +320,38 @@ object LiveTvRepository {
     private val loadedAt = mutableMapOf<String, Long>()
 
     fun refreshStale() {
+        val maxAge = LiveTvBehaviour.maxAgeSec() ?: return
         if (loadJob?.isActive == true || backgroundJob?.isActive == true) return
         val now = kotlin.time.Clock.System.now().epochSeconds
-        val stale = feeds().filter { c -> c.id in loaded && maxAge(c)?.let { now - (loadedAt[c.id] ?: 0L) > it } == true }
+        val stale = iptvConnections().filter { c -> c.id in loaded && now - (loadedAt[c.id] ?: 0L) > maxAge }
         if (stale.isNotEmpty()) quietReload(stale)
     }
 
-    private fun quietReload(connections: List<LiveFeed>) {
+    private fun quietReload(connections: List<ServerConnection>) {
         backgroundJob?.cancel()
         backgroundJob = scope.launch {
             fetch(connections)
+            recompute()
         }
     }
 
-    /**
-     * Downloads the channel lists, shows each as it arrives (a slow source doesn't hold up the others),
-     * and saves them for the next start. Gives the errors by source name.
-     */
-    private suspend fun fetch(connections: List<LiveFeed>): Map<String, String> {
+    /** Downloads the channel lists, keeps them, and saves them for the next start. Gives the errors by source. */
+    private suspend fun fetch(connections: List<ServerConnection>): Map<String, String> {
         val errors = mutableMapOf<String, String>()
-        val lock = Mutex()
-        coroutineScope {
-            connections.forEach { c ->
-                launch {
-                    val result = try {
-                        Result.success(load(c))
-                    } catch (e: Exception) {
-                        ensureActive()
-                        Result.failure(e)
-                    }
-                    lock.withLock {
-                        result.onSuccess {
-                            loaded = loaded + (c.id to it)
-                            loadedAt[c.id] = kotlin.time.Clock.System.now().epochSeconds
-                            runCatching { LiveChannelCache.write(c, it) }
-                        }.onFailure { e ->
-                            errors[c.name] = if (e is TimeoutCancellationException) "Took too long to answer" else e.message ?: "Couldn't load channels"
-                        }
-                        recompute()
-                    }
-                }
-            }
+        val results = coroutineScope {
+            connections.map { c -> async { c to runCatching { load(c) } } }.awaitAll()
+        }
+        results.forEach { (c, result) ->
+            result.onSuccess {
+                loaded = loaded + (c.id to it)
+                loadedAt[c.id] = kotlin.time.Clock.System.now().epochSeconds
+                runCatching { LiveChannelCache.write(c, it) }
+            }.onFailure { e -> errors[c.id] = e.message ?: "Couldn't load channels" }
         }
         return errors
     }
 
-    private suspend fun load(feed: LiveFeed): List<LiveChannel> {
-        feed.addon?.let { addon -> return withTimeout(ADDON_LOAD_TIMEOUT_MS) { AddonLiveTv.channels(addon) } }
-        val c = feed.connection ?: return emptyList()
+    private suspend fun load(c: ServerConnection): List<LiveChannel> {
         val session = ServerRepository.session(c.id) ?: return emptyList()
         return when (c.providerId) {
             "xtream" -> coroutineScope {
@@ -519,7 +443,7 @@ object LiveTvRepository {
     /** Channels from every IPTV source that match [query], best first (for the app-wide search). */
     /** Every channel of every source, combined (empty until the lists load). */
     fun allChannels(): List<LiveChannel> {
-        if (loaded.isEmpty() && feeds().isNotEmpty()) refresh()
+        if (loaded.isEmpty() && iptvConnections().isNotEmpty()) refresh()
         return visible(combine(_state.value.sources.mapNotNull { loaded[it.connectionId] }))
     }
 
@@ -531,42 +455,14 @@ object LiveTvRepository {
 
     fun searchAll(query: String, limit: Int = 30): List<LiveChannel> {
         if (query.isBlank()) return emptyList()
-        if (loaded.isEmpty() && feeds().isNotEmpty()) refresh()
+        if (loaded.isEmpty() && iptvConnections().isNotEmpty()) refresh()
         val pc = tv.oboy.app.features.parental.ParentalControls
         val all = combine(_state.value.sources.mapNotNull { loaded[it.connectionId] })
             .filter { !pc.isSourceLocked(it.connectionId) && !pc.isCategoryLocked(it.connectionId, it.group) && !pc.isChannelLocked(favouriteKey(it)) }
         return IptvSearch.rank(all, query) { it.name }.take(limit)
     }
 
-    /** Tells Live sports now which channels were found to be showing a game. */
-    fun setGamesOn(games: Map<String, GameOnChannel>) {
-        if (_state.value.gamesOn == games) return
-        _state.update { it.copy(gamesOn = games) }
-        if (_state.value.view == LiveView.LiveSports) recompute()
-    }
-
-    /**
-     * The channel of an account with its own guide that is the same as [channel], so an addon or
-     * M3U copy without a guide can show what's on.
-     */
-    internal fun guideTwin(channel: LiveChannel): LiveChannel? =
-        if (channel.key.isEmpty()) null else guideIndex[channel.key]
-
-    private var guideIndex: Map<String, LiveChannel> = emptyMap()
-    private var guideIndexFor: Map<String, List<LiveChannel>>? = null
-
-    private fun indexGuides() {
-        val now = loaded
-        if (guideIndexFor === now) return
-        val guided = iptvConnections().filter { it.providerId != "m3u" }
-        val index = HashMap<String, LiveChannel>()
-        guided.forEach { c -> now[c.id].orEmpty().forEach { ch -> if (ch.key.isNotEmpty()) index.getOrPut(ch.key) { ch } } }
-        guideIndex = index
-        guideIndexFor = now
-    }
-
     private fun recompute() {
-        indexGuides()
         val s = _state.value
         val rawBase: List<LiveChannel> = if (s.selectedSource == null) {
             combine(s.sources.mapNotNull { loaded[it.connectionId] })
@@ -585,7 +481,9 @@ object LiveTvRepository {
         val inView: List<LiveChannel> = when (val v = s.view) {
             LiveView.Home, LiveView.All -> base
             LiveView.Favourites -> base.filter { favouriteKey(it) in s.favourites }
-            LiveView.LiveSports -> liveSports(base, s.gamesOn) { genreOfGroup[it] == LiveGenre.SPORTS }
+            LiveView.LiveSports -> base.filter {
+                genreOfGroup[it.group] == LiveGenre.SPORTS && LiveGenre.looksLikeLiveEvent(it.name)
+            }
             is LiveView.Genre -> base.filter { genreOfGroup[it.group] == v.genre }
             is LiveView.Category -> base.filter { it.group == v.group }
             is LiveView.Folder -> {
@@ -623,16 +521,7 @@ object LiveTvRepository {
     }
 
     /** A link that plays now, and the headers it needs. */
-    suspend fun resolve(channel: LiveChannel): Pair<String, Map<String, String>> = resolveLink(channel).let { it.url to it.headers }
-
-    /** Like [resolve], with everything the addon said about the stream. */
-    suspend fun resolveLink(channel: LiveChannel): LiveLink {
-        if (!AddonLiveTv.isAddon(channel.connectionId)) return resolveAccount(channel).let { LiveLink(it.first, it.second) }
-        val stream = AddonLiveTv.playable(channel)
-        return LiveLink(stream.playableDirectUrl!!, stream.behaviorHints.proxyHeaders?.request.orEmpty(), stream)
-    }
-
-    private suspend fun resolveAccount(channel: LiveChannel): Pair<String, Map<String, String>> {
+    suspend fun resolve(channel: LiveChannel): Pair<String, Map<String, String>> {
         val c = ServerRepository.connection(channel.connectionId)
             ?: throw IllegalStateException("This source was removed.")
         val session = ServerRepository.session(c.id) ?: throw IllegalStateException("Sign in to this source again.")
@@ -656,22 +545,6 @@ object LiveTvRepository {
             else -> channel.ref to (channel.userAgent?.let { mapOf("User-Agent" to it) } ?: emptyMap())
         }
     }
-}
-
-/**
- * Channels showing live sport: first the ones found to be showing a game, competition by competition,
- * then sports channels whose name says so. A found game's competition stands in for the category.
- */
-internal fun liveSports(
-    channels: List<LiveChannel>,
-    games: Map<String, GameOnChannel>,
-    isSports: (String) -> Boolean,
-): List<LiveChannel> {
-    val (found, others) = channels.partition { LiveTvRepository.favouriteKey(it) in games }
-    val byGame = found.map { it to games.getValue(LiveTvRepository.favouriteKey(it)) }
-        .sortedWith(compareBy({ it.second.competition == null }, { it.second.competition.orEmpty() }, { it.second.title }))
-        .map { (ch, game) -> game.competition?.let { ch.copy(group = it) } ?: ch }
-    return byGame + others.filter { isSports(it.group) && LiveGenre.looksLikeLiveEvent(it.name) }
 }
 
 @kotlinx.serialization.Serializable
